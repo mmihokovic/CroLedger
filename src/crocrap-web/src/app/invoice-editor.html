@@ -1,0 +1,112 @@
+<a [routerLink]="id ? ['/invoices', id] : ['/invoices']">{{ locale.t('back') }}</a>
+<div class="page-head"><h1>{{ locale.t(id ? 'updateDraft' : 'newInvoice') }}</h1></div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (editor(); as draft) {
+  @if (!hasProfile()) { <p class="notice">{{ locale.t('profileRequired') }} <a routerLink="/settings">{{ locale.t('settings') }}</a></p> }
+  <section class="panel">
+    <form class="filters" (ngSubmit)="searchCustomers(draft.customerId)">
+      <label class="query">{{ locale.t('searchCustomers') }}
+        <input type="search" name="customerSearch" maxlength="150" [(ngModel)]="customerSearch">
+      </label>
+      <button mat-stroked-button type="submit" [disabled]="state.busy()">{{ locale.t('search') }}</button>
+      <a mat-button routerLink="/customers">{{ locale.t('customers') }}</a>
+    </form>
+  </section>
+  <form #draftForm="ngForm" (ngSubmit)="save(draft)">
+    <section class="panel form-grid">
+      <label>{{ locale.t('customer') }}
+        <select name="customer" required [ngModel]="draft.customerId" (ngModelChange)="selectCustomer(draft, $event)">
+          <option value="">{{ locale.t('chooseCustomer') }}</option>
+          @for (customer of customers(); track customer.id) { <option [value]="customer.id">{{ customer.details.name }}</option> }
+        </select>
+      </label>
+      <label>{{ locale.t('serviceDate') }}
+        <input type="date" name="serviceDate" required [(ngModel)]="draft.serviceDate">
+      </label>
+      <label>{{ locale.t('currency') }}
+        <select name="currency" [ngModel]="draft.currency" (ngModelChange)="selectCurrency(draft, $event)">
+          @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
+        </select>
+      </label>
+      <label>{{ locale.t('invoiceLanguage') }}
+        <select name="language" [(ngModel)]="draft.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
+      </label>
+      <label>{{ locale.t('paymentTerms') }}
+        <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="draft.paymentTermsDays">
+      </label>
+      <label>{{ locale.t('vatScope') }}
+        <select name="vatScope" [(ngModel)]="draft.vatScope">
+          <option value="unknown">{{ locale.t('unknown') }}</option>
+          <option value="withinScope">{{ locale.t('withinScope') }}</option>
+          <option value="outsideScope">{{ locale.t('outsideScope') }}</option>
+        </select>
+      </label>
+    </section>
+    @if (draft.vatScope === 'outsideScope') {
+      <section class="panel">
+        <h2>{{ locale.t('placeOfSupply') }}</h2>
+        <div class="form-grid">
+          <label>{{ locale.t('serviceRecipientCountry') }}
+            <input name="recipientCountry" maxlength="2" pattern="[A-Za-z]{2}" [ngModel]="draft.serviceRecipientCountry"
+                   (ngModelChange)="selectRecipientCountry(draft, $event)">
+            <small>{{ locale.t('countryFormat') }}</small>
+          </label>
+          <label>{{ locale.t('vatTreatment') }}
+            <select name="vatTreatment" [(ngModel)]="draft.vatTreatment">
+              <option value="unconfirmed">{{ locale.t('unknown') }}</option>
+              <option value="euReverseCharge">{{ locale.t('euReverseCharge') }}</option>
+              <option value="nonEu">{{ locale.t('nonEu') }}</option>
+              <option value="nonEuReverseCharge">{{ locale.t('nonEuReverseCharge') }}</option>
+            </select>
+          </label>
+          <label class="check wide">
+            <input name="confirmService" type="checkbox" [(ngModel)]="draft.generalRuleServices">
+            {{ locale.t('classifyService') }}
+          </label>
+          @if (draft.vatTreatment === 'euReverseCharge') {
+            <p class="muted wide">{{ locale.t('euVatHelp') }}</p>
+          }
+          <label class="wide">{{ locale.t('legalNote') }}
+            <textarea name="legalNote" maxlength="500" [(ngModel)]="draft.legalNote"></textarea>
+            <small>{{ locale.t('legalHelp') }}</small>
+          </label>
+        </div>
+      </section>
+    }
+    @if (draft.currency !== 'EUR') {
+      <section class="panel">
+        <h2>{{ locale.t('invoiceConversion') }}</h2>
+        <p class="muted">{{ locale.t('invoiceConversionHelp') }}</p>
+        <app-invoice-exchange-rate [rate]="rate" [maxDate]="today" />
+      </section>
+    }
+    <section class="panel">
+      <div class="items-head">
+        <h2>{{ locale.t('lineItems') }}</h2>
+        <button mat-stroked-button type="button" [disabled]="draft.lines.length >= 100" (click)="addLine(draft)">{{ locale.t('addLine') }}</button>
+      </div>
+      @for (line of draft.lines; track line; let index = $index) {
+        <div class="line-item">
+          <label class="description">{{ locale.t('description') }}
+            <input [name]="'description-' + index" required maxlength="300" [(ngModel)]="line.description">
+          </label>
+          <label>{{ locale.t('quantity') }}
+            <input [name]="'quantity-' + index" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" required [(ngModel)]="line.quantity">
+          </label>
+          <label>{{ locale.t('unit') }}<input [name]="'unit-' + index" maxlength="30" required [(ngModel)]="line.unit"></label>
+          <label>{{ locale.t('unitPrice') }}
+            <input [name]="'unitPrice-' + index" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" required [(ngModel)]="line.unitPrice">
+          </label>
+          <label>{{ locale.t('discountPercent') }}
+            <input [name]="'discount-' + index" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" required [(ngModel)]="line.discountPercent">
+          </label>
+          <button mat-button type="button" [disabled]="draft.lines.length <= 1" (click)="removeLine(draft, index)">{{ locale.t('removeLine') }}</button>
+        </div>
+      }
+    </section>
+    <div class="actions">
+      <button mat-flat-button type="submit" [disabled]="draftForm.invalid || state.busy()">{{ locale.t('saveDraft') }}</button>
+      <a mat-button [routerLink]="id ? ['/invoices', id] : ['/invoices']">{{ locale.t('cancel') }}</a>
+    </div>
+  </form>
+} @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }

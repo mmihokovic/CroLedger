@@ -1,0 +1,85 @@
+<div class="page-head">
+  <h1>{{ locale.t('customers') }}</h1>
+  <button mat-flat-button type="button" [disabled]="state.busy()" (click)="create()">{{ locale.t('newCustomer') }}</button>
+</div>
+
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (saved()) { <p class="success" role="status">{{ locale.t('saved') }}</p> }
+@if (editor(); as customer) {
+  <section class="panel">
+    <h2>{{ locale.t(editingId ? 'editCustomer' : 'newCustomer') }}</h2>
+    <form class="form-grid" #customerForm="ngForm" (ngSubmit)="save(customer)">
+      <label>{{ locale.t('name') }}<input name="name" required maxlength="150" [(ngModel)]="customer.name"></label>
+      <label>{{ locale.t('kind') }}
+        <select name="kind" [(ngModel)]="customer.kind">
+          <option value="unknown">{{ locale.t('unknown') }}</option><option value="business">{{ locale.t('business') }}</option>
+          <option value="consumer">{{ locale.t('consumer') }}</option>
+        </select>
+      </label>
+      <label class="wide">{{ locale.t('address') }}
+        <textarea name="address" required maxlength="250" [(ngModel)]="customer.address"></textarea>
+      </label>
+      <label>{{ locale.t('billingCountry') }}
+        <input name="billingCountry" required maxlength="2" pattern="[A-Za-z]{2}" [(ngModel)]="customer.billingCountry">
+        <small>{{ locale.t('countryFormat') }}</small>
+      </label>
+      <label>{{ locale.t('taxCountry') }}
+        <input name="taxEstablishment" maxlength="2" pattern="[A-Za-z]{2}" [(ngModel)]="customer.taxEstablishment">
+        <small>{{ locale.t('countryFormat') }}</small>
+      </label>
+      <label>{{ locale.t('businessIdentifier') }}<input name="businessId" maxlength="80" [(ngModel)]="customer.businessIdentifier"></label>
+      <label>{{ locale.t('vatIdentifier') }}<input name="vatId" maxlength="80" [(ngModel)]="customer.vatIdentifier"></label>
+      <label>{{ locale.t('currency') }}
+        <select name="currency" [(ngModel)]="customer.currency">
+          @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
+        </select>
+      </label>
+      <label>{{ locale.t('invoiceLanguage') }}
+        <select name="language" [(ngModel)]="customer.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
+      </label>
+      <label>{{ locale.t('paymentTerms') }}
+        <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="customer.paymentTermsDays">
+      </label>
+      <div class="actions wide">
+        <button mat-flat-button type="submit" [disabled]="customerForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+        <button mat-button type="button" (click)="editor.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+
+<section class="panel">
+  <form class="filters" (ngSubmit)="load(1, true)">
+    <label class="query">{{ locale.t('searchCustomers') }}<input type="search" name="search" maxlength="150" [(ngModel)]="search"></label>
+    <button mat-stroked-button type="submit" [disabled]="state.busy()">{{ locale.t('search') }}</button>
+  </form>
+  @if (data(); as result) {
+    @if (result.items.length) {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('name') }}</th><th scope="col">{{ locale.t('billingCountry') }}</th>
+            <th scope="col">{{ locale.t('kind') }}</th><th scope="col">{{ locale.t('businessIdentifier') }}</th>
+            <th scope="col">{{ locale.t('vatIdentifier') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (row of result.items; track row.id) {
+              <tr>
+                <td><button mat-button type="button" (click)="edit(row)">{{ row.details.name }}</button></td>
+                <td>{{ row.details.billingCountry }}</td><td>{{ locale.t(row.details.kind) }}</td>
+                <td>{{ row.details.businessIdentifier ?? '—' }}</td><td>{{ row.details.vatIdentifier ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="muted">{{ locale.t('noCustomers') }}</p> }
+    @if (result.total > result.pageSize) {
+      <div class="pagination">
+        <button mat-stroked-button type="button" [disabled]="state.busy() || result.pageNumber <= 1" (click)="load(result.pageNumber - 1)">{{ locale.t('previous') }}</button>
+        <span>{{ result.pageNumber }} / {{ pageCount(result) }}</span>
+        <button mat-stroked-button type="button" [disabled]="state.busy() || result.pageNumber >= pageCount(result)" (click)="load(result.pageNumber + 1)">{{ locale.t('next') }}</button>
+      </div>
+    }
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+</section>

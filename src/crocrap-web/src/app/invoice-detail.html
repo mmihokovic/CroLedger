@@ -1,0 +1,150 @@
+<a routerLink="/invoices">{{ locale.t('back') }}</a>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (data(); as invoice) {
+  @let row = invoice.summary;
+  @let isDraft = row.status === 'draft';
+  <div class="page-head">
+    <div>
+      <h1>{{ row.number ?? locale.t('draft') }}</h1>
+      <span class="status" [attr.data-status]="row.status">{{ locale.t(row.status) }}</span>
+      @if (row.paymentStatus) {
+        <span class="status" style="margin-inline-start:.35rem" [attr.data-status]="row.paymentStatus">{{ locale.t(row.paymentStatus) }}</span>
+      }
+    </div>
+    <div class="actions">
+      <a mat-stroked-button [href]="'/api/invoices/' + row.id + '/pdf'">{{ locale.t(isDraft ? 'draftPdf' : 'pdf') }}</a>
+      @if (isDraft) {
+        <a mat-stroked-button [routerLink]="['/invoices', row.id, 'edit']">{{ locale.t('edit') }}</a>
+        <button mat-flat-button type="button" [disabled]="state.busy() || invoice.route !== 'ordinary'" (click)="issue(invoice)">{{ locale.t('issue') }}</button>
+      }
+    </div>
+  </div>
+  @if (isDraft) {
+    <p [class.notice]="invoice.route !== 'ordinary'" [class.muted]="invoice.route === 'ordinary'">{{ locale.t(routeMessage(invoice.route)) }}</p>
+  }
+  <section class="panel">
+    <dl class="summary-grid">
+      <div><dt>{{ locale.t('customer') }}</dt><dd>{{ row.customerName }}</dd></div>
+      <div><dt>{{ locale.t('serviceDate') }}</dt><dd>{{ locale.date(invoice.draft.serviceDate) }}</dd></div>
+      @if (!isDraft) { <div><dt>{{ locale.t('issueDate') }}</dt><dd>{{ locale.date(row.issueDate) }}</dd></div> }
+      @if (row.dueDate) { <div><dt>{{ locale.t('due') }}</dt><dd>{{ locale.date(row.dueDate) }}</dd></div> }
+      <div><dt>{{ locale.t('currency') }}</dt><dd>{{ row.currency }}</dd></div>
+      @if (invoice.draft.vatTreatment !== 'unconfirmed' && invoice.draft.vatScope === 'outsideScope') {
+        <div><dt>{{ locale.t('vatTreatment') }}</dt><dd>{{ locale.t(invoice.draft.vatTreatment) }}</dd></div>
+      }
+      @if (row.paymentStatus) { <div><dt>{{ locale.t('paidAmount') }}</dt><dd>{{ locale.money(row.paid, row.currency) }}</dd></div> }
+    </dl>
+  </section>
+  <section class="panel">
+    <h2>{{ locale.t('lineItems') }}</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th scope="col">{{ locale.t('description') }}</th><th scope="col">{{ locale.t('quantity') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('discountPercent') }}</th><th scope="col" class="numeric">{{ locale.t('total') }}</th>
+        </tr></thead>
+        <tbody>
+        @for (priced of invoice.totals.lines; track $index) {
+          <tr>
+            <td class="prewrap">{{ priced.line.description }}</td><td>{{ priced.line.quantity }} {{ priced.line.unit }}</td>
+            <td class="numeric">{{ priced.line.discountPercent }}%</td>
+            <td class="numeric">{{ locale.money(priced.total, row.currency) }}</td>
+          </tr>
+        }
+        </tbody>
+      </table>
+    </div>
+    <dl class="totals">
+      <div><dt>{{ locale.t('subtotal') }}</dt><dd>{{ locale.money(invoice.totals.subtotal, row.currency) }}</dd></div>
+      <div><dt>{{ locale.t('discounts') }}</dt><dd>{{ locale.money(invoice.totals.discount, row.currency) }}</dd></div>
+      @if (invoice.euroTotal !== null) {
+        <div><dt>{{ locale.t('euroEquivalent') }}</dt><dd>{{ locale.money(invoice.euroTotal, 'EUR') }}</dd></div>
+      }
+      <div><dt>{{ locale.t('total') }}</dt><dd class="grand-total">{{ locale.money(row.total, row.currency) }}</dd></div>
+    </dl>
+    @if (invoice.draft.legalNote) { <p class="muted prewrap">{{ invoice.draft.legalNote }}</p> }
+    @if (row.status !== 'creditNote') { <p class="muted">{{ locale.t('bankTransfer') }}</p> }
+  </section>
+
+  @if (row.status === 'issued' || invoice.payments.length) {
+    <section class="panel">
+      <div class="items-head">
+        <h2>{{ locale.t('paymentHistory') }}</h2>
+        @if (row.paymentStatus === 'unpaid' || row.paymentStatus === 'partiallyPaid') {
+          <button mat-flat-button type="button" [disabled]="state.busy() || !!receipt()" (click)="startReceipt()">{{ locale.t('payment') }}</button>
+        }
+      </div>
+      <app-payment-table [rows]="invoice.payments" [showEvidence]="true" />
+      @if (receipt(); as payment) {
+        <form class="form-grid receipt-form" #receiptForm="ngForm" (ngSubmit)="record(invoice, payment)">
+          <label>{{ locale.t('receivedOn') }}
+            <input type="date" name="receivedOn" required [attr.min]="row.issueDate" [attr.max]="today" [(ngModel)]="payment.receivedOn">
+          </label>
+          <label>{{ locale.t('amount') }} ({{ row.currency }})
+            <input name="amount" required inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" [(ngModel)]="payment.amount">
+          </label>
+          <label>{{ locale.t('bankReference') }}
+            <input name="reference" required maxlength="100" [(ngModel)]="payment.bankReference">
+          </label>
+          @if (row.currency !== 'EUR') {
+            <label>{{ locale.t('rate') }}
+              <input name="rate" required inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" [(ngModel)]="payment.euroPerUnit">
+            </label>
+            <label>{{ locale.t('rateDate') }}
+              <input type="date" name="rateDate" required [attr.max]="payment.receivedOn" [(ngModel)]="payment.rateDate">
+            </label>
+            <label>{{ locale.t('rateEvidence') }}
+              <input name="rateEvidence" required maxlength="250" [(ngModel)]="payment.rateEvidence">
+            </label>
+          }
+          <label>{{ locale.t('classification') }}
+            <select name="treatment" required [(ngModel)]="payment.treatment">
+              <option value="">{{ locale.t('chooseTreatment') }}</option><option value="turnover">{{ locale.t('turnover') }}</option>
+              <option value="excluded">{{ locale.t('excluded') }}</option>
+            </select>
+          </label>
+          @if (payment.treatment === 'excluded') {
+            <label>{{ locale.t('exclusionReason') }}
+              <input name="exclusion" required maxlength="250" [(ngModel)]="payment.exclusionReason">
+            </label>
+          }
+          <div class="wide actions">
+            <button mat-flat-button type="submit" [disabled]="receiptForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+            <button mat-button type="button" (click)="receipt.set(null)">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  <div class="actions">
+    @if (row.status !== 'creditNote') {
+      <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="duplicate(invoice, false)">{{ locale.t('duplicate') }}</button>
+      @if (!isDraft) {
+        <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="duplicate(invoice, true)">{{ locale.t('repeat') }}</button>
+      }
+    }
+    @if (invoice.relatedInvoiceId) { <a mat-stroked-button [routerLink]="['/invoices', invoice.relatedInvoiceId]">{{ locale.t('relatedInvoice') }}</a> }
+    @if (row.paymentStatus === 'unpaid' && !showCredit()) {
+      <button mat-button type="button" [disabled]="state.busy()" (click)="startCredit()">{{ locale.t('credit') }}</button>
+    }
+  </div>
+  @if (showCredit()) {
+    <section class="panel credit-form">
+      <p>{{ locale.t('creditHelp') }}</p>
+      <form class="form-grid" #creditForm="ngForm" (ngSubmit)="credit(invoice)">
+        <label class="wide">{{ locale.t('creditReason') }}<input name="reason" required maxlength="300" [(ngModel)]="reason"></label>
+        @if (row.currency !== 'EUR' && invoice.euroTotal === null) {
+          <div class="wide">
+            <p class="muted">{{ locale.t('creditConversionHelp') }}</p>
+            <app-invoice-exchange-rate [rate]="creditRate" [maxDate]="row.issueDate" [required]="true" />
+          </div>
+        }
+        <div class="wide actions">
+          <button mat-flat-button type="submit" [disabled]="creditForm.invalid || state.busy()">{{ locale.t('credit') }}</button>
+          <button mat-button type="button" (click)="showCredit.set(false)">{{ locale.t('cancel') }}</button>
+        </div>
+      </form>
+    </section>
+  }
+} @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }

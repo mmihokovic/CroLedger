@@ -1,0 +1,40 @@
+name: crocrap
+services:
+  db:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: crocrap
+      POSTGRES_USER: crocrap
+      POSTGRES_PASSWORD: crocrap-demo-fixture
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "crocrap", "-d", "crocrap"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+  app:
+    build: .
+    image: crocrap:0.1.0-dev
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      CroCrap__Mode: Demo
+      ConnectionStrings__CroCrap: Host=db;Database=crocrap;Username=crocrap;Password=crocrap-demo-fixture
+    volumes:
+      - app-state:/var/lib/crocrap/state
+    ports:
+      - "127.0.0.1:${CROCRAP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "dotnet", "CroCrap.Api.dll", "--healthcheck"]
+      interval: 5s
+      timeout: 6s
+      retries: 20
+
+volumes:
+  postgres-data:
+  app-state:

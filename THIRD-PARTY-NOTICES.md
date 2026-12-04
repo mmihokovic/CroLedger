@@ -1,0 +1,17 @@
+# Third-party notices
+
+CroCRAP depends on the following third-party projects. The package lockfiles identify the exact dependency versions. The Angular production build also emits `3rdpartylicenses.txt` for the emitted web bundle.
+
+| Component | License |
+| --- | --- |
+| [ASP.NET Core and .NET](https://github.com/dotnet/aspnetcore) and [Entity Framework Core](https://github.com/dotnet/efcore) | MIT |
+| [Npgsql EF Core provider and PostgreSQL driver](https://www.npgsql.org/) | PostgreSQL License |
+| [PDFsharp and MigraDoc](https://docs.pdfsharp.net/General/License/License.html), © empira Software GmbH | AGPL-3.0-only option |
+| [Angular](https://github.com/angular/angular) and [Angular Material and CDK](https://github.com/angular/components) | MIT |
+| [RxJS](https://github.com/ReactiveX/rxjs) and [TypeScript](https://github.com/microsoft/TypeScript) | Apache-2.0 |
+| [tslib](https://github.com/microsoft/tslib) | 0BSD |
+| [xUnit.net](https://github.com/xunit/xunit) and [Playwright](https://github.com/microsoft/playwright) | Apache-2.0 |
+| [Vitest](https://github.com/vitest-dev/vitest) and [jsdom](https://github.com/jsdom/jsdom) | MIT |
+| Noto Sans Regular and Bold, © 2018 The Noto Project Authors | [SIL Open Font License 1.1](src/CroCrap.Infrastructure/Fonts/OFL.txt) |
+
+The two Noto Sans font files are bundled. They come from the upstream Noto Fonts repository at commit `ffebf8c1ee449e544955a7e813c54f9b73848eac`. [Noto Fonts source](https://github.com/notofonts/noto-fonts/tree/ffebf8c1ee449e544955a7e813c54f9b73848eac/hinted/ttf/NotoSans)
