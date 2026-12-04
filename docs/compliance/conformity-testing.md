@@ -1,6 +1,6 @@
 # Croatian fiscalisation conformity testing
 
-Applies to a taxpayer evaluating CroCRAP for an access point for its own use. The current build prepares documents, records external evidence and supports offline validation. Production activation for a self-operated access point is pending. [Fiscalisation Act Art. 63](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2025_06_89_1233.html) · [Conformity portal procedures](https://porezna.gov.hr/fiskalizacija/api/dokumenti/89)
+Applies to a taxpayer evaluating CroLedger for an access point for its own use. The current build prepares documents, records external evidence and supports offline validation. Production activation for a self-operated access point is pending. [Fiscalisation Act Art. 63](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2025_06_89_1233.html) · [Conformity portal procedures](https://porezna.gov.hr/fiskalizacija/api/dokumenti/89)
 
 ## Taxpayer and technical prerequisites
 
@@ -10,7 +10,7 @@ Applies to a taxpayer evaluating CroCRAP for an access point for its own use. Th
 
 ## Evidence to retain
 
-| Portal scenario or tested operation | Evidence and expected outcome | CroCRAP status |
+| Portal scenario or tested operation | Evidence and expected outcome | CroLedger status |
 | --- | --- | --- |
 | Send an eInvoice to the test access point | AMS and MPS lookups return the designated endpoint. Successful AS4 receipt correlates to the original message ID and invoice digest. | UBL prepared and archived locally. Transport pending. |
 | Receive an eInvoice from the test access point | Keep the portal's AS4 message ID, the verified receipt and the unchanged payload. A transport retry produces one business document. | Local archive and duplicate checks exercised. AS4 receipt pending. |

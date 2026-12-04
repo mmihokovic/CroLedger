@@ -1,6 +1,6 @@
 # Fiscal artefacts used for offline checks
 
-These are the files used for the 4 December 2026 verification. Compare the SHA-256 digest of each download before use. Review publication updates before adopting a new release, including changes to KPD 2025 that take effect on 1 January 2027. The operator supplies the applicable KPD code. CroCRAP checks its six-digit format. [Porezna eRačun documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun) · [Porezna fiscalisation documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna)
+These are the files used for the 4 December 2026 verification. Compare the SHA-256 digest of each download before use. Review publication updates before adopting a new release, including changes to KPD 2025 that take effect on 1 January 2027. The operator supplies the applicable KPD code. CroLedger checks its six-digit format. [Porezna eRačun documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun) · [Porezna fiscalisation documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna)
 
 | Download | SHA-256 |
 | --- | --- |

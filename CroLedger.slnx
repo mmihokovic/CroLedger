@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CroLedger.Domain/CroLedger.Domain.csproj" />
+    <Project Path="src/CroLedger.Application/CroLedger.Application.csproj" />
+    <Project Path="src/CroLedger.Infrastructure/CroLedger.Infrastructure.csproj" />
+    <Project Path="src/CroLedger.Api/CroLedger.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CroLedger.UnitTests/CroLedger.UnitTests.csproj" />
+  </Folder>
+</Solution>

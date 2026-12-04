@@ -1,4 +1,4 @@
-# CroCRAP requirements for a Croatian j.d.o.o.
+# CroLedger requirements for a Croatian j.d.o.o.
 
 Research baseline 4 December 2026. This specification describes proposed product behavior. The [official source register](../compliance/jdoo-sources.md) records the basis, effective dates and items to verify before release.
 

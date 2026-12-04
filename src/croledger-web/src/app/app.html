@@ -1,0 +1,68 @@
+<a class="skip" href="#main-content" (click)="skip($event)">{{ locale.t('skip') }}</a>
+<header class="topbar">
+  <a class="brand" routerLink="/dashboard"><span aria-hidden="true">C</span> CroLedger</a>
+  <div class="top-actions">
+    <div class="language-switch" role="group" aria-label="Hrvatski / English">
+      <button type="button" lang="hr" aria-label="Hrvatski" [attr.aria-pressed]="locale.language() === 'hr'" (click)="locale.set('hr')">HR</button>
+      <button type="button" lang="en" aria-label="English" [attr.aria-pressed]="locale.language() === 'en'" (click)="locale.set('en')">EN</button>
+    </div>
+    @if (api.session()?.signedIn) {
+      <button type="button" class="sign-out" [disabled]="state.busy()" (click)="logout()">{{ locale.t('logout') }}</button>
+    }
+  </div>
+</header>
+
+@if (api.session(); as session) {
+  @if (session.signedIn) {
+    <div class="workspace">
+      <nav class="navigation" [attr.aria-label]="locale.t('menu')">
+        @for (link of navigation(); track link.path) {
+          <a [routerLink]="link.path" routerLinkActive="current" ariaCurrentWhenActive="page">{{ locale.t(link.label) }}</a>
+        }
+      </nav>
+      <main id="main-content" tabindex="-1">
+        @if (session.isDemo) {
+          <div class="demo-strip"><strong>{{ locale.t('demo') }}</strong> <span>{{ locale.t('demoNote') }}</span></div>
+        }
+        @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+        <router-outlet />
+      </main>
+    </div>
+  } @else {
+    <main id="main-content" class="login-layout" tabindex="-1">
+      <section class="panel authentication">
+        @if (session.isDemo) { <p class="demo-label">{{ locale.t('demo') }}</p> }
+        <h1>{{ locale.t(session.setupRequired ? 'setup' : 'login') }}</h1>
+        <p class="muted">{{ locale.t(session.setupRequired ? 'setupNote' : 'loginNote') }}</p>
+        <form #auth="ngForm" (ngSubmit)="authenticate(session.setupRequired)">
+          @if (session.setupRequired) {
+            <label>{{ locale.t('setupCode') }}
+              <input name="setupCode" required maxlength="64" [(ngModel)]="setupCode" autocomplete="off">
+            </label>
+          } @else {
+            <label>{{ locale.t('username') }}
+              <input name="username" maxlength="40" [(ngModel)]="username" autocomplete="username">
+            </label>
+          }
+          <label>{{ locale.t(session.setupRequired ? 'password' : 'signInPassword') }}
+            <input name="password" type="password" required minlength="14" maxlength="128"
+                   [attr.autocomplete]="session.setupRequired ? 'new-password' : 'current-password'" [(ngModel)]="password">
+          </label>
+          @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+          <button mat-flat-button type="submit" [disabled]="auth.invalid || state.busy()">{{ locale.t(session.setupRequired ? 'setup' : 'login') }}</button>
+        </form>
+      </section>
+    </main>
+  }
+} @else {
+  <main id="main-content" class="login-layout" tabindex="-1">
+    <section class="panel authentication">
+      @if (state.error(); as code) {
+        <p class="error" role="alert">{{ locale.error(code) }}</p>
+        <button mat-stroked-button type="button" (click)="refresh()">{{ locale.t('retry') }}</button>
+      } @else {
+        <p role="status">{{ locale.t('loading') }}</p>
+      }
+    </section>
+  </main>
+}

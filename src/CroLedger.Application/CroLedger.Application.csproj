@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../CroLedger.Domain/CroLedger.Domain.csproj" />
+  </ItemGroup>
+</Project>

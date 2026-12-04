@@ -1,4 +1,4 @@
-# CroCRAP implementation status
+# CroLedger implementation status
 
 ## Repository assessment
 
@@ -52,3 +52,10 @@ The current scope requires an external invoice and filing route. Remaining work 
 - The offline schema checks used synthetic data. The issue, receipt, rejection and collection bodies passed the published XSDs with a temporary structural signature fixture. The mixed-rate and exempt UBL examples passed the applicable schemas and Croatian Schematron. The CEN validator raised advisory warnings for Croatian extension fields. [Fiscal artefacts](compliance/fiscal-artifacts.md)
 - The company fixture also posted an ordinary wage batch, downloaded a payslip PDF and recorded a JOPPD acknowledgement reference. It calculated depreciation and weighted-average stock values, matched the stock count, posted corporate tax and legal reserve entries, locked the financial year and archived a Fina statistical acknowledgement. Role checks covered access to payroll, authority to close the financial year and revocation of a bookkeeper.
 - Browser smoke checks opened all five company operation pages and selected a matched bank receipt. A PostgreSQL restore into a separate test database reproduced the original XML hashes, the annual snapshot and the Fina acknowledgement bytes.
+
+## Verification on 5 December 2026
+
+- The renamed .NET solution restored from its lockfiles, built in release configuration and passed 39 tests. The renamed Angular project built and passed strict TypeScript checking.
+- Docker Compose validated the default configuration and the configuration for adopting an existing demo's volumes and database settings.
+- The renamed app ran against existing obrt and company databases. A synthetic company fixture accepted the prior configuration keys, preserved the archived eInvoice digest and closed year, and issued a new PDF. Browser checks verified the CroLedger name, restored language preference and renamed session cookies.
+- The roadmap now includes accounting coverage for flat-rate and other small sole traders, j.d.o.o. and small d.o.o., plus optional AI assistance for eligible ChatGPT Plus users. [Requirements](compliance/requirements.md)
