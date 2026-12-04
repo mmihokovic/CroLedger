@@ -1,11 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, effect, inject, signal } from '@angular/core';
 import type { Currency, Language } from './api';
+import { companyEn, companyHr } from './company-messages';
+import { operationsEn, operationsHr } from './company-operations-messages';
 
 const en = {
+  ...companyEn,
+  ...operationsEn,
   dashboard: 'Overview', invoices: 'Invoices', customers: 'Customers', receipts: 'Receipts / KPR', settings: 'Settings',
   skip: 'Skip to content', menu: 'Main navigation', logout: 'Sign out', login: 'Sign in', setup: 'Set up CroCRAP',
-  loginNote: 'Use the administrator password for this installation.',
+  loginNote: 'Leave the username empty to sign in as the administrator.',
   setupNote: 'Read the one-time setup code from the server’s state folder. Choose an administrator password with at least 14 characters.',
   setupCode: 'Setup code', password: 'Administrator password', demo: 'Demo · Fictitious data',
   demoNote: 'Demo documents carry a watermark and fictitious banking details.',
@@ -66,7 +70,7 @@ const en = {
   invalidCsrf: 'The session token has refreshed. Try the action again.',
   unexpectedError: 'The operation failed. Try again.',
   invalidRequest: 'Check the form values and try again.',
-  wrongPassword: 'The password was incorrect.', wrongSetupCode: 'The setup code was incorrect.',
+  wrongPassword: 'The username or password was incorrect.', wrongSetupCode: 'The setup code was incorrect.',
   alreadySetUp: 'An administrator already exists. Reload to sign in.',
   passwordLength: 'Enter 14 to 128 characters.', rateLimited: 'Too many attempts. Try again in a minute.',
   rateRequired: 'Enter an exchange rate, its effective date and evidence.',
@@ -90,7 +94,7 @@ const en = {
   numberLimit: 'The numbering range for this year and series is exhausted.',
   invoiceNotFound: 'The invoice was not found.', customerNotFound: 'The customer was not found.',
   creditUnavailable: 'Only an unpaid issued invoice can be fully credited in this version.',
-  fixedTaxpayer: 'The OIB is fixed after the first invoice is issued.',
+  fixedTaxpayer: 'Use a separate installation for a different OIB or legal form once the business is active.',
   oibInvalid: 'Enter a valid Croatian OIB.', ibanInvalid: 'Enter a valid Croatian IBAN.', bicInvalid: 'Enter a Croatian SWIFT/BIC.',
   thresholdAmount: 'Enter a positive threshold with up to two decimal places.',
   taxCountryInvalid: 'Enter a valid two-letter country code.', seriesInvalid: 'Use up to 12 letters or digits and a first number between 1 and 999999.',
@@ -100,9 +104,11 @@ const en = {
 export type Message = keyof typeof en;
 
 const hr: Record<Message, string> = {
+  ...companyHr,
+  ...operationsHr,
   dashboard: 'Pregled', invoices: 'Računi', customers: 'Kupci', receipts: 'Primici / KPR', settings: 'Postavke',
   skip: 'Preskoči na sadržaj', menu: 'Glavna navigacija', logout: 'Odjava', login: 'Prijava', setup: 'Postavite CroCRAP',
-  loginNote: 'Unesite administratorsku lozinku za ovu instalaciju.',
+  loginNote: 'Ostavite korisničko ime prazno za prijavu administratora.',
   setupNote: 'Pročitajte jednokratni kod iz mape za stanje poslužitelja. Odaberite administratorsku lozinku od najmanje 14 znakova.',
   setupCode: 'Kod za postavljanje', password: 'Administratorska lozinka', demo: 'Demo · Izmišljeni podaci',
   demoNote: 'Demo dokumenti imaju oznaku i izmišljene podatke za uplatu.',
@@ -164,7 +170,7 @@ const hr: Record<Message, string> = {
   invalidCsrf: 'Sigurnosni token je obnovljen. Pokušajte ponovno.',
   unexpectedError: 'Radnja nije uspjela. Pokušajte ponovno.',
   invalidRequest: 'Provjerite unesene podatke i pokušajte ponovno.',
-  wrongPassword: 'Lozinka nije točna.', wrongSetupCode: 'Kod za postavljanje nije točan.',
+  wrongPassword: 'Korisničko ime ili lozinka nisu ispravni.', wrongSetupCode: 'Kod za postavljanje nije točan.',
   alreadySetUp: 'Administrator već postoji. Osvježite stranicu za prijavu.',
   passwordLength: 'Unesite od 14 do 128 znakova.', rateLimited: 'Previše pokušaja. Pokušajte ponovno za minutu.',
   rateRequired: 'Unesite iznos tečaja, datum primjene i dokaz o tečaju.',
@@ -188,7 +194,7 @@ const hr: Record<Message, string> = {
   numberLimit: 'Iscrpljen je raspon brojeva za ovu godinu i seriju.',
   invoiceNotFound: 'Račun nije pronađen.', customerNotFound: 'Kupac nije pronađen.',
   creditUnavailable: 'U ovoj verziji može se potpuno odobriti samo neplaćeni izdani račun.',
-  fixedTaxpayer: 'OIB je zaključan nakon izdavanja prvog računa.',
+  fixedTaxpayer: 'Za drugi OIB ili pravni oblik aktivnog poduzetnika koristite zasebnu instalaciju.',
   oibInvalid: 'Unesite valjan hrvatski OIB.', ibanInvalid: 'Unesite valjan hrvatski IBAN.', bicInvalid: 'Unesite hrvatski SWIFT/BIC.',
   thresholdAmount: 'Unesite pozitivan prag s najviše dvije decimale.',
   taxCountryInvalid: 'Unesite valjanu dvoslovnu oznaku države.',

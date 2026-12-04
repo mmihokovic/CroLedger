@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroCrap.Infrastructure;
 
-public sealed class ReceiptService(CroCrapDb db, BusinessClock clock)
+public sealed class ReceiptService(CroCrapDb db, BusinessDirectory directory, BusinessClock clock)
 {
     public async Task<PaymentView> Record(Guid invoiceId, PaymentInput input, CancellationToken ct)
     {
@@ -12,6 +12,9 @@ public sealed class ReceiptService(CroCrapDb db, BusinessClock clock)
             throw new RuleViolation("paymentId");
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockInstallation(ct);
+        if ((await directory.GetTaxpayer(ct))?.Form == TaxpayerForm.Jdoo)
+            throw new RuleViolation("companyBankMatch", 409);
         var invoice = await db.LockInvoice(invoiceId, ct) ?? throw new RuleViolation("invoiceNotFound", 404);
         if (invoice.Status != InvoiceStatus.Issued)
             throw new RuleViolation("paymentUnavailable", 409);
@@ -49,18 +52,11 @@ public sealed class ReceiptService(CroCrapDb db, BusinessClock clock)
         if (input.Amount > invoice.Total - invoice.Paid)
             throw new RuleViolation("overpayment");
 
-        db.Payments.Add(new()
+        AddPayment(db, invoice, new()
         {
             Id = input.Id, InvoiceId = invoiceId, BankReference = reference, ReceivedOn = input.ReceivedOn,
             Amount = input.Amount, EuroPerUnit = rate, EuroAmount = euroAmount, RateDate = input.RateDate,
             RateEvidence = evidence, Treatment = input.Treatment, ExclusionReason = exclusion, RecordedAt = clock.Now
-        });
-        invoice.Paid += input.Amount;
-        invoice.Version++;
-        db.InvoiceEvents.Add(new()
-        {
-            InvoiceId = invoiceId, Action = "paymentRecorded", Version = invoice.Version,
-            OccurredAt = clock.Now, RelatedId = input.Id
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -69,6 +65,7 @@ public sealed class ReceiptService(CroCrapDb db, BusinessClock clock)
 
     public async Task<AnnualReceipts> Annual(int year, CancellationToken ct)
     {
+        await directory.RequireObrt(ct);
         ValidateYear(year);
         var start = new DateOnly(year, 1, 1);
         var end = start.AddYears(1);
@@ -87,6 +84,7 @@ public sealed class ReceiptService(CroCrapDb db, BusinessClock clock)
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
+        await directory.RequireObrt(ct);
         var threshold = await db.Thresholds.SingleOrDefaultAsync(row => row.Year == year, ct);
         if (threshold is null)
             db.Thresholds.Add(new() { Year = year, ThresholdEur = input.ThresholdEur });
@@ -120,6 +118,18 @@ public sealed class ReceiptService(CroCrapDb db, BusinessClock clock)
             new PaymentView(row.payment.Id, row.invoice.Id, row.invoice.Number!, row.invoice.CustomerName, row.invoice.Currency,
                 row.payment.Amount, row.payment.ReceivedOn, row.payment.EuroPerUnit, row.payment.EuroAmount, row.payment.RateDate,
                 row.payment.RateEvidence, row.payment.Treatment, row.payment.ExclusionReason, row.payment.BankReference, row.payment.RecordedAt));
+    }
+
+    internal static void AddPayment(CroCrapDb db, InvoiceRecord invoice, PaymentRecord payment)
+    {
+        db.Payments.Add(payment);
+        invoice.Paid += payment.Amount;
+        invoice.Version++;
+        db.InvoiceEvents.Add(new()
+        {
+            InvoiceId = invoice.Id, Action = "paymentRecorded", Version = invoice.Version,
+            OccurredAt = payment.RecordedAt, RelatedId = payment.Id
+        });
     }
 
     private static void ValidateYear(int year)

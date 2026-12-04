@@ -1,0 +1,105 @@
+<div class="page-head">
+  <h1>{{ locale.t('companyDocuments') }}</h1>
+  @if (books()?.openedOn) {
+    <div class="actions">
+      <button mat-flat-button type="button" [disabled]="state.busy()" (click)="start('payable')">{{ locale.t('recordPurchase') }}</button>
+      <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="start('receivable')">{{ locale.t('recordExternalSale') }}</button>
+    </div>
+  }
+</div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (books() && !books()?.openedOn) { <p class="notice"><a routerLink="/company">{{ locale.t('openBooksFirst') }}</a></p> }
+@if (editor(); as item) {
+  @let purchase = item.kind === 'payable';
+  <section class="panel">
+    <h2>{{ locale.t(item.receipt ? 'fiscalReceipt' : purchase ? 'recordPurchase' : 'recordExternalSale') }}</h2>
+    <p class="muted">{{ locale.t('externalDocumentHelp') }}</p>
+    <form class="form-grid" #documentForm="ngForm" (ngSubmit)="record(item)">
+      <label>{{ locale.t('partner') }}<input name="partner" required maxlength="150" [(ngModel)]="item.partner"></label>
+      <label>{{ locale.t('oib') }}<input name="partnerOib" [required]="item.receipt?.audience !== 'consumer'" maxlength="11" pattern="[0-9]{11}" [(ngModel)]="item.partnerOib"></label>
+      <label>{{ locale.t('documentNumber') }}<input name="documentNumber" required maxlength="100" [(ngModel)]="item.number"></label>
+      <label>{{ locale.t('documentDate') }}<input type="date" name="documentDate" required [max]="today" [(ngModel)]="item.documentDate"></label>
+      <label>{{ locale.t('bookDate') }}<input type="date" name="accountingDate" required [max]="today" [attr.min]="books()?.openedOn" [(ngModel)]="item.accountingDate"></label>
+      <label>{{ locale.t('taxPoint') }}<input type="date" name="vatDate" required [max]="today" [(ngModel)]="item.vatDate"></label>
+      @if (purchase) {
+        <label>{{ locale.t('supplierReceivedOn') }}<input type="date" name="supplierReceivedOn" required [max]="today" [min]="item.documentDate" [(ngModel)]="item.receivedOn"></label>
+      }
+      <label>{{ locale.t('due') }}<input type="date" name="dueDate" required [min]="item.documentDate" [(ngModel)]="item.dueDate"></label>
+      <label class="wide">{{ locale.t('bookDescription') }}<input name="description" required maxlength="300" [(ngModel)]="item.description"></label>
+      <label>{{ locale.t('netAmount') }}<input name="netAmount" required inputmode="decimal" [(ngModel)]="item.netAmount"></label>
+      <label>{{ locale.t('vatAmount') }}<input name="vatAmount" required inputmode="decimal" [(ngModel)]="item.vatAmount"></label>
+      <label>{{ locale.t('taxRate') }}
+        <select name="vatRate" [(ngModel)]="item.vatRate">
+          <option value=""></option><option value="5">5 %</option><option value="13">13 %</option><option value="25">25 %</option>
+        </select>
+      </label>
+      @if (purchase) {
+        <label>{{ locale.t('deductibleVat') }}<input name="deductibleVat" required inputmode="decimal" [(ngModel)]="item.deductibleVat"></label>
+        <label>{{ locale.t('postingAccount') }}
+          <select name="expenseAccount" required [(ngModel)]="item.expenseAccount">
+            @for (account of books()?.accounts; track account.code) {
+              @if (account.purpose === 'general') { <option [value]="account.code">{{ account.code }} · {{ account.name }}</option> }
+            }
+          </select>
+        </label>
+      }
+      <label>{{ locale.t('channelReference') }}<input name="channelReference" required maxlength="250" [(ngModel)]="item.channelReference"></label>
+      @if (item.receipt; as receipt) {
+        <label>{{ locale.t('audience') }}<select name="receiptAudience" [(ngModel)]="receipt.audience">
+          <option value="consumer">{{ locale.t('consumer') }}</option><option value="business">{{ locale.t('routeArticle39') }}</option>
+        </select></label>
+        <label>{{ locale.t('invoicePayment') }}<select name="receiptPayment" [(ngModel)]="receipt.payment">
+          <option value="transfer">{{ locale.t('transfer') }}</option><option value="cash">{{ locale.t('cash') }}</option><option value="card">{{ locale.t('card') }}</option>
+        </select></label>
+        <label>JIR<input name="jir" required maxlength="36" [(ngModel)]="receipt.jir"></label>
+        <label>ZKI<input name="zki" required minlength="32" maxlength="32" [(ngModel)]="receipt.zki"></label>
+        @if (receipt.payment !== 'transfer') {
+          <label>{{ locale.t('cashClearing') }}<select name="clearing" required [(ngModel)]="receipt.clearingAccount">
+            <option value=""></option>
+            @for (account of books()?.accounts; track account.code) {
+              @if (account.purpose === 'general') { <option [value]="account.code">{{ account.code }} · {{ account.name }}</option> }
+            }
+          </select></label>
+        }
+      } @else {
+        <label>{{ locale.t('fiscalisationReference') }}<input name="fiscalisationReference" maxlength="250" [(ngModel)]="item.fiscalisationReference"></label>
+      }
+      <label class="wide">{{ locale.t('bookDocument') }}<input type="file" accept=".pdf,.xml" (change)="selectDocument(item, $event)"></label>
+      <div class="actions wide">
+        <button mat-flat-button type="submit" [disabled]="documentForm.invalid || !item.document || state.busy()">{{ locale.t('bookPost') }}</button>
+        <button mat-button type="button" [disabled]="state.busy()" (click)="editor.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+<section class="panel">
+  <div class="items-head">
+    <label class="check"><input type="checkbox" [checked]="includeSettled" [disabled]="state.busy()" (change)="filter($any($event.target).checked)">{{ locale.t('showSettled') }}</label>
+  </div>
+  @if (items().length) {
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th scope="col">{{ locale.t('kind') }}</th><th scope="col">{{ locale.t('partner') }}</th>
+        <th scope="col">{{ locale.t('documentNumber') }}</th><th scope="col">{{ locale.t('due') }}</th>
+        <th scope="col" class="numeric">{{ locale.t('openAmount') }}</th><th scope="col" class="numeric">{{ locale.t('openEuro') }}</th>
+      </tr></thead>
+      <tbody>
+        @for (item of items(); track item.id) {
+          <tr>
+            <td>{{ locale.t(item.kind) }}</td><td>{{ item.partner }}<br><small>{{ item.partnerIdentifier }}</small></td>
+            <td>
+              @if (item.invoiceId) { <a [routerLink]="['/invoices', item.invoiceId]">{{ item.number }}</a> }
+              @else if (item.documentName) { <a [href]="'/api/company/items/' + item.id + '/document'">{{ item.number }}</a> }
+              @else { {{ item.number }} }
+              @if (item.channelReference) { <br><small>{{ item.channelReference }}</small> }
+              @if (item.fiscalisationReference) { <br><small>{{ item.fiscalisationReference }}</small> }
+            </td>
+            <td>{{ locale.date(item.dueDate) }}</td>
+            <td class="numeric">{{ locale.money(item.openAmount, item.currency) }}</td><td class="numeric">{{ locale.money(item.openEuro, 'EUR') }}</td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @else { <p class="muted">{{ locale.t('noOpenItems') }}</p> }
+</section>

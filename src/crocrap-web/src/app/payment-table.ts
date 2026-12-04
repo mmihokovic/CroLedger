@@ -18,7 +18,7 @@ import { Locale } from './locale';
             <th scope="col" class="numeric">{{ locale.t('amount') }}</th>
             <th scope="col" class="numeric">{{ locale.t('euroAmount') }}</th>
             @if (showEvidence()) {
-              <th scope="col">{{ locale.t('classification') }}</th>
+              @if (showTreatment()) { <th scope="col">{{ locale.t('classification') }}</th> }
               <th scope="col">{{ locale.t('bankReference') }}</th>
               <th scope="col">{{ locale.t('rateEvidence') }}</th>
             }
@@ -33,9 +33,11 @@ import { Locale } from './locale';
                 <td class="numeric">{{ locale.money(row.amount, row.currency) }}</td>
                 <td class="numeric">{{ locale.money(row.euroAmount, 'EUR') }}</td>
                 @if (showEvidence()) {
-                  <td>{{ locale.t(row.treatment) }}
-                    @if (row.exclusionReason) { <br><small>{{ row.exclusionReason }}</small> }
-                  </td>
+                  @if (showTreatment()) {
+                    <td>{{ locale.t(row.treatment) }}
+                      @if (row.exclusionReason) { <br><small>{{ row.exclusionReason }}</small> }
+                    </td>
+                  }
                   <td>{{ row.bankReference }}</td>
                   <td>
                     @if (row.rateEvidence) { {{ row.euroPerUnit }} · {{ locale.date(row.rateDate) }}<br><small>{{ row.rateEvidence }}</small> }
@@ -55,4 +57,5 @@ export class PaymentTable {
   readonly rows = input.required<readonly Payment[]>();
   readonly showInvoice = input(false);
   readonly showEvidence = input(false);
+  readonly showTreatment = input(true);
 }

@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -28,9 +28,11 @@ export class InvoiceEditor {
   readonly editor = signal<Draft | null>(null);
   readonly customers = signal<CustomerView[]>([]);
   readonly hasProfile = signal(true);
+  readonly isCompany = computed(() => this.api.session()?.form === 'jdoo');
   private version: number | null = null;
   customerSearch = '';
   rate: InvoiceExchangeRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
+  accountingRate: InvoiceExchangeRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
 
   constructor() {
     void this.state.run(async () => {
@@ -48,6 +50,7 @@ export class InvoiceEditor {
         this.version = invoice.version;
         await this.keepSelected(invoice.draft.customerId, customerPage.items);
         if (invoice.draft.exchangeRate) this.rate = { ...invoice.draft.exchangeRate };
+        if (invoice.draft.accountingRate) this.accountingRate = { ...invoice.draft.accountingRate };
         this.editor.set(invoice.draft);
       } else {
         this.editor.set({
@@ -78,16 +81,19 @@ export class InvoiceEditor {
   selectCustomer(draft: Draft, customerId: string): void {
     const customer = this.customers().find(row => row.id === customerId)?.details;
     this.rate = { euroPerUnit: null, effectiveOn: null, evidence: null };
+    this.accountingRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
     this.editor.set({
       ...draft, customerId, currency: customer?.currency ?? draft.currency, language: customer?.language ?? draft.language,
       paymentTermsDays: customer?.paymentTermsDays ?? draft.paymentTermsDays, serviceRecipientCountry: null,
       vatScope: 'unknown', generalRuleServices: false, vatTreatment: 'unconfirmed', exchangeRate: null, legalNote: null,
+      accountingRate: null, vatVerification: null,
     });
   }
 
   selectCurrency(draft: Draft, currency: Currency): void {
     if (currency === draft.currency) return;
     this.rate = { euroPerUnit: null, effectiveOn: null, evidence: null };
+    this.accountingRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
     draft.currency = currency;
   }
 
@@ -97,6 +103,7 @@ export class InvoiceEditor {
     draft.serviceRecipientCountry = country || null;
     draft.generalRuleServices = false;
     draft.vatTreatment = 'unconfirmed';
+    draft.vatVerification = null;
   }
 
   addLine(draft: Draft): void {
@@ -112,6 +119,7 @@ export class InvoiceEditor {
       const input: Draft = {
         ...draft,
         exchangeRate: draft.currency === 'EUR' ? null : invoiceExchangeRate(this.rate),
+        accountingRate: this.isCompany() && draft.currency !== 'EUR' ? invoiceExchangeRate(this.accountingRate) : null,
         lines: draft.lines.map(line => ({
           ...line, quantity: decimalInput(line.quantity), unitPrice: decimalInput(line.unitPrice),
           discountPercent: decimalInput(line.discountPercent),

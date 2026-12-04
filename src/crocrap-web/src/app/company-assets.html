@@ -1,0 +1,72 @@
+<div class="page-head"><h1>{{ locale.t('assetsModule') }}</h1></div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (editor(); as mode) {
+  <section class="panel">
+    <form #editorForm="ngForm" (ngSubmit)="post()">
+      @switch (mode) {
+        @case ('asset') { <app-company-fields [fields]="registerFields()" [values]="values" /> }
+        @case ('disposal') { <app-company-fields [fields]="disposalFields()" [values]="values" /> }
+        @case ('item') { <app-company-fields [fields]="itemFields()" [values]="values" /> }
+        @case ('movement') { <app-company-fields [fields]="movementFields()" [values]="values" /> }
+      }
+      <div class="actions book-fields">
+        <button mat-flat-button type="submit" [disabled]="editorForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+        <button mat-button type="button" (click)="editor.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+<section class="panel">
+  <div class="items-head"><h2>{{ locale.t('assetsRegister') }}</h2>
+    @if (books()?.openedOn) { <button mat-flat-button type="button" (click)="startAsset()">{{ locale.t('addAsset') }}</button> }
+  </div>
+  @if (assets().length) {
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">{{ locale.t('name') }}</th><th scope="col" class="numeric">{{ locale.t('assetCost') }}</th>
+        <th scope="col" class="numeric">{{ locale.t('carryingValue') }}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        @for (row of assets(); track row.asset.id) {
+          <tr><td>{{ row.asset.code }} · {{ row.asset.name }}</td><td class="numeric">{{ locale.money(row.asset.cost, 'EUR') }}</td>
+            <td class="numeric">{{ locale.money(row.carryingAmount, 'EUR') }}</td><td>
+              @if (row.disposedOn) { {{ locale.date(row.disposedOn) }} }
+              @else { <button mat-button type="button" (click)="dispose(row)">{{ locale.t('disposeAsset') }}</button> }
+            </td></tr>
+        }
+      </tbody>
+    </table></div>
+    <form class="filters book-fields" #depreciationForm="ngForm" (ngSubmit)="depreciate()">
+      <label>{{ locale.t('month') }}<input type="month" name="month" required [(ngModel)]="month"></label>
+      <button mat-stroked-button type="submit" [disabled]="depreciationForm.invalid || state.busy()">{{ locale.t('depreciationRun') }}</button>
+    </form>
+    @for (entry of depreciation(); track entry.id) {
+      <p><a routerLink="/company/journal" [queryParams]="{ entry: entry.journalId }">{{ entry.assetCode }} · {{ locale.money(entry.amount, 'EUR') }}</a></p>
+    }
+  }
+</section>
+<section class="panel">
+  <div class="items-head"><h2>{{ locale.t('inventory') }}</h2>
+    @if (books()?.openedOn) { <button mat-flat-button type="button" (click)="startItem()">{{ locale.t('newStockItem') }}</button> }
+  </div>
+  @if (items().length) {
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">{{ locale.t('stockItem') }}</th><th scope="col" class="numeric">{{ locale.t('quantity') }}</th>
+        <th scope="col" class="numeric">{{ locale.t('stockValue') }}</th></tr></thead>
+      <tbody>
+        @for (row of items(); track row.item.id) {
+          <tr><td><button mat-button type="button" (click)="select(row)">{{ row.item.code }} · {{ row.item.name }}</button></td>
+            <td class="numeric">{{ row.quantity }} {{ row.item.unit }}</td><td class="numeric">{{ locale.money(row.value, 'EUR') }}</td></tr>
+        }
+      </tbody>
+    </table></div>
+  }
+  @if (selected(); as product) {
+    <div class="items-head book-fields"><h3>{{ product.item.name }}</h3><button mat-stroked-button type="button" (click)="startMove()">{{ locale.t('stockHistory') }}</button></div>
+    @for (row of history(); track row.id) {
+      <p>{{ locale.date(row.date) }} · {{ locale.t(row.action === 'receive' ? 'receiveStock' : row.action === 'issue' ? 'issueStock' : 'stockCount') }}
+        · {{ row.quantityChange }} · {{ locale.money(row.valueChange, 'EUR') }}
+        @if (row.journalId) { · <a routerLink="/company/journal" [queryParams]="{ entry: row.journalId }">{{ row.evidence }}</a> }
+        @else { · {{ row.evidence }} }
+      </p>
+    }
+  }
+</section>

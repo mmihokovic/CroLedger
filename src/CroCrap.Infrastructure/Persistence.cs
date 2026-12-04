@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroCrap.Infrastructure;
 
-public sealed class CroCrapDb(DbContextOptions<CroCrapDb> options) : DbContext(options)
+public sealed partial class CroCrapDb(DbContextOptions<CroCrapDb> options) : DbContext(options)
 {
     internal DbSet<Installation> Installations => Set<Installation>();
     internal DbSet<TaxpayerRecord> Taxpayers => Set<TaxpayerRecord>();
@@ -80,6 +80,11 @@ public sealed class CroCrapDb(DbContextOptions<CroCrapDb> options) : DbContext(o
             entity.ToTable("invoice_events");
             entity.HasOne<InvoiceRecord>().WithMany().HasForeignKey(row => row.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureCompany(builder);
+        ConfigureFiscalisation(builder);
+        ConfigurePayroll(builder);
+        ConfigureAssets(builder);
+        ConfigureClosing(builder);
     }
 
     internal Task<Installation> LockInstallation(CancellationToken ct) =>

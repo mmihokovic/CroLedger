@@ -1,0 +1,76 @@
+<div class="page-head"><h1>{{ locale.t('companyBooks') }}</h1></div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (books(); as view) {
+  <section class="panel">
+    <div class="items-head">
+      <h2>{{ locale.t('openingBalance') }}</h2>
+      @if (view.openedOn !== null) {
+        <a mat-stroked-button routerLink="/company/journal">{{ locale.t('journal') }}</a>
+      } @else if (+view.paidCapital > 0) {
+        <button mat-stroked-button type="button" (click)="useCapital(view.paidCapital)">{{ locale.t('usePaidCapital') }}</button>
+      }
+    </div>
+    @if (view.openedOn !== null) {
+      <dl class="summary-grid"><div><dt>{{ locale.t('openedOn') }}</dt><dd>{{ locale.date(view.openedOn) }}</dd></div></dl>
+    } @else {
+      <form #openingForm="ngForm" (ngSubmit)="open()">
+        <div class="form-grid">
+          <label>{{ locale.t('bookDate') }}<input type="date" name="date" required [max]="today" [(ngModel)]="date"></label>
+          <label>{{ locale.t('openingReference') }}<input name="reference" required maxlength="250" [(ngModel)]="reference"></label>
+        </div>
+        <div class="book-fields">
+          @for (row of lines(); track row; let index = $index) {
+            <div class="form-grid book-line">
+              <label>{{ locale.t('account') }}
+                <select [name]="'account' + index" required [ngModel]="row.account" (ngModelChange)="selectAccount(row, $event, view.accounts)">
+                  <option value="">{{ locale.t('postingAccount') }}</option>
+                  @for (account of view.accounts; track account.code) { <option [value]="account.code">{{ account.code }} · {{ account.name }}</option> }
+                </select>
+              </label>
+              <label>{{ locale.t('debit') }}<input [name]="'debit' + index" required inputmode="decimal" [(ngModel)]="row.debit"></label>
+              <label>{{ locale.t('creditColumn') }}<input [name]="'credit' + index" required inputmode="decimal" [(ngModel)]="row.credit"></label>
+              @if (row.openItem; as item) {
+                <p class="muted wide">{{ locale.t('openingOpenItem') }}</p>
+                <label>{{ locale.t('partner') }}<input [name]="'partner' + index" required maxlength="150" [(ngModel)]="item.partner"></label>
+                <label>{{ locale.t('businessIdentifier') }}<input [name]="'partnerId' + index" required maxlength="80" [(ngModel)]="item.partnerIdentifier"></label>
+                <label>{{ locale.t('documentNumber') }}<input [name]="'documentNumber' + index" required maxlength="100" [(ngModel)]="item.number"></label>
+                <label>{{ locale.t('documentDate') }}<input type="date" [name]="'documentDate' + index" required [max]="date" [(ngModel)]="item.documentDate"></label>
+                <label>{{ locale.t('due') }}<input type="date" [name]="'due' + index" required [min]="item.documentDate" [(ngModel)]="item.dueDate"></label>
+                <label>{{ locale.t('currency') }}
+                  <select [name]="'currency' + index" [(ngModel)]="item.currency">
+                    @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
+                  </select>
+                </label>
+                <label>{{ locale.t('documentAmount') }}<input [name]="'documentAmount' + index" required inputmode="decimal" [(ngModel)]="item.amount"></label>
+              }
+              <div class="actions wide"><button mat-button type="button" (click)="removeLine(row)">{{ locale.t('removeLine') }}</button></div>
+            </div>
+          }
+        </div>
+        <div class="actions">
+          <button mat-flat-button type="submit" [disabled]="openingForm.invalid || state.busy()">{{ locale.t('openBooks') }}</button>
+          <button mat-stroked-button type="button" (click)="addLine()">{{ locale.t('addLine') }}</button>
+        </div>
+      </form>
+    }
+  </section>
+  <section class="panel">
+    <h2>{{ locale.t('chart') }}</h2>
+    <form class="filters" #accountForm="ngForm" (ngSubmit)="saveAccount()">
+      <label>{{ locale.t('accountCode') }}<input name="accountCode" required maxlength="12" pattern="[0-9]+" [(ngModel)]="accountCode"></label>
+      <label>{{ locale.t('accountName') }}<input name="accountName" required maxlength="150" [(ngModel)]="accountName"></label>
+      <button mat-flat-button type="submit" [disabled]="accountForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+    </form>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">{{ locale.t('accountCode') }}</th><th scope="col">{{ locale.t('accountName') }}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        @for (account of view.accounts; track account.code) {
+          <tr><td class="text-number">{{ account.code }}</td><td>{{ account.name }}</td><td>
+            <button mat-button type="button" (click)="accountCode = account.code; accountName = account.name">{{ locale.t('edit') }}</button>
+          </td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+  @if (api.session()?.isAdmin) { <app-company-users /> }
+} @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }

@@ -1,0 +1,103 @@
+<div class="page-head">
+  <h1>{{ locale.t('salesCompliance') }}</h1>
+  <div class="actions">
+    <button mat-stroked-button type="button" (click)="start('route')">{{ locale.t('classifyRoute') }}</button>
+    <button mat-flat-button type="button" (click)="start('outbound')">{{ locale.t('prepareElectronic') }}</button>
+    <button mat-stroked-button type="button" (click)="start('inbound')">{{ locale.t('receiveElectronic') }}</button>
+    <a mat-button routerLink="/company/items" [queryParams]="{ receipt: true }">{{ locale.t('fiscalReceipt') }}</a>
+  </div>
+</div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (mode() === 'route') {
+  <section class="panel">
+    <form #routeForm="ngForm" (ngSubmit)="classify()">
+      <app-company-fields [fields]="routeFields" [values]="input" />
+      <div class="actions book-fields"><button mat-flat-button type="submit" [disabled]="routeForm.invalid || state.busy()">{{ locale.t('classifyRoute') }}</button></div>
+    </form>
+    @if (result(); as route) {
+      <p class="book-fields" role="status">{{ locale.t(routeLabel(route.route)) }}
+        @if (route.fiscalDeadline) { · {{ locale.date(route.fiscalDeadline) }} }
+      </p>
+    }
+  </section>
+}
+@if (mode() === 'outbound') {
+  <section class="panel">
+    <form #createForm="ngForm" (ngSubmit)="prepare()">
+      <app-company-fields [fields]="outgoingFields" [values]="input" />
+      @for (line of positions; track line; let index = $index) {
+        <div class="book-fields">
+          <app-company-fields [fields]="lineFields" [values]="line" [prefix]="'line' + index" />
+          @if (positions.length > 1) { <button mat-button type="button" (click)="removePosition(line)">{{ locale.t('removeLine') }}</button> }
+        </div>
+      }
+      <div class="actions book-fields">
+        <button mat-flat-button type="submit" [disabled]="createForm.invalid || state.busy()">{{ locale.t('prepareElectronic') }}</button>
+        <button mat-stroked-button type="button" (click)="addPosition()">{{ locale.t('addLine') }}</button>
+        <button mat-button type="button" (click)="mode.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+@if (mode() === 'inbound') {
+  <section class="panel">
+    <form #receiveForm="ngForm" (ngSubmit)="receive()">
+      <app-company-fields [fields]="incomingFields" [values]="input" />
+      <label class="book-fields">{{ locale.t('receivedXml') }}<input type="file" accept=".xml" (change)="upload($event)"></label>
+      <div class="actions book-fields">
+        <button mat-flat-button type="submit" [disabled]="receiveForm.invalid || !file || state.busy()">{{ locale.t('receiveElectronic') }}</button>
+        <button mat-button type="button" (click)="mode.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+@if (selected(); as row) {
+  <section class="panel">
+    <div class="items-head"><h2>{{ row.document.number }}</h2><a mat-stroked-button [href]="'/api' + path(row) + '/xml'">{{ locale.t('downloadXml') }}</a></div>
+    @for (task of row.outstanding; track task.action) {
+      <p>{{ locale.t(task.action) }} @if (task.dueOn) { · {{ locale.date(task.dueOn) }} }</p>
+    }
+    @for (item of row.evidence; track item.id) {
+      <p>{{ locale.t(item.action) }} · {{ locale.date(item.eventOn) }} · {{ item.reference }}</p>
+    }
+    @let missingCollection = evidence['action'] === 'collection' && !evidence['bankLineId'];
+    <form #proof="ngForm" class="book-fields" (ngSubmit)="record(row)">
+      <app-company-fields [fields]="evidenceFields()" [values]="evidence" />
+      <div class="actions book-fields">
+        <button mat-flat-button type="submit" [disabled]="proof.invalid || !evidence['reference'] || missingCollection || state.busy()">{{ locale.t('save') }}</button>
+        @if (evidence['action'] !== 'exchange') {
+          <button mat-stroked-button type="button" [disabled]="proof.invalid || missingCollection || state.busy()" (click)="payload(row)">{{ locale.t('unsignedPayload') }}</button>
+        }
+      </div>
+    </form>
+    @if (mayPost(row)) {
+      <form class="book-fields" #bookForm="ngForm" (ngSubmit)="book(row)">
+        <app-company-fields [fields]="postingFields()" [values]="posting" />
+        <div class="actions book-fields"><button mat-flat-button type="submit" [disabled]="bookForm.invalid || state.busy()">{{ locale.t('bookPost') }}</button></div>
+      </form>
+    }
+  </section>
+}
+<section class="panel">
+  @if (invoices().length) {
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">{{ locale.t('number') }}</th><th scope="col">{{ locale.t('partner') }}</th>
+        <th scope="col">{{ locale.t('routeResult') }}</th><th scope="col" class="numeric">{{ locale.t('total') }}</th><th scope="col">{{ locale.t('status') }}</th></tr></thead>
+      <tbody>
+        @for (row of invoices(); track row.id) {
+          <tr><td><button mat-button type="button" (click)="select(row)">{{ row.document.number }}</button></td>
+            <td>{{ row.direction === 'receivable' ? row.document.buyerName : row.document.supplierName }}</td>
+            <td>{{ locale.t(routeLabel(row.route)) }}</td><td class="numeric">{{ locale.money(row.document.payable, 'EUR') }}</td>
+            <td>{{ locale.t(row.posted ? 'posted' : 'unposted') }}</td></tr>
+        }
+      </tbody>
+    </table></div>
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @else { <p class="muted">{{ locale.t('noElectronic') }}</p> }
+  @if (page() > 1 || hasNext()) {
+    <div class="actions book-fields">
+      <button mat-stroked-button type="button" [disabled]="page() === 1 || state.busy()" (click)="changePage(page() - 1)">{{ locale.t('previous') }}</button>
+      <button mat-stroked-button type="button" [disabled]="!hasNext() || state.busy()" (click)="changePage(page() + 1)">{{ locale.t('next') }}</button>
+    </div>
+  }
+</section>

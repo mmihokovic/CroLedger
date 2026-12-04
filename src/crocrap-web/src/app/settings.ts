@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { Api, INVOICE_CURRENCIES, RequestState, Taxpayer } from './api';
+import { Api, decimalInput, INVOICE_CURRENCIES, RequestState, Taxpayer, TaxpayerForm } from './api';
 import { Locale } from './locale';
 
 @Component({
@@ -15,7 +15,12 @@ import { Locale } from './locale';
         <h2>{{ locale.t('taxpayer') }}</h2>
         @if (api.session()?.isDemo) { <p class="notice">{{ locale.t('demoProfile') }}</p> }
         <form #profile="ngForm" (ngSubmit)="save(taxpayer)">
-          <fieldset class="form-grid profile-fields" [disabled]="api.session()?.isDemo">
+          <fieldset class="form-grid profile-fields" [disabled]="api.session()?.isDemo || !api.session()?.isAdmin">
+            <label>{{ locale.t('legalForm') }}
+              <select name="form" [ngModel]="taxpayer.form" (ngModelChange)="selectForm(taxpayer, $event)">
+                <option value="obrt">{{ locale.t('obrt') }}</option><option value="jdoo">{{ locale.t('jdoo') }}</option>
+              </select>
+            </label>
             <label>{{ locale.t('name') }}<input name="name" required maxlength="150" [(ngModel)]="taxpayer.name"></label>
             <label>{{ locale.t('oib') }}<input name="oib" required maxlength="11" pattern="[0-9]{11}" [(ngModel)]="taxpayer.oib"></label>
             <label>{{ locale.t('supplierVatIdentifier') }}
@@ -46,7 +51,18 @@ import { Locale } from './locale';
             <label>{{ locale.t('paymentTerms') }}
               <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="taxpayer.paymentTermsDays">
             </label>
-            @if (!api.session()?.isDemo) {
+            @if (taxpayer.company; as company) {
+              <h3 class="wide">{{ locale.t('companyProfile') }}</h3>
+              <label>{{ locale.t('registeredSeat') }}<input name="registeredSeat" required maxlength="150" [(ngModel)]="company.registeredSeat"></label>
+              <label>{{ locale.t('registryCourt') }}<input name="registryCourt" required maxlength="150" [(ngModel)]="company.registryCourt"></label>
+              <label>{{ locale.t('registryNumber') }}<input name="registryNumber" required maxlength="40" [(ngModel)]="company.registryNumber"></label>
+              <label>{{ locale.t('directors') }}<input name="directors" required maxlength="200" [(ngModel)]="company.directors"></label>
+              <label>{{ locale.t('bankName') }}<input name="bankName" required maxlength="150" [(ngModel)]="company.bankName"></label>
+              <label>{{ locale.t('bankSeat') }}<input name="bankSeat" required maxlength="150" [(ngModel)]="company.bankSeat"></label>
+              <label>{{ locale.t('shareCapital') }}<input name="shareCapital" required inputmode="decimal" [(ngModel)]="company.shareCapital"></label>
+              <label>{{ locale.t('paidCapital') }}<input name="paidCapital" required inputmode="decimal" [(ngModel)]="company.paidCapital"></label>
+            }
+            @if (api.session()?.isAdmin && !api.session()?.isDemo) {
               <div class="actions wide"><button mat-flat-button type="submit" [disabled]="profile.invalid || state.busy()">{{ locale.t('save') }}</button></div>
             }
           </fieldset>
@@ -68,15 +84,27 @@ export class SettingsPage {
     void this.state.run(async () => {
       this.details.set(await this.api.get<Taxpayer | null>('/taxpayer') ?? {
         name: '', address: '', oib: '', vatIdentifier: null, vatStatus: 'unknown', email: '', iban: '', bic: '',
-        series: 'INV', firstNumber: 1, currency: 'EUR', language: 'hr', paymentTermsDays: 30,
+        series: 'INV', firstNumber: 1, currency: 'EUR', language: 'hr', paymentTermsDays: 30, form: 'obrt', company: null,
       });
     });
+  }
+
+  selectForm(taxpayer: Taxpayer, form: TaxpayerForm): void {
+    taxpayer.form = form;
+    taxpayer.company = form === 'jdoo' ? taxpayer.company ?? {
+      registeredSeat: '', registryCourt: '', registryNumber: '', directors: '', bankName: '', bankSeat: '',
+      shareCapital: '1', paidCapital: '1',
+    } : null;
   }
 
   save(details: Taxpayer): Promise<void> {
     return this.state.run(async () => {
       this.saved.set(false);
-      this.details.set(await this.api.put<Taxpayer>('/taxpayer', details));
+      const company = details.company;
+      this.details.set(await this.api.put<Taxpayer>('/taxpayer', {
+        ...details, company: company && { ...company, shareCapital: decimalInput(company.shareCapital), paidCapital: decimalInput(company.paidCapital) },
+      }));
+      await this.api.refreshSession();
       this.saved.set(true);
     });
   }

@@ -5,7 +5,11 @@ namespace CroCrap.Application;
 public sealed record TaxpayerDetails(
     string Name, string Address, string Oib, VatStatus VatStatus, string Email,
     string Iban, string Bic, string Series, int FirstNumber, string Currency, string Language, int PaymentTermsDays,
-    string? VatIdentifier = null);
+    string? VatIdentifier = null, TaxpayerForm Form = TaxpayerForm.Obrt, CompanyProfile? Company = null);
+
+public sealed record CompanyProfile(
+    string RegisteredSeat, string RegistryCourt, string RegistryNumber, string Directors,
+    string BankName, string BankSeat, decimal ShareCapital, decimal PaidCapital);
 
 public sealed record CustomerDetails(
     string Name, string Address, string BillingCountry, string? TaxEstablishment, CustomerKind Kind,
@@ -17,7 +21,7 @@ public sealed record DraftInput(
     Guid CustomerId, string Currency, string Language, DateOnly ServiceDate, int PaymentTermsDays,
     CroatianVatScope VatScope, string? ServiceRecipientCountry, string? LegalNote, IReadOnlyList<InvoiceLine> Lines,
     bool GeneralRuleServices = false, CrossBorderVatTreatment VatTreatment = CrossBorderVatTreatment.Unconfirmed,
-    InvoiceExchangeRate? ExchangeRate = null);
+    InvoiceExchangeRate? ExchangeRate = null, InvoiceExchangeRate? AccountingRate = null, string? VatVerification = null);
 
 public sealed record InvoiceExchangeRate(decimal? EuroPerUnit, DateOnly? EffectiveOn, string? Evidence);
 

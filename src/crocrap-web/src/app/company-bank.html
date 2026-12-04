@@ -1,0 +1,120 @@
+<div class="page-head">
+  <h1>{{ locale.t('bankStatements') }}</h1>
+  @if (books()?.openedOn) {
+    <button mat-flat-button type="button" [disabled]="state.busy()" (click)="showImport.set(!showImport())">{{ locale.t('importStatement') }}</button>
+  }
+</div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (books() && !books()?.openedOn) { <p class="notice"><a routerLink="/company">{{ locale.t('openBooksFirst') }}</a></p> }
+@if (showImport()) {
+  <section class="panel">
+    <h2>{{ locale.t('importStatement') }}</h2>
+    <p class="muted">{{ locale.t('statementHelp') }}</p>
+    <form class="form-grid" #importForm="ngForm" (ngSubmit)="uploadStatement()">
+      <label>{{ locale.t('statementReference') }}<input name="reference" required maxlength="100" [(ngModel)]="reference"></label>
+      <label>{{ locale.t('openingBalance') }}<input name="openingBalance" required inputmode="decimal" [(ngModel)]="openingBalance"></label>
+      <label>{{ locale.t('closingBalance') }}<input name="closingBalance" required inputmode="decimal" [(ngModel)]="closingBalance"></label>
+      <label class="wide">{{ locale.t('statementFile') }}<input type="file" accept=".csv,text/csv" (change)="selectFile($event)"></label>
+      <div class="actions wide">
+        <button mat-flat-button type="submit" [disabled]="importForm.invalid || !statementFile || state.busy()">{{ locale.t('importStatement') }}</button>
+        <button mat-button type="button" [disabled]="state.busy()" (click)="showImport.set(false); statementFile = null">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+@if (selected(); as statement) {
+  @let view = statement.summary;
+  <section class="panel">
+    <div class="filters">
+      <label>{{ locale.t('previousStatement') }}
+        <select [ngModel]="view.id" [disabled]="state.busy()" (ngModelChange)="select($event)">
+          @for (summary of statements(); track summary.id) { <option [value]="summary.id">{{ summary.reference }} · {{ locale.date(summary.lastDate) }}</option> }
+        </select>
+      </label>
+      <a mat-stroked-button [href]="'/api/company/bank/statements/' + view.id + '/csv'">{{ locale.t('originalCsv') }}</a>
+    </div>
+    <dl class="summary-grid">
+      <div><dt>{{ locale.t('openingBalance') }}</dt><dd>{{ locale.money(view.openingBalance, 'EUR') }}</dd></div>
+      <div><dt>{{ locale.t('closingBalance') }}</dt><dd>{{ locale.money(view.closingBalance, 'EUR') }}</dd></div>
+      <div><dt>{{ locale.t('statementMovement') }}</dt><dd>{{ locale.money(view.postedMovement, 'EUR') }}</dd></div>
+      <div><dt>{{ locale.t('numberPosted') }}</dt><dd>{{ view.postedCount }} / {{ view.lineCount }}</dd></div>
+    </dl>
+  </section>
+  @if (match(); as editor) {
+    <section class="panel">
+      <h2>{{ locale.t('matchLine') }}</h2>
+      <p>{{ editor.line.reference }} · {{ locale.date(editor.line.date) }} · {{ locale.money(editor.line.amount, 'EUR') }}</p>
+      <form #matchForm="ngForm" (ngSubmit)="post(editor, view.id)">
+        <div class="form-grid">
+          <label>{{ locale.t('matchMethod') }}
+            <select name="matchMethod" [(ngModel)]="editor.method">
+              <option value="items">{{ locale.t('allocateItems') }}</option><option value="offset">{{ locale.t('offsetAccount') }}</option>
+            </select>
+          </label>
+          <label>{{ locale.t('bankAllocationNote') }}<input name="matchNote" maxlength="250" [required]="editor.method === 'offset'" [(ngModel)]="editor.note"></label>
+        </div>
+        @if (editor.method === 'offset') {
+          <div class="form-grid book-fields">
+            <label>{{ locale.t('offsetAccount') }}
+              <select name="offsetAccount" required [(ngModel)]="editor.offsetAccount">
+                <option value="">{{ locale.t('postingAccount') }}</option>
+                @for (account of books()?.accounts; track account.code) {
+                  @if (account.purpose === 'general') { <option [value]="account.code">{{ account.code }} · {{ account.name }}</option> }
+                }
+              </select>
+            </label>
+          </div>
+        } @else {
+          <div class="book-fields">
+            @for (allocation of editor.allocations; track allocation; let index = $index) {
+              @let documentCurrency = currency(allocation.itemId);
+              <div class="form-grid book-line">
+                <label>{{ locale.t('companyDocuments') }}
+                  <select [name]="'item' + index" required [(ngModel)]="allocation.itemId">
+                    <option value=""></option>
+                    @for (item of eligible(); track item.id) {
+                      <option [value]="item.id">{{ item.number }} · {{ item.partner }} · {{ locale.money(item.openAmount, item.currency) }}</option>
+                    }
+                  </select>
+                </label>
+                <label>{{ locale.t('euroAmount') }}<input [name]="'euro' + index" required inputmode="decimal" [(ngModel)]="allocation.euroAmount"></label>
+                @if (allocation.itemId && documentCurrency !== 'EUR') {
+                  <label>{{ locale.t('documentAmount') }} ({{ documentCurrency }})<input [name]="'foreign' + index" required inputmode="decimal" [(ngModel)]="allocation.documentAmount"></label>
+                }
+                @if (editor.allocations.length > 1) {
+                  <div class="wide actions"><button mat-button type="button" (click)="removeAllocation(editor, allocation)">{{ locale.t('removeLine') }}</button></div>
+                }
+              </div>
+            }
+            <button mat-stroked-button type="button" (click)="addAllocation(editor)">{{ locale.t('addAllocation') }}</button>
+          </div>
+        }
+        <div class="actions book-fields">
+          <button mat-flat-button type="submit" [disabled]="matchForm.invalid || state.busy()">{{ locale.t('bookPost') }}</button>
+          <button mat-button type="button" [disabled]="state.busy()" (click)="match.set(null)">{{ locale.t('cancel') }}</button>
+        </div>
+      </form>
+    </section>
+  }
+  <section class="panel"><div class="table-wrap"><table>
+    <thead><tr>
+      <th scope="col">{{ locale.t('bankDate') }}</th><th scope="col">{{ locale.t('bankReference') }}</th>
+      <th scope="col" class="numeric">{{ locale.t('bankLineAmount') }}</th><th scope="col">{{ locale.t('status') }}</th>
+    </tr></thead>
+    <tbody>
+      @for (line of statement.lines; track line.id) {
+        <tr>
+          <td>{{ locale.date(line.date) }}</td><td>{{ line.reference }}<br><small>{{ line.transactionId }}</small></td>
+          <td class="numeric">{{ locale.money(line.amount, 'EUR') }}</td><td>
+            @if (line.entryId) {
+              <a routerLink="/company/journal" [queryParams]="{ entry: line.entryId }">{{ locale.t('posted') }}</a>
+            } @else {
+              <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="start(line)">{{ locale.t('matchLine') }}</button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table></div></section>
+} @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+@else if (books()?.openedOn) { <p class="muted">{{ locale.t('noStatements') }}</p> }

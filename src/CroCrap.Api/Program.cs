@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CroCrap.Api;
@@ -29,13 +30,14 @@ builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 var mode = builder.Configuration["CroCrap:Mode"] switch
 {
     "Demo" => new InstallationMode(true),
+    "CompanyDemo" => new InstallationMode(true, TaxpayerForm.Jdoo),
     "Local" => new InstallationMode(false),
-    _ => throw new InvalidOperationException("Set CroCrap:Mode to Demo or Local.")
+    _ => throw new InvalidOperationException("Set CroCrap:Mode to Demo, CompanyDemo or Local.")
 };
 var statePath = Path.GetFullPath(builder.Configuration["CroCrap:StatePath"] ?? ".local/state");
 var connection = builder.Configuration.GetConnectionString("CroCrap")
     ?? throw new InvalidOperationException("ConnectionStrings:CroCrap is required.");
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 256 * 1024);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddDbContext<CroCrapDb>(options => options.UseNpgsql(connection));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -45,6 +47,9 @@ builder.Services.AddSingleton<IInvoicePdf, InvoicePdf>();
 builder.Services.AddScoped<BusinessDirectory>();
 builder.Services.AddScoped<InvoicingService>();
 builder.Services.AddScoped<ReceiptService>();
+builder.Services.AddScoped<CompanyLedger>();
+builder.Services.AddScoped<ElectronicInvoicing>();
+builder.Services.AddScoped<CompanyAccess>();
 builder.Services.AddSingleton(new SetupCode(statePath));
 builder.Services.AddDataProtection().SetApplicationName("CroCRAP")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(statePath, "keys")));
@@ -56,8 +61,18 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.Cookie.SecurePolicy = mode.IsDemo ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = false;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (id == SessionEndpoints.Admin)
+            return;
+        if (!Guid.TryParse(id, out var member) || !await context.HttpContext.RequestServices
+            .GetRequiredService<CompanyAccess>().IsActive(member, context.HttpContext.RequestAborted))
+            context.RejectPrincipal();
+    };
 });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder().AddPolicy(SessionEndpoints.AdministratorPolicy,
+    policy => policy.RequireClaim(ClaimTypes.NameIdentifier, SessionEndpoints.Admin));
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CroCRAP-CSRF";
@@ -150,6 +165,7 @@ app.MapGet("/health", async (CroCrapDb db, CancellationToken ct) =>
 app.MapOpenApi().RequireAuthorization();
 app.MapSessions();
 app.MapBusiness();
+app.MapCompany();
 app.Map("/api/{**path}", () => Results.NotFound()).RequireAuthorization();
 if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))
     app.MapFallbackToFile("index.html");

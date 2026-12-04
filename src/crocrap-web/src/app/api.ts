@@ -12,6 +12,7 @@ export type InvoiceRoute = 'ordinary' | 'needsClassification' | 'consumerUnsuppo
   | 'unsupported' | 'reviewVatTerritory';
 export type PaymentStatus = 'unpaid' | 'partiallyPaid' | 'paid';
 export type Treatment = 'turnover' | 'excluded';
+export type TaxpayerForm = 'obrt' | 'jdoo';
 
 export interface Session {
   signedIn: boolean;
@@ -19,6 +20,8 @@ export interface Session {
   isDemo: boolean;
   csrf: string;
   today: string;
+  form: TaxpayerForm;
+  isAdmin: boolean;
 }
 
 export interface Taxpayer {
@@ -35,6 +38,19 @@ export interface Taxpayer {
   currency: Currency;
   language: Language;
   paymentTermsDays: number;
+  form: TaxpayerForm;
+  company: CompanyProfile | null;
+}
+
+export interface CompanyProfile {
+  registeredSeat: string;
+  registryCourt: string;
+  registryNumber: string;
+  directors: string;
+  bankName: string;
+  bankSeat: string;
+  shareCapital: string;
+  paidCapital: string;
 }
 
 export interface Customer {
@@ -71,6 +87,8 @@ export interface Draft {
   generalRuleServices: boolean;
   vatTreatment: VatTreatment;
   exchangeRate: InvoiceExchangeRate | null;
+  accountingRate?: InvoiceExchangeRate | null;
+  vatVerification?: string | null;
   legalNote: string | null;
   lines: Line[];
 }
@@ -175,7 +193,8 @@ export class Api {
       const problem = await response.json().catch(() => undefined) as { code?: string } | undefined;
       if (response.status === 401 && !path.startsWith('/session')) await this.refreshSession();
       if (problem?.code === 'invalidCsrf') await this.refreshSession();
-      throw new ApiError(problem?.code ?? (response.status === 429 ? 'rateLimited' : 'unexpectedError'), response.status);
+      const responseCodes: Record<number, string> = { 403: 'accessDenied', 429: 'rateLimited' };
+      throw new ApiError(problem?.code ?? responseCodes[response.status] ?? 'unexpectedError', response.status);
     }
     return response.status === 204 ? undefined as T : await response.json() as T;
   }

@@ -125,6 +125,14 @@ td.numeric, th.numeric { text-align: right; white-space: nowrap; }
 .totals { justify-content: flex-end; margin-top: 1rem; }
 .prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
 .receipt-form, .credit-form { margin-top: .85rem; }
+.company-navigation { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: 1.25rem; }
+.company-navigation a { padding: .5rem .75rem; border-radius: .45rem; color: var(--ink); text-decoration: none; font-weight: 600; }
+.company-navigation a:hover, .company-navigation a.current { background: var(--accent-bg); color: #00584e; }
+.book-fields { padding-top: .85rem; margin-top: .85rem; border-top: 1px solid var(--line); }
+.book-line { border-top: 1px solid var(--line); padding: .75rem 0; }
+.book-entry { padding: .65rem 0; border-top: 1px solid var(--line); }
+.book-entry summary { cursor: pointer; }
+.book-entry[open] summary { margin-bottom: .65rem; }
 @media (max-width: 70rem) {
   .line-item { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
   .line-item .description { grid-column: 1 / -1; }

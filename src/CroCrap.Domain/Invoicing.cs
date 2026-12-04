@@ -8,6 +8,7 @@ public enum InvoiceRoute { NeedsClassification, ConsumerUnsupported, DomesticUns
 public enum InvoiceStatus { Draft, Issued, Credited, CreditNote }
 public enum PaymentStatus { Unpaid, PartiallyPaid, Paid }
 public enum ReceiptTreatment { Turnover, Excluded }
+public enum TaxpayerForm { Obrt, Jdoo }
 
 public sealed class RuleViolation(string code, int status = 400) : Exception(code)
 {
@@ -20,7 +21,7 @@ public static class InvoiceEligibility
     public static InvoiceRoute Classify(
         CustomerKind customerKind, string? taxEstablishment, string? serviceRecipientCountry,
         CroatianVatScope vatScope, VatStatus supplierVatStatus, bool generalRuleServices,
-        CrossBorderVatTreatment treatment)
+        CrossBorderVatTreatment treatment, TaxpayerForm supplierForm = TaxpayerForm.Obrt)
     {
         if (customerKind == CustomerKind.Consumer)
             return InvoiceRoute.ConsumerUnsupported;
@@ -34,7 +35,8 @@ public static class InvoiceEligibility
 
         if (supplierVatStatus == VatStatus.Unknown)
             return InvoiceRoute.NeedsClassification;
-        if (vatScope != CroatianVatScope.OutsideScope || supplierVatStatus != VatStatus.OutsideRegister)
+        if (vatScope != CroatianVatScope.OutsideScope ||
+            (supplierVatStatus != VatStatus.OutsideRegister && supplierForm != TaxpayerForm.Jdoo))
             return InvoiceRoute.Unsupported;
         if (string.IsNullOrEmpty(serviceRecipientCountry) || !generalRuleServices ||
             treatment == CrossBorderVatTreatment.Unconfirmed)

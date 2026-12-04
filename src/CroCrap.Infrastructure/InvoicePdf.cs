@@ -77,7 +77,9 @@ public sealed class InvoicePdf : IInvoicePdf
         var supplier = partyRow.Cells[0].AddParagraph();
         supplier.AddFormattedText(Text("Supplier", "Izdavatelj"), TextFormat.Bold);
         AddLines(supplier, invoice.Supplier.Name, invoice.Supplier.Address, "OIB " + invoice.Supplier.Oib, invoice.Supplier.Email);
-        if (invoice.Draft.VatTreatment == CrossBorderVatTreatment.EuReverseCharge && invoice.Supplier.VatIdentifier is { } supplierVatId)
+        if ((invoice.Draft.VatTreatment == CrossBorderVatTreatment.EuReverseCharge ||
+             invoice.Supplier.Form == TaxpayerForm.Jdoo && invoice.Supplier.VatStatus == VatStatus.Registered) &&
+            invoice.Supplier.VatIdentifier is { } supplierVatId)
             AddLines(supplier, Text("VAT ID", "PDV ID") + "  " + supplierVatId);
         var customer = partyRow.Cells[1].AddParagraph();
         customer.AddFormattedText(Text("Customer", "Kupac"), TextFormat.Bold);
@@ -151,6 +153,17 @@ public sealed class InvoicePdf : IInvoicePdf
             if (invoice.Number is not null)
                 AddLines(bank, Text("Reference", "Poziv na broj / opis uplate") + "  " + invoice.Number);
         }
+        if (invoice.Supplier.Company is { } company)
+        {
+            var registration = section.AddParagraph(Text("Registered office", "Sjedište") + "  " + company.RegisteredSeat);
+            registration.Format.SpaceBefore = Unit.FromCentimeter(0.35);
+            registration.Format.Font.Size = 8;
+            AddLines(registration, company.RegistryCourt + " · MBS " + company.RegistryNumber,
+                Text("Management", "Uprava") + "  " + company.Directors,
+                Text("Share capital", "Temeljni kapital") + "  " + Amount(company.ShareCapital) + " EUR · " +
+                Text("paid up", "uplaćeno") + " " + Amount(company.PaidCapital) + " EUR",
+                company.BankName + " · " + company.BankSeat + " · " + invoice.Supplier.Iban);
+        }
 
         var renderer = new PdfDocumentRenderer { Document = document };
         renderer.RenderDocument();
@@ -166,6 +179,52 @@ public sealed class InvoicePdf : IInvoicePdf
         row.BottomPadding = Unit.FromPoint(5);
         for (var index = 0; index < values.Length; index++)
             row.Cells[index].AddParagraph(values[index]);
+    }
+
+    public static byte[] RenderPayslip(PayrollDocument payroll, PayrollSlip slip, bool isDemo)
+    {
+        var culture = CultureInfo.GetCultureInfo("hr-HR");
+        string Euro(decimal amount) => amount.ToString("N2", culture) + " EUR";
+        var document = new Document();
+        document.Info.Title = "Obračun plaće";
+        document.Info.Author = payroll.EmployerName;
+        var normal = document.Styles[StyleNames.Normal]!;
+        normal.Font.Name = "Noto Sans";
+        normal.Font.Size = 10;
+        var section = document.AddSection();
+        section.PageSetup.PageFormat = PageFormat.A4;
+        if (isDemo)
+            section.Headers.Primary.AddParagraph("DEMO · Izmišljeni podaci · Bez uplate").Format.Font.Bold = true;
+        var title = section.AddParagraph("Obračun plaće");
+        title.Format.Font.Size = 20;
+        title.Format.Font.Bold = true;
+        AddLines(title, FormattableString.Invariant($"{payroll.Month:D2}/{payroll.Year:D4}"));
+        section.AddParagraph(payroll.EmployerName + " · OIB " + payroll.EmployerOib);
+        section.AddParagraph(payroll.EmployerAddress);
+        section.AddParagraph(slip.Person.Name + " · OIB " + slip.Person.Oib);
+        section.AddParagraph(slip.Person.Address + " · " + slip.Person.Iban);
+        section.AddParagraph("Datum knjiženja  " + payroll.BookedOn.ToString("dd.MM.yyyy.", culture));
+        section.AddParagraph("Krajnji rok isplate  " + payroll.LatestPayday.ToString("dd.MM.yyyy.", culture));
+        section.AddParagraph("Sati rada  " + slip.Input.Hours.ToString("N2", culture));
+        var table = section.AddTable();
+        table.Format.SpaceBefore = Unit.FromCentimeter(0.35);
+        table.AddColumn(Unit.FromCentimeter(9));
+        table.AddColumn(Unit.FromCentimeter(5)).Format.Alignment = ParagraphAlignment.Right;
+        foreach (var row in new (string Label, decimal Amount)[]
+        {
+            ("Bruto plaća", slip.Amounts.Gross), ("Osnovica doprinosa", slip.Amounts.ContributionBase),
+            ("Umanjenje osnovice MIO I.", slip.Amounts.PensionReduction), ("MIO I. stup", slip.Amounts.PensionOne),
+            ("MIO II. stup", slip.Amounts.PensionTwo), ("Osobni odbitak", slip.Input.Allowance),
+            ("Porezna osnovica", slip.Amounts.TaxableIncome), ("Porez na dohodak", slip.Amounts.IncomeTax),
+            ("Neto plaća", slip.Amounts.Net), ("Doprinos za zdravstvo na plaću", slip.Amounts.Health)
+        })
+            FillRow(table.AddRow(), row.Label, Euro(row.Amount));
+        var renderer = new PdfDocumentRenderer { Document = document };
+        renderer.RenderDocument();
+        using var rendered = renderer.PdfDocument;
+        using var content = new MemoryStream();
+        rendered.Save(content, closeStream: false);
+        return content.ToArray();
     }
 
     private static void AddLines(Paragraph paragraph, params string[] values)

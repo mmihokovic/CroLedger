@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,6 +21,7 @@ export class InvoiceDetail {
   readonly receipt = signal<PaymentInput | null>(null);
   readonly showCredit = signal(false);
   readonly today = this.api.session()?.today ?? '';
+  readonly isCompany = computed(() => this.api.session()?.form === 'jdoo');
   reason = '';
   creditRate: InvoiceExchangeRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
 

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CroCrap.Infrastructure;
 
 public sealed class InvoicingService(
-    CroCrapDb db, BusinessDirectory directory, BusinessClock clock, InstallationMode mode, IInvoicePdf pdf)
+    CroCrapDb db, BusinessDirectory directory, BusinessClock clock, InstallationMode mode, IInvoicePdf pdf, CompanyLedger books)
 {
     public async Task<Page<InvoiceSummary>> Find(string? search, InvoiceStatus? status, int? page, CancellationToken ct)
     {
@@ -86,7 +86,8 @@ public sealed class InvoicingService(
         var draft = eu
             ? new DraftInput(BusinessDirectory.DemoEuCustomerId, "EUR", "en", today, 30,
                 CroatianVatScope.OutsideScope, "DE", null,
-                [new("Design consultation", "hour", 6m, 100m, 0m)], true, CrossBorderVatTreatment.EuReverseCharge)
+                [new("Design consultation", "hour", 6m, 100m, 0m)], true, CrossBorderVatTreatment.EuReverseCharge,
+                VatVerification: mode.DemoForm == TaxpayerForm.Jdoo ? "Synthetic demo VAT verification" : null)
             : new DraftInput(BusinessDirectory.DemoCustomerId, "GBP", "en", today, 30,
                 CroatianVatScope.OutsideScope, "GB", "Demo classification for UK business software services.",
                 [new("Software development services", "hour", 12m, 100m, 0m)], true,
@@ -123,13 +124,16 @@ public sealed class InvoicingService(
         {
             ServiceDate = nextMonth ? draft.ServiceDate.AddMonths(1) : draft.ServiceDate,
             GeneralRuleServices = false,
-            ExchangeRate = null
+            ExchangeRate = null,
+            AccountingRate = null,
+            VatVerification = null
         }, ct);
     }
 
-    public async Task<InvoiceView> Issue(Guid id, IssueInvoice input, CancellationToken ct)
+    public async Task<InvoiceView> Issue(Guid id, IssueInvoice input, string actor, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockInstallation(ct);
         var invoice = await LockInvoice(id, ct);
         if (invoice.Status == InvoiceStatus.Issued && invoice.Version == input.Version + 1)
         {
@@ -138,8 +142,6 @@ public sealed class InvoicingService(
         }
 
         RequireVersion(invoice, input.Version);
-        await db.LockInstallation(ct);
-
         var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
         var customer = (await directory.GetCustomer(draft.CustomerId, ct)).Details;
         var supplier = await RequireTaxpayer(ct);
@@ -160,21 +162,23 @@ public sealed class InvoicingService(
         var document = new InvoiceDocument(mode.IsDemo, supplier, customer, draft, totals,
             await NextNumber(supplier, today.Year, ct), today, today.AddDays(draft.PaymentTermsDays), EuroTotal: euroTotal);
         StoreDocument(invoice, document, now, InvoiceStatus.Issued);
+        if (supplier.Form == TaxpayerForm.Jdoo)
+            await books.PostSale(invoice, document, actor, ct);
         AddEvent(invoice, "issued");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return await Get(id, ct);
     }
 
-    public async Task<InvoiceView> Credit(Guid id, CreditInvoice input, CancellationToken ct)
+    public async Task<InvoiceView> Credit(Guid id, CreditInvoice input, string actor, CancellationToken ct)
     {
         var reason = Validation.Require(input.Reason, 300, "creditReason");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockInstallation(ct);
         var original = await LockInvoice(id, ct);
         if (original.Status != InvoiceStatus.Issued || original.Paid != 0m)
             throw new RuleViolation("creditUnavailable", 409);
 
-        await db.LockInstallation(ct);
         var supplier = await RequireTaxpayer(ct);
         var originalDocument = BusinessDirectory.FromJson<InvoiceDocument>(await db.Documents
             .Where(row => row.InvoiceId == id).Select(row => row.SnapshotJson).SingleAsync(ct));
@@ -193,11 +197,14 @@ public sealed class InvoicingService(
             -totals.Subtotal, -totals.Discount, -totals.Tax, -totals.Total);
         var creditDocument = originalDocument with
         {
+            Supplier = supplier.Form == TaxpayerForm.Jdoo ? supplier : originalDocument.Supplier,
             Draft = draft, Totals = creditTotals, Number = await NextNumber(supplier, today.Year, ct),
             IssueDate = today, DueDate = null, OriginalNumber = original.Number, CreditReason = reason, EuroTotal = -euroTotal
         };
         db.Invoices.Add(credit);
         StoreDocument(credit, creditDocument, now, InvoiceStatus.CreditNote);
+        if (supplier.Form == TaxpayerForm.Jdoo)
+            await books.PostCredit(original, credit, actor, ct);
         original.Status = InvoiceStatus.Credited;
         original.Version++;
         AddEvent(original, "credited", credit.Id);
@@ -300,7 +307,8 @@ public sealed class InvoicingService(
 
     private static InvoiceRoute Classify(DraftInput draft, CustomerDetails customer, TaxpayerDetails? taxpayer) =>
         InvoiceEligibility.Classify(customer.Kind, customer.TaxEstablishment, draft.ServiceRecipientCountry,
-            draft.VatScope, taxpayer?.VatStatus ?? VatStatus.Unknown, draft.GeneralRuleServices, draft.VatTreatment);
+            draft.VatScope, taxpayer?.VatStatus ?? VatStatus.Unknown, draft.GeneralRuleServices, draft.VatTreatment,
+            taxpayer?.Form ?? TaxpayerForm.Obrt);
 
     private static void RequireOrdinaryRoute(InvoiceRoute route)
     {

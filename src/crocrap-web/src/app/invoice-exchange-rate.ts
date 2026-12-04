@@ -11,14 +11,14 @@ import { Locale } from './locale';
     @let entry = rate();
     <div class="form-grid">
       <label>{{ locale.t('invoiceRate') }}
-        <input name="invoiceRate" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" [required]="required()"
+        <input [name]="namePrefix() + 'Rate'" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" [required]="required()"
                [(ngModel)]="entry.euroPerUnit">
       </label>
       <label>{{ locale.t('rateDate') }}
-        <input name="invoiceRateDate" type="date" [attr.max]="maxDate()" [required]="required()" [(ngModel)]="entry.effectiveOn">
+        <input [name]="namePrefix() + 'RateDate'" type="date" [attr.max]="maxDate()" [required]="required()" [(ngModel)]="entry.effectiveOn">
       </label>
       <label>{{ locale.t('invoiceRateSource') }}
-        <input name="invoiceRateEvidence" maxlength="250" [required]="required()" [(ngModel)]="entry.evidence">
+        <input [name]="namePrefix() + 'RateEvidence'" maxlength="250" [required]="required()" [(ngModel)]="entry.evidence">
       </label>
     </div>
   `,
@@ -28,4 +28,5 @@ export class InvoiceExchangeRateFields {
   readonly rate = input.required<InvoiceExchangeRate>();
   readonly maxDate = input<string | null>(null);
   readonly required = input(false);
+  readonly namePrefix = input('invoice');
 }

@@ -12,9 +12,12 @@ internal static class BusinessEndpoints
     {
         var api = app.MapGroup("/api").RequireAuthorization();
         api.MapGet("/taxpayer", async (BusinessDirectory directory, CancellationToken ct) =>
-            Results.Json(await directory.GetTaxpayer(ct)));
+        {
+            var profile = await directory.GetTaxpayer(ct);
+            return profile is null ? Results.Text("null", "application/json") : Results.Json(profile);
+        });
         api.MapPut("/taxpayer", (TaxpayerDetails input, BusinessDirectory directory, CancellationToken ct) =>
-            directory.UpdateTaxpayer(input, ct));
+            directory.UpdateTaxpayer(input, ct)).RequireAuthorization(SessionEndpoints.AdministratorPolicy);
 
         api.MapGet("/customers", (string? search, int? page, BusinessDirectory directory, CancellationToken ct) =>
             directory.FindCustomers(search, page, ct));
@@ -43,10 +46,10 @@ internal static class BusinessEndpoints
         api.MapGet("/invoices/{id:guid}", (Guid id, InvoicingService invoices, CancellationToken ct) => invoices.Get(id, ct));
         api.MapPut("/invoices/{id:guid}", (Guid id, UpdateDraft input, InvoicingService invoices, CancellationToken ct) =>
             invoices.Update(id, input, ct));
-        api.MapPost("/invoices/{id:guid}/issue", (Guid id, IssueInvoice input, InvoicingService invoices, CancellationToken ct) =>
-            invoices.Issue(id, input, ct));
-        api.MapPost("/invoices/{id:guid}/credit", (Guid id, CreditInvoice input, InvoicingService invoices, CancellationToken ct) =>
-            invoices.Credit(id, input, ct));
+        api.MapPost("/invoices/{id:guid}/issue", (Guid id, IssueInvoice input, InvoicingService invoices, HttpContext http, CancellationToken ct) =>
+            invoices.Issue(id, input, http.User.Identity!.Name!, ct));
+        api.MapPost("/invoices/{id:guid}/credit", (Guid id, CreditInvoice input, InvoicingService invoices, HttpContext http, CancellationToken ct) =>
+            invoices.Credit(id, input, http.User.Identity!.Name!, ct));
         api.MapPost("/invoices/{id:guid}/duplicate", (Guid id, bool? nextMonth, InvoicingService invoices, CancellationToken ct) =>
             invoices.Duplicate(id, nextMonth == true, ct));
         api.MapGet("/invoices/{id:guid}/pdf", async (Guid id, InvoicingService invoices, CancellationToken ct) =>
@@ -80,7 +83,7 @@ internal static class BusinessEndpoints
 
     private static string Mode(InstallationMode mode) => mode.IsDemo ? "DEMO" : "LOCAL";
 
-    private sealed class Csv(string header)
+    internal sealed class Csv(string header)
     {
         private readonly StringBuilder _output = new StringBuilder(header).Append("\r\n");
 

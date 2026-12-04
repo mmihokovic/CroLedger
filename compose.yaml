@@ -23,7 +23,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      CroCrap__Mode: Demo
+      CroCrap__Mode: ${CROCRAP_MODE:-Demo}
       ConnectionStrings__CroCrap: Host=db;Database=crocrap;Username=crocrap;Password=crocrap-demo-fixture
     volumes:
       - app-state:/var/lib/crocrap/state

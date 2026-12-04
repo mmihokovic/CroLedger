@@ -1,0 +1,94 @@
+<div class="page-head"><h1>{{ locale.t('annualModule') }}</h1></div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (years().length) {
+  <section class="panel"><h2>{{ locale.t('closedYears') }}</h2><div class="actions">
+    @for (year of years(); track year) { <button mat-stroked-button type="button" (click)="load(year)">{{ year }}</button> }
+  </div></section>
+}
+@if (books()?.openedOn) {
+  <section class="panel">
+    <form #annualForm="ngForm" (ngSubmit)="check()">
+      <app-company-fields [fields]="fields()" [values]="values" />
+      <details class="book-fields"><summary>{{ locale.t('mapping') }}</summary>
+        <div class="table-wrap"><table>
+          <thead><tr><th scope="col">{{ locale.t('account') }}</th><th scope="col">{{ locale.t('mapping') }}</th><th scope="col">{{ locale.t('aop') }}</th></tr></thead>
+          <tbody>
+            @for (row of mapping; track row.account) {
+              <tr><td>{{ row.account }} · {{ row.name }}</td><td>
+                <select [name]="'group' + row.account" [attr.aria-label]="row.name" [(ngModel)]="row.group">
+                  <option value=""></option>@for (item of groups; track item[0]) { <option [value]="item[0]">{{ locale.t(item[1]) }}</option> }
+                </select></td><td><input [name]="'aop' + row.account" [attr.aria-label]="locale.t('aop') + ' ' + row.name" maxlength="8" [(ngModel)]="row.aop"></td></tr>
+            }
+          </tbody>
+        </table></div>
+      </details>
+      @for (adjustment of adjustments; track adjustment; let index = $index) {
+        <div class="book-fields"><app-company-fields [fields]="adjustmentFields" [values]="adjustment" [prefix]="'ad' + index" />
+          <button mat-button type="button" (click)="removeAdjustment(adjustment)">{{ locale.t('removeLine') }}</button>
+        </div>
+      }
+      <div class="actions book-fields">
+        <button mat-stroked-button type="button" (click)="addAdjustment()">{{ locale.t('taxAdjustment') }}</button>
+        <button mat-flat-button type="submit" [disabled]="annualForm.invalid || state.busy()">{{ locale.t('annualPreview') }}</button>
+      </div>
+    </form>
+  </section>
+}
+@if (preview(); as report) {
+  <section class="panel">
+    <div class="items-head"><h2>{{ report.year }} · {{ locale.date(report.asOf) }}</h2>
+      @if (api.session()?.isAdmin && ready()) { <button mat-flat-button type="button" [disabled]="state.busy()" (click)="close()">{{ locale.t('annualClose') }}</button> }
+    </div>
+    <dl class="summary-grid">
+      @if (report.profitTax; as tax) { <div><dt>{{ locale.t('corporateTax') }}</dt><dd>{{ locale.money(tax.tax, 'EUR') }}</dd></div> }
+      @if (report.profitAfterTax !== null) { <div><dt>{{ locale.t('annualProfit') }}</dt><dd>{{ locale.money(report.profitAfterTax, 'EUR') }}</dd></div> }
+      @if (report.legalReserve !== null) { <div><dt>{{ locale.t('legalReserve') }}</dt><dd>{{ locale.money(report.legalReserve, 'EUR') }}</dd></div> }
+      <div><dt>{{ locale.t('statistics') }}</dt><dd>{{ locale.date(report.statisticalDueOn) }}</dd></div>
+      <div><dt>{{ locale.t('publicDisclosure') }}</dt><dd>{{ locale.date(report.publicDueOn) }}</dd></div>
+    </dl>
+    @if (report.missingMappings.length) { <p class="notice">{{ locale.t('unmapped') }} · {{ report.missingMappings.join(', ') }}</p> }
+    @if (report.missingStockCounts.length) { <p class="notice">{{ locale.t('stockCountsMissing') }} · {{ report.missingStockCounts.join(', ') }}</p> }
+    @if (report.unpostedBankLines) { <p class="notice">{{ locale.t('unpostedBank') }} · {{ report.unpostedBankLines }}</p> }
+    @if (report.variances.length) {
+      <div class="notice"><h3>{{ locale.t('registerDifferences') }}</h3>
+        @for (row of report.variances; track row.account) {
+          <p>{{ row.account }} · {{ locale.money(row.register, 'EUR') }} / {{ locale.money(row.ledger, 'EUR') }}</p>
+        }
+      </div>
+    }
+    @if (report.financialLines.length) {
+      <div class="table-wrap book-fields"><table>
+        <thead><tr><th scope="col">{{ locale.t('account') }}</th><th scope="col">{{ locale.t('kind') }}</th>
+          <th class="numeric" scope="col">{{ locale.t('closingBalance') }}</th></tr></thead>
+        <tbody>
+          @for (row of report.financialLines; track row.account) {
+            <tr><td>{{ row.account }} · {{ row.name }}</td><td>{{ locale.t(group(row.group)) }}</td><td class="numeric">{{ locale.money(row.balance, 'EUR') }}</td></tr>
+          }
+        </tbody>
+      </table></div>
+    }
+  </section>
+}
+@if (saved(); as record) {
+  <section class="panel">
+    <div class="actions">
+      <a mat-stroked-button [href]="'/api' + path(record.year) + '/pd-workpaper'">{{ locale.t('pdWorkpaper') }}</a>
+      <a mat-stroked-button [href]="'/api' + path(record.year) + '/gfi-workpaper'">{{ locale.t('gfiWorkpaper') }}</a>
+      @if (record.closingJournalId) { <a mat-button routerLink="/company/journal" [queryParams]="{ entry: record.closingJournalId }">{{ locale.t('sourceEntry') }}</a> }
+    </div>
+    @if (api.session()?.isAdmin && !record.reserveJournalId && +(record.report.legalReserve ?? '0') > 0) {
+      <form class="book-fields" #reserveForm="ngForm" (ngSubmit)="allocate(record)">
+        <app-company-fields [fields]="reserveFields()" [values]="reserve" />
+        <button mat-stroked-button type="submit" [disabled]="reserveForm.invalid || state.busy()">{{ locale.t('allocateReserve') }}</button>
+      </form>
+    }
+    @for (filing of record.filings; track filing.purpose) {
+      <p class="book-fields"><a [href]="'/api' + path(record.year) + '/filings/' + filing.purpose">{{ filing.reference }}</a> · {{ locale.date(filing.acceptedOn) }}</p>
+    }
+    <form class="book-fields" #filingForm="ngForm" (ngSubmit)="recordFiling(record)">
+      <app-company-fields [fields]="filingFields" [values]="filing" />
+      <label class="book-fields">{{ locale.t('annualFilingEvidence') }}<input type="file" accept=".pdf,.xml" (change)="upload($event)"></label>
+      <button mat-stroked-button type="submit" [disabled]="filingForm.invalid || !file || state.busy()">{{ locale.t('recordFiling') }}</button>
+    </form>
+  </section>
+}

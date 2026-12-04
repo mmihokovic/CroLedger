@@ -38,7 +38,28 @@ public static class Validation
         {
             Name = Require(input.Name, 150, "name"), Address = Require(input.Address, 250, "address"),
             Oib = oib, VatIdentifier = vatId, Email = email, Iban = iban, Bic = bic, Series = series,
-            Currency = Currency(input.Currency), Language = Language(input.Language), PaymentTermsDays = Terms(input.PaymentTermsDays)
+            Currency = Currency(input.Currency), Language = Language(input.Language), PaymentTermsDays = Terms(input.PaymentTermsDays),
+            Company = input.Form == TaxpayerForm.Jdoo ? Company(input.Company) : null
+        };
+    }
+
+    private static CompanyProfile Company(CompanyProfile? input)
+    {
+        if (input is null)
+            throw new RuleViolation("companyProfileRequired");
+        if (input.ShareCapital is < 1m or > 100_000_000_000_000m ||
+            Money.Round(input.ShareCapital) != input.ShareCapital ||
+            input.PaidCapital < 0m || input.PaidCapital > input.ShareCapital ||
+            Money.Round(input.PaidCapital) != input.PaidCapital)
+            throw new RuleViolation("companyCapital");
+        return input with
+        {
+            RegisteredSeat = Require(input.RegisteredSeat, 150, "companyProfileRequired"),
+            RegistryCourt = Require(input.RegistryCourt, 150, "companyProfileRequired"),
+            RegistryNumber = Require(input.RegistryNumber, 40, "companyProfileRequired"),
+            Directors = Require(input.Directors, 200, "companyProfileRequired"),
+            BankName = Require(input.BankName, 150, "companyProfileRequired"),
+            BankSeat = Require(input.BankSeat, 150, "companyProfileRequired")
         };
     }
 
@@ -72,6 +93,8 @@ public static class Validation
             LegalNote = Optional(input.LegalNote, 500, "legalNote"),
             ServiceRecipientCountry = OptionalCountry(input.ServiceRecipientCountry),
             ExchangeRate = input.Currency == "EUR" ? null : ExchangeRate(input.ExchangeRate),
+            AccountingRate = input.Currency == "EUR" ? null : ExchangeRate(input.AccountingRate),
+            VatVerification = Optional(input.VatVerification, 250, "vatVerificationRequired"),
             PaymentTermsDays = Terms(input.PaymentTermsDays), Lines = lines
         };
     }
@@ -88,6 +111,9 @@ public static class Validation
 
     public static void RequireCrossBorderIdentifiers(DraftInput draft, TaxpayerDetails supplier, CustomerDetails customer)
     {
+        if (supplier.Form == TaxpayerForm.Jdoo && supplier.VatStatus == VatStatus.Registered &&
+            supplier.VatIdentifier != "HR" + supplier.Oib)
+            throw new RuleViolation("supplierVatIdRequired");
         if (draft.VatTreatment == CrossBorderVatTreatment.EuReverseCharge)
         {
             if (supplier.VatIdentifier != "HR" + supplier.Oib)
@@ -97,6 +123,8 @@ public static class Validation
             if (prefix is null || customerId.Length is < 3 or > 14 ||
                 !customerId.StartsWith(prefix, StringComparison.Ordinal) || !customerId[2..].All(IsAlphanumeric))
                 throw new RuleViolation("customerEuVatIdRequired");
+            if (supplier.Form == TaxpayerForm.Jdoo)
+                Require(draft.VatVerification, 250, "vatVerificationRequired");
         }
         else if (customer.BusinessIdentifier is null && customer.VatIdentifier is null)
         {
@@ -117,7 +145,7 @@ public static class Validation
         return trimmed;
     }
 
-    private static bool ValidOib(string oib)
+    public static bool ValidOib(string oib)
     {
         if (oib.Length != 11 || !oib.All(char.IsAsciiDigit))
             return false;
@@ -130,7 +158,7 @@ public static class Validation
         return (11 - accumulator) % 10 == oib[^1] - '0';
     }
 
-    private static bool ValidCroatianIban(string iban)
+    public static bool ValidCroatianIban(string iban)
     {
         if (iban.Length != 21 || !iban.StartsWith("HR", StringComparison.Ordinal) || !iban[2..].All(char.IsAsciiDigit))
             return false;

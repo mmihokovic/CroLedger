@@ -1,0 +1,54 @@
+<div class="page-head"><h1>{{ locale.t('vatWorkpaper') }}</h1>
+  @if (books()?.openedOn) { <button mat-flat-button type="button" (click)="start()">{{ locale.t('euServicePurchase') }}</button> }
+</div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (purchasing()) {
+  <section class="panel">
+    <form #euForm="ngForm" (ngSubmit)="post()">
+      <app-company-fields [fields]="fields()" [values]="purchase" />
+      <label class="book-fields">{{ locale.t('bookDocument') }}<input type="file" accept=".xml,.pdf" (change)="upload($event)"></label>
+      <div class="actions book-fields">
+        <button mat-flat-button type="submit" [disabled]="euForm.invalid || !file || state.busy()">{{ locale.t('bookPost') }}</button>
+        <button mat-button type="button" (click)="purchasing.set(false)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+<section class="panel">
+  <form class="filters" #periodForm="ngForm" (ngSubmit)="refresh()">
+    <label>{{ locale.t('month') }}<input type="month" name="period" required [(ngModel)]="period"></label>
+    <button mat-flat-button type="submit" [disabled]="periodForm.invalid || state.busy()">{{ locale.t('apply') }}</button>
+    @if (report(); as view) { <a mat-stroked-button [href]="download(view)">{{ locale.t('csv') }}</a> }
+  </form>
+  @if (report(); as view) {
+    <dl class="summary-grid">
+      <div><dt>{{ locale.t('outputVat') }}</dt><dd>{{ locale.money(view.outputVat, 'EUR') }}</dd></div>
+      <div><dt>{{ locale.t('deductibleVat') }}</dt><dd>{{ locale.money(view.deductibleVat, 'EUR') }}</dd></div>
+      <div><dt>{{ locale.t('vatBalance') }}</dt><dd>{{ locale.money(view.balance, 'EUR') }}</dd></div>
+      <div><dt>{{ locale.t('reportDue') }}</dt><dd>{{ locale.date(view.nominalDueOn) }}</dd></div>
+    </dl>
+    @if (view.review.length) {
+      <div class="notice book-fields"><h3>{{ locale.t('vatReview') }}</h3>
+        @for (row of view.review; track row.sourceId) { <p>{{ row.number }} · {{ locale.error(row.reason) }}</p> }
+      </div>
+    }
+    @if (view.lines.length) {
+      <div class="table-wrap book-fields"><table>
+        <thead><tr><th scope="col">{{ locale.t('number') }}</th><th scope="col">{{ locale.t('kind') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('netAmount') }}</th><th scope="col" class="numeric">{{ locale.t('outputVat') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('deductibleVat') }}</th></tr></thead>
+        <tbody>
+          @for (row of view.lines; track $index) {
+            <tr><td>{{ row.number }}<br><small>{{ locale.date(row.date) }}</small></td><td>{{ locale.t(row.flow) }} · {{ row.rate }} %</td>
+              <td class="numeric">{{ locale.money(row.net, 'EUR') }}</td><td class="numeric">{{ locale.money(row.outputVat, 'EUR') }}</td>
+              <td class="numeric">{{ locale.money(row.deductibleVat, 'EUR') }}</td></tr>
+          }
+        </tbody>
+      </table></div>
+    }
+    <div class="form-grid book-fields">
+      <div><h3>ZP</h3>@for (partner of view.zp; track partner.vatId) { <p>{{ partner.vatId }} · {{ locale.money(partner.services, 'EUR') }}</p> } @empty { <p>—</p> }</div>
+      <div><h3>PDV-S</h3>@for (partner of view.pdvS; track partner.vatId) { <p>{{ partner.vatId }} · {{ locale.money(partner.services, 'EUR') }}</p> } @empty { <p>—</p> }</div>
+    </div>
+  }
+</section>

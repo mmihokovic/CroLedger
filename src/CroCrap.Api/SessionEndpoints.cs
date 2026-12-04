@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using CroCrap.Application;
 using CroCrap.Domain;
 using CroCrap.Infrastructure;
 using Microsoft.AspNetCore.Antiforgery;
@@ -12,7 +13,8 @@ namespace CroCrap.Api;
 
 internal static class SessionEndpoints
 {
-    private const string Admin = "admin";
+    internal const string Admin = "admin";
+    internal const string AdministratorPolicy = "administrator";
     private static readonly PasswordHasher<string> PasswordHasher = new();
 
     public static void MapSessions(this WebApplication app)
@@ -22,8 +24,10 @@ internal static class SessionEndpoints
             InstallationMode mode, BusinessClock clock, CancellationToken ct) =>
         {
             var csrf = antiforgery.GetAndStoreTokens(http).RequestToken!;
-            return new SessionState(http.User.Identity?.IsAuthenticated == true,
-                await directory.IsSetupRequired(ct), mode.IsDemo, csrf, clock.Today);
+            var signedIn = http.User.Identity?.IsAuthenticated == true;
+            var profile = signedIn ? await directory.GetTaxpayer(ct) : null;
+            return new SessionState(signedIn, await directory.IsSetupRequired(ct), mode.IsDemo, csrf, clock.Today,
+                profile?.Form ?? TaxpayerForm.Obrt, http.User.FindFirstValue(ClaimTypes.NameIdentifier) == Admin);
         });
         route.MapPost("/setup", async (SetupRequest input, HttpContext http, SetupCode code,
             BusinessDirectory directory, CancellationToken ct) =>
@@ -35,16 +39,22 @@ internal static class SessionEndpoints
             if (input.Password.Length is < 14 or > 128 || string.IsNullOrWhiteSpace(input.Password))
                 throw new RuleViolation("passwordLength");
             await directory.SetInitialAdminHash(PasswordHasher.HashPassword(Admin, input.Password), ct);
-            await SignIn(http);
+            await SignIn(http, Admin, Admin);
             return Results.NoContent();
         }).RequireRateLimiting("admin-auth");
-        route.MapPost("/login", async (LoginRequest input, HttpContext http, BusinessDirectory directory, CancellationToken ct) =>
+        route.MapPost("/login", async (LoginRequest input, HttpContext http, BusinessDirectory directory,
+            CompanyAccess access, CancellationToken ct) =>
         {
-            var hash = await directory.AdminHash(ct);
-            if (hash is null || input.Password.Length is < 14 or > 128 ||
-                PasswordHasher.VerifyHashedPassword(Admin, hash, input.Password) == PasswordVerificationResult.Failed)
+            var username = input.Username?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(username))
+                username = Admin;
+            if (input.Password.Length is < 14 or > 128 || username.Length > 40)
                 throw new RuleViolation("wrongPassword", 401);
-            await SignIn(http);
+            var member = username == Admin ? null : await access.Find(username, ct);
+            var hash = username == Admin ? await directory.AdminHash(ct) : member?.PasswordHash;
+            if (hash is null || PasswordHasher.VerifyHashedPassword(username, hash, input.Password) == PasswordVerificationResult.Failed)
+                throw new RuleViolation("wrongPassword", 401);
+            await SignIn(http, member?.Id.ToString() ?? Admin, username);
             return Results.NoContent();
         }).RequireRateLimiting("admin-auth");
         route.MapPost("/logout", async (HttpContext http) =>
@@ -54,15 +64,34 @@ internal static class SessionEndpoints
         }).RequireAuthorization();
     }
 
-    private static Task SignIn(HttpContext http) =>
+    public static void MapCompanyUsers(this RouteGroupBuilder api)
+    {
+        var route = api.MapGroup("/users").RequireAuthorization(AdministratorPolicy);
+        route.MapGet("", (CompanyAccess access, CancellationToken ct) => access.Users(ct));
+        route.MapPost("", (CompanyUserInput input, CompanyAccess access, CancellationToken ct) =>
+        {
+            if (input.Password.Length is < 14 or > 128 || string.IsNullOrWhiteSpace(input.Password))
+                throw new RuleViolation("passwordLength");
+            var username = CompanyAccess.Username(input.Username);
+            return access.Create(username, PasswordHasher.HashPassword(username, input.Password), ct);
+        });
+        route.MapPost("/{id:guid}/revoke", async (Guid id, CompanyAccess access, CancellationToken ct) =>
+        {
+            await access.Revoke(id, ct);
+            return Results.NoContent();
+        });
+    }
+
+    private static Task SignIn(HttpContext http, string id, string username) =>
         http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, Admin), new Claim(ClaimTypes.Name, Admin)],
+                [new Claim(ClaimTypes.NameIdentifier, id), new Claim(ClaimTypes.Name, username)],
                 CookieAuthenticationDefaults.AuthenticationScheme)));
 
     private sealed record SetupRequest(string SetupCode, string Password);
-    private sealed record LoginRequest(string Password);
-    private sealed record SessionState(bool SignedIn, bool SetupRequired, bool IsDemo, string Csrf, DateOnly Today);
+    private sealed record LoginRequest(string Password, string? Username = null);
+    private sealed record SessionState(bool SignedIn, bool SetupRequired, bool IsDemo, string Csrf, DateOnly Today,
+        TaxpayerForm Form, bool IsAdmin);
 }
 
 internal sealed class SetupCode(string stateDirectory)

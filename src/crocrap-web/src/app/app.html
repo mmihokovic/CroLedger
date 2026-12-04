@@ -16,7 +16,7 @@
   @if (session.signedIn) {
     <div class="workspace">
       <nav class="navigation" [attr.aria-label]="locale.t('menu')">
-        @for (link of navigation; track link.path) {
+        @for (link of navigation(); track link.path) {
           <a [routerLink]="link.path" routerLinkActive="current" ariaCurrentWhenActive="page">{{ locale.t(link.label) }}</a>
         }
       </nav>
@@ -39,8 +39,12 @@
             <label>{{ locale.t('setupCode') }}
               <input name="setupCode" required maxlength="64" [(ngModel)]="setupCode" autocomplete="off">
             </label>
+          } @else {
+            <label>{{ locale.t('username') }}
+              <input name="username" maxlength="40" [(ngModel)]="username" autocomplete="username">
+            </label>
           }
-          <label>{{ locale.t('password') }}
+          <label>{{ locale.t(session.setupRequired ? 'password' : 'signInPassword') }}
             <input name="password" type="password" required minlength="14" maxlength="128"
                    [attr.autocomplete]="session.setupRequired ? 'new-password' : 'current-password'" [(ngModel)]="password">
           </label>

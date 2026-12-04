@@ -1,5 +1,10 @@
 <a routerLink="/invoices">{{ locale.t('back') }}</a>
-@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (state.error(); as code) {
+  <p class="error" role="alert">
+    {{ locale.error(code) }}
+    @if (code === 'openBooksFirst') { <a routerLink="/company">{{ locale.t('companyBooks') }}</a> }
+  </p>
+}
 @if (data(); as invoice) {
   @let row = invoice.summary;
   @let isDraft = row.status === 'draft';
@@ -71,10 +76,14 @@
       <div class="items-head">
         <h2>{{ locale.t('paymentHistory') }}</h2>
         @if (row.paymentStatus === 'unpaid' || row.paymentStatus === 'partiallyPaid') {
-          <button mat-flat-button type="button" [disabled]="state.busy() || !!receipt()" (click)="startReceipt()">{{ locale.t('payment') }}</button>
+          @if (isCompany()) {
+            <a mat-flat-button routerLink="/company/bank">{{ locale.t('bankStatements') }}</a>
+          } @else {
+            <button mat-flat-button type="button" [disabled]="state.busy() || !!receipt()" (click)="startReceipt()">{{ locale.t('payment') }}</button>
+          }
         }
       </div>
-      <app-payment-table [rows]="invoice.payments" [showEvidence]="true" />
+      <app-payment-table [rows]="invoice.payments" [showEvidence]="true" [showTreatment]="!isCompany()" />
       @if (receipt(); as payment) {
         <form class="form-grid receipt-form" #receiptForm="ngForm" (ngSubmit)="record(invoice, payment)">
           <label>{{ locale.t('receivedOn') }}

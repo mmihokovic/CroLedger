@@ -1,0 +1,154 @@
+<div class="page-head">
+  <h1>{{ locale.t('journal') }}</h1>
+  @if (books()?.openedOn) {
+    <button mat-flat-button type="button" [disabled]="state.busy()" (click)="startAdjustment()">{{ locale.t('createAdjustment') }}</button>
+  }
+</div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (books() && !books()?.openedOn) { <p class="notice"><a routerLink="/company">{{ locale.t('openBooksFirst') }}</a></p> }
+@if (adjustment(); as draft) {
+  <section class="panel">
+    <h2>{{ locale.t('adjustment') }}</h2>
+    <form #journalForm="ngForm" (ngSubmit)="post(draft)">
+      <div class="form-grid">
+        <label>{{ locale.t('bookDate') }}<input type="date" name="date" required [max]="today" [attr.min]="books()?.openedOn" [(ngModel)]="draft.date"></label>
+        <label>{{ locale.t('bookReference') }}<input name="reference" required maxlength="250" [(ngModel)]="draft.reference"></label>
+        <label class="wide">{{ locale.t('bookDescription') }}<input name="description" required maxlength="300" [(ngModel)]="draft.description"></label>
+      </div>
+      <div class="book-fields">
+        @for (row of draft.lines; track row; let index = $index) {
+          <div class="form-grid book-line">
+            <label>{{ locale.t('account') }}
+              <select [name]="'account' + index" required [(ngModel)]="row.account">
+                <option value="">{{ locale.t('postingAccount') }}</option>
+                @for (account of books()?.accounts; track account.code) {
+                  @if (account.purpose !== 'bank' && account.purpose !== 'receivables' && account.purpose !== 'payables') {
+                    <option [value]="account.code">{{ account.code }} · {{ account.name }}</option>
+                  }
+                }
+              </select>
+            </label>
+            <label>{{ locale.t('debit') }}<input [name]="'debit' + index" required inputmode="decimal" [(ngModel)]="row.debit"></label>
+            <label>{{ locale.t('creditColumn') }}<input [name]="'credit' + index" required inputmode="decimal" [(ngModel)]="row.credit"></label>
+            @if (draft.lines.length > 2) {
+              <div class="wide actions"><button mat-button type="button" (click)="removeLine(draft, row)">{{ locale.t('removeLine') }}</button></div>
+            }
+          </div>
+        }
+      </div>
+      <div class="actions">
+        <button mat-flat-button type="submit" [disabled]="journalForm.invalid || state.busy()">{{ locale.t('bookPost') }}</button>
+        <button mat-stroked-button type="button" (click)="addLine(draft)">{{ locale.t('addLine') }}</button>
+        <button mat-button type="button" [disabled]="state.busy()" (click)="adjustment.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+@if (reversal(); as input) {
+  <section class="panel">
+    <h2>{{ locale.t('reversal') }}</h2>
+    <form class="form-grid" #reverseForm="ngForm" (ngSubmit)="reverse(input)">
+      <label>{{ locale.t('bookDate') }}<input type="date" name="reverseDate" required [max]="today" [(ngModel)]="input.date"></label>
+      <label>{{ locale.t('reversalReason') }}<input name="reason" required maxlength="300" [(ngModel)]="input.reason"></label>
+      <div class="actions wide">
+        <button mat-flat-button type="submit" [disabled]="reverseForm.invalid || state.busy()">{{ locale.t('reverseEntry') }}</button>
+        <button mat-button type="button" [disabled]="state.busy()" (click)="reversal.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+<section class="panel">
+  <div class="items-head">
+    <h2>{{ locale.t('trialBalance') }}</h2>
+    @if (balance(); as view) { <a mat-stroked-button [href]="balanceExport(view.from, view.to)">{{ locale.t('csv') }}</a> }
+  </div>
+  <form class="filters" #periodForm="ngForm" (ngSubmit)="refreshBalance()">
+    <label>{{ locale.t('fromDate') }}<input type="date" name="from" required [max]="to" [(ngModel)]="from"></label>
+    <label>{{ locale.t('toDate') }}<input type="date" name="to" required [min]="from" [max]="today" [(ngModel)]="to"></label>
+    <button mat-flat-button type="submit" [disabled]="periodForm.invalid || state.busy()">{{ locale.t('apply') }}</button>
+  </form>
+  @if (balance(); as view) {
+    <div class="table-wrap"><table>
+      <thead><tr>
+        <th scope="col">{{ locale.t('account') }}</th>
+        <th class="numeric" scope="col">{{ locale.t('openingDebit') }}</th><th class="numeric" scope="col">{{ locale.t('openingCredit') }}</th>
+        <th class="numeric" scope="col">{{ locale.t('debit') }}</th><th class="numeric" scope="col">{{ locale.t('creditColumn') }}</th>
+        <th class="numeric" scope="col">{{ locale.t('closingDebit') }}</th><th class="numeric" scope="col">{{ locale.t('closingCredit') }}</th>
+      </tr></thead>
+      <tbody>
+        @for (row of view.lines; track row.account) {
+          <tr>
+            <td><button mat-button type="button" [disabled]="state.busy()" (click)="filter(row.account)">{{ row.account }}</button> {{ row.name }}</td>
+            <td class="numeric">{{ locale.money(row.openingDebit, 'EUR') }}</td><td class="numeric">{{ locale.money(row.openingCredit, 'EUR') }}</td>
+            <td class="numeric">{{ locale.money(row.debit, 'EUR') }}</td><td class="numeric">{{ locale.money(row.credit, 'EUR') }}</td>
+            <td class="numeric">{{ locale.money(row.closingDebit, 'EUR') }}</td><td class="numeric">{{ locale.money(row.closingCredit, 'EUR') }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot><tr>
+        <th scope="row">{{ locale.t('total') }}</th>
+        <th class="numeric">{{ locale.money(view.totals.openingDebit, 'EUR') }}</th><th class="numeric">{{ locale.money(view.totals.openingCredit, 'EUR') }}</th>
+        <th class="numeric">{{ locale.money(view.totals.debit, 'EUR') }}</th><th class="numeric">{{ locale.money(view.totals.credit, 'EUR') }}</th>
+        <th class="numeric">{{ locale.money(view.totals.closingDebit, 'EUR') }}</th><th class="numeric">{{ locale.money(view.totals.closingCredit, 'EUR') }}</th>
+      </tr></tfoot>
+    </table></div>
+  }
+</section>
+@if (selected(); as entry) {
+  <section class="panel">
+    <div class="items-head"><h2>{{ locale.t('sourceEntry') }}</h2><button mat-button type="button" (click)="selected.set(null)">{{ locale.t('cancel') }}</button></div>
+    <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: entry }" />
+  </section>
+}
+<section class="panel">
+  <div class="filters">
+    <label>{{ locale.t('journalFilter') }}
+      <select [ngModel]="account" [disabled]="state.busy()" (ngModelChange)="filter($event)">
+        <option value="">{{ locale.t('allAccounts') }}</option>
+        @for (row of books()?.accounts; track row.code) { <option [value]="row.code">{{ row.code }} · {{ row.name }}</option> }
+      </select>
+    </label>
+  </div>
+  @if (entries(); as page) {
+    @for (entry of page.items; track entry.id) {
+      <details class="book-entry">
+        <summary>{{ locale.date(entry.date) }} · {{ locale.t(kindLabel(entry.kind)) }} · {{ entry.reference }}</summary>
+        <ng-container [ngTemplateOutlet]="details" [ngTemplateOutletContext]="{ $implicit: entry }" />
+      </details>
+    } @empty { <p class="muted">{{ locale.t('noJournal') }}</p> }
+    @if (page.total > page.pageSize) {
+      <div class="pagination">
+        <button mat-stroked-button type="button" [disabled]="state.busy() || page.pageNumber <= 1" (click)="filter(account, page.pageNumber - 1)">{{ locale.t('previous') }}</button>
+        <span>{{ page.pageNumber }}</span>
+        <button mat-stroked-button type="button" [disabled]="state.busy() || page.pageNumber * page.pageSize >= page.total" (click)="filter(account, page.pageNumber + 1)">{{ locale.t('next') }}</button>
+      </div>
+    }
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+</section>
+<ng-template #details let-entry>
+  <dl class="summary-grid">
+    <div><dt>{{ locale.t('bookDate') }}</dt><dd>{{ locale.date(entry.date) }}</dd></div>
+    <div><dt>{{ locale.t('bookReference') }}</dt><dd class="prewrap">{{ entry.reference }}</dd></div>
+    <div><dt>{{ locale.t('recordedBy') }}</dt><dd>{{ entry.postedBy }}</dd></div>
+    <div><dt>{{ locale.t('bookDescription') }}</dt><dd>{{ entry.description }}</dd></div>
+  </dl>
+  <div class="table-wrap book-fields"><table>
+    <thead><tr><th scope="col">{{ locale.t('account') }}</th><th class="numeric" scope="col">{{ locale.t('debit') }}</th><th class="numeric" scope="col">{{ locale.t('creditColumn') }}</th></tr></thead>
+    <tbody>
+      @for (line of entry.lines; track $index) {
+        <tr><td>{{ line.account }}</td><td class="numeric">{{ locale.money(line.debit, 'EUR') }}</td><td class="numeric">{{ locale.money(line.credit, 'EUR') }}</td></tr>
+      }
+    </tbody>
+  </table></div>
+  <div class="actions book-fields">
+    @if (entry.kind === 'adjustment') {
+      <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="startReversal(entry)">{{ locale.t('reverseEntry') }}</button>
+    }
+    @if (entry.kind === 'sale' || entry.kind === 'credit') {
+      <a [routerLink]="['/invoices', entry.sourceId]">{{ locale.t('invoice') }}</a>
+    }
+    @if (entry.kind === 'externalSale' || entry.kind === 'purchase') {
+      <a [href]="'/api/company/items/' + entry.sourceId + '/document'">{{ locale.t('bookDocument') }}</a>
+    }
+  </div>
+</ng-template>

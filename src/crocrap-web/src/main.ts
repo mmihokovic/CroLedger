@@ -12,6 +12,19 @@ const routes: Routes = [
   { path: 'customers', loadComponent: () => import('./app/customers').then(m => m.CustomersPage) },
   { path: 'receipts', loadComponent: () => import('./app/receipts').then(m => m.ReceiptsPage) },
   { path: 'settings', loadComponent: () => import('./app/settings').then(m => m.SettingsPage) },
+  {
+    path: 'company', loadComponent: () => import('./app/company-shell').then(m => m.CompanyShell), children: [
+      { path: '', pathMatch: 'full', loadComponent: () => import('./app/company-opening').then(m => m.CompanyOpeningPage) },
+      { path: 'items', loadComponent: () => import('./app/company-items').then(m => m.CompanyItemsPage) },
+      { path: 'bank', loadComponent: () => import('./app/company-bank').then(m => m.CompanyBankPage) },
+      { path: 'journal', loadComponent: () => import('./app/company-journal').then(m => m.CompanyJournalPage) },
+      { path: 'fiscalisation', loadComponent: () => import('./app/company-fiscal').then(m => m.CompanyFiscalPage) },
+      { path: 'vat', loadComponent: () => import('./app/company-vat').then(m => m.CompanyVatPage) },
+      { path: 'payroll', loadComponent: () => import('./app/company-payroll').then(m => m.CompanyPayrollPage) },
+      { path: 'assets', loadComponent: () => import('./app/company-assets').then(m => m.CompanyAssetsPage) },
+      { path: 'annual', loadComponent: () => import('./app/company-annual').then(m => m.CompanyAnnualPage) },
+    ],
+  },
   { path: '**', redirectTo: 'dashboard' },
 ];
 

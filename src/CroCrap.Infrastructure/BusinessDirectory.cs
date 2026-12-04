@@ -5,13 +5,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroCrap.Infrastructure;
 
-public sealed record InstallationMode(bool IsDemo);
+public sealed record InstallationMode(bool IsDemo, TaxpayerForm DemoForm = TaxpayerForm.Obrt);
 
 public sealed class BusinessDirectory(CroCrapDb db, InstallationMode mode)
 {
     internal static readonly Guid DemoCustomerId = new("e5d7a47c-6cb2-4bbc-97f6-4d5575e7977b");
     internal static readonly Guid DemoEuCustomerId = new("a28a0f82-0cd3-4059-960a-19217f7b0638");
     private const string DemoVatIdentifier = "HR00000000000";
+    private const string DemoCompanyOib = "11000000004";
 
     public async Task Initialize(CancellationToken ct)
     {
@@ -19,7 +20,8 @@ public sealed class BusinessDirectory(CroCrapDb db, InstallationMode mode)
         var installation = await db.Installations.SingleOrDefaultAsync(ct);
         if (installation is not null)
         {
-            if (installation.IsDemo != mode.IsDemo)
+            if (installation.IsDemo != mode.IsDemo ||
+                (mode.IsDemo && (await GetTaxpayer(ct))?.Form != mode.DemoForm))
                 throw new InvalidOperationException("The database belongs to a different CroCRAP mode.");
         }
         else
@@ -31,6 +33,17 @@ public sealed class BusinessDirectory(CroCrapDb db, InstallationMode mode)
                     "Primjer Digital Studio", "Primjerna ulica 1\n10000 Zagreb, Hrvatska", "00000000000",
                     VatStatus.OutsideRegister, "studio@example.invalid", "HR0000000000000000000", "DEMOHR22",
                     "DEV", 1, "EUR", "hr", 30, DemoVatIdentifier);
+                if (mode.DemoForm == TaxpayerForm.Jdoo)
+                {
+                    taxpayer = taxpayer with
+                    {
+                        Form = TaxpayerForm.Jdoo, Name = "Primjer Digital Studio j.d.o.o.", Oib = DemoCompanyOib,
+                        VatIdentifier = "HR" + DemoCompanyOib, VatStatus = VatStatus.Registered,
+                        Company = new("Zagreb", "Primjerni trgovački sud", "DEMO-MBS", "Iva Primjer",
+                            "Primjerna banka d.d.", "Zagreb", 1m, 1m)
+                    };
+                    db.BookAccounts.AddRange(CompanyLedger.SuggestedAccounts());
+                }
                 db.Taxpayers.Add(new() { Id = 1, DetailsJson = JsonSerializer.Serialize(taxpayer) });
                 var customer = new CustomerDetails(
                     "Northbridge Sandbox Ltd", "Example House\nLondon", "GB", "GB", CustomerKind.Business,
@@ -51,7 +64,10 @@ public sealed class BusinessDirectory(CroCrapDb db, InstallationMode mode)
         var taxpayer = await db.Taxpayers.SingleAsync(ct);
         var details = FromJson<TaxpayerDetails>(taxpayer.DetailsJson);
         if (details.VatIdentifier is null)
-            taxpayer.DetailsJson = JsonSerializer.Serialize(details with { VatIdentifier = DemoVatIdentifier });
+            taxpayer.DetailsJson = JsonSerializer.Serialize(details with
+            {
+                VatIdentifier = details.Form == TaxpayerForm.Jdoo ? "HR" + details.Oib : DemoVatIdentifier
+            });
 
         if (!await db.Customers.AnyAsync(row => row.Id == DemoEuCustomerId, ct))
         {
@@ -84,13 +100,32 @@ public sealed class BusinessDirectory(CroCrapDb db, InstallationMode mode)
         }
         else
         {
-            if (FromJson<TaxpayerDetails>(taxpayer.DetailsJson).Oib != details.Oib && await db.Documents.AnyAsync(ct))
+            var previous = FromJson<TaxpayerDetails>(taxpayer.DetailsJson);
+            var hasBooks = await db.Journal.AnyAsync(ct);
+            if ((previous.Oib != details.Oib || previous.Form != details.Form) &&
+                (hasBooks || await db.Documents.AnyAsync(ct) || await db.CompanyUsers.AnyAsync(ct)))
                 throw new RuleViolation("fixedTaxpayer", 409);
+            if (hasBooks && previous.Iban != details.Iban)
+                throw new RuleViolation("fixedBookAccount", 409);
             taxpayer.DetailsJson = JsonSerializer.Serialize(details);
         }
+        if (details.Form == TaxpayerForm.Jdoo && !await db.BookAccounts.AnyAsync(ct))
+            db.BookAccounts.AddRange(CompanyLedger.SuggestedAccounts());
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return details;
+    }
+
+    internal async Task<TaxpayerDetails> RequireCompany(CancellationToken ct)
+    {
+        var profile = await GetTaxpayer(ct);
+        return profile?.Form == TaxpayerForm.Jdoo ? profile : throw new RuleViolation("companyOnly", 409);
+    }
+
+    internal async Task RequireObrt(CancellationToken ct)
+    {
+        if ((await GetTaxpayer(ct))?.Form == TaxpayerForm.Jdoo)
+            throw new RuleViolation("obrtOnly", 409);
     }
 
     public async Task<Page<CustomerView>> FindCustomers(string? search, int? page, CancellationToken ct)

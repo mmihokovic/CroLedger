@@ -29,7 +29,11 @@ import { PaymentTable } from './payment-table';
         </div>
       </section>
       <section class="panel">
-        <div class="items-head"><h2>{{ locale.t('recentPayments') }}</h2><a routerLink="/receipts">{{ locale.t('receipts') }}</a></div>
+        <div class="items-head">
+          <h2>{{ locale.t('recentPayments') }}</h2>
+          @if (api.session()?.form === 'jdoo') { <a routerLink="/company/bank">{{ locale.t('bankStatements') }}</a> }
+          @else { <a routerLink="/receipts">{{ locale.t('receipts') }}</a> }
+        </div>
         <app-payment-table [rows]="view.recentPayments" [showInvoice]="true" />
       </section>
     } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }

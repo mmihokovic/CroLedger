@@ -65,6 +65,11 @@
           </label>
           @if (draft.vatTreatment === 'euReverseCharge') {
             <p class="muted wide">{{ locale.t('euVatHelp') }}</p>
+            @if (isCompany()) {
+              <label class="wide">{{ locale.t('vatVerification') }}
+                <input name="vatVerification" maxlength="250" [(ngModel)]="draft.vatVerification">
+              </label>
+            }
           }
           <label class="wide">{{ locale.t('legalNote') }}
             <textarea name="legalNote" maxlength="500" [(ngModel)]="draft.legalNote"></textarea>
@@ -78,6 +83,13 @@
         <h2>{{ locale.t('invoiceConversion') }}</h2>
         <p class="muted">{{ locale.t('invoiceConversionHelp') }}</p>
         <app-invoice-exchange-rate [rate]="rate" [maxDate]="today" />
+        @if (isCompany()) {
+          <div class="book-fields">
+            <h3>{{ locale.t('accountingConversion') }}</h3>
+            <p class="muted">{{ locale.t('accountingConversionHelp') }}</p>
+            <app-invoice-exchange-rate [rate]="accountingRate" [maxDate]="draft.serviceDate" namePrefix="accounting" />
+          </div>
+        }
       </section>
     }
     <section class="panel">

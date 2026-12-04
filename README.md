@@ -2,7 +2,7 @@
 
 *Cut the CRAP. Keep the invoices.*
 
-CroCRAP je samostalno hostirana platforma za račune i evidenciju uplata malih poduzetnika. Ova razvojna verzija podržava izdavanje računa za prekogranične B2B usluge prema općem pravilu, kupcima unutar i izvan područja PDV-a EU-a. PDF je dostupan na hrvatskom ili engleskom, a računi i bankovni primici u EUR, GBP ili USD. Razmjena eRačuna, fiskalizacija i eIzvještavanje su u planu.
+CroCRAP je samostalno hostirana platforma za račune i poslovne knjige malih poduzetnika. Ova razvojna verzija podržava račune za prekogranične B2B usluge prema općem pravilu, kupcima unutar i izvan područja PDV-a EU-a. PDF je dostupan na hrvatskom ili engleskom, a računi i bankovni primici u EUR, GBP ili USD. Za j.d.o.o. dostupni su dvojno knjigovodstvo, priprema i uvoz domaćih eRačuna te radne evidencije za PDV, plaće i godišnji zaključak.
 
 CroCRAP is self-hosted invoicing software for Croatian small businesses. This development slice covers ordinary invoices for general-rule B2B services inside and outside the EU VAT territory. It supports EUR, GBP and USD invoices and receipts. Foreign-currency PDFs show the EUR equivalent from the recorded invoice exchange rate. The taxpayer runs the installation and controls its data. [Compliance requirements](docs/compliance/requirements.md) · [Implementation status](docs/implementation-status.md)
 
@@ -21,11 +21,30 @@ Unesite jednokratni kod i odaberite administratorsku lozinku od najmanje 14 znak
 
 `docker compose down` stops the demo while retaining its PostgreSQL and application state volumes.
 
+## j.d.o.o. demo · Demo za j.d.o.o.
+
+Start the company demo with its own database and state volumes on port 8081.
+
+```sh
+CROCRAP_MODE=CompanyDemo CROCRAP_PORT=8081 docker compose -p crocrap-company up -d --build --wait
+docker compose -p crocrap-company exec app cat /var/lib/crocrap/state/setup-code
+```
+
+In PowerShell set `$env:CROCRAP_MODE = 'CompanyDemo'` and `$env:CROCRAP_PORT = '8081'` before running the two `docker compose` commands. Open the [company demo](http://127.0.0.1:8081) and complete setup. The separate Compose project keeps the company's OIB, books and demo data isolated.
+
+Open **Poslovne knjige**, enter a reference and open the demo books with EUR 1 of paid capital. Create and issue the EU and non-EU demo drafts from **Pregled**. In **Otvorene stavke**, record a supplier invoice or an invoice already issued through an external channel, with its source PDF or XML and reference. In **Bankovni izvodi**, import and allocate an EUR CSV to the invoices or to an offset account. Open **Dnevnik knjiženja** to review postings and export the trial balance.
+
+The CSV header is `id,date,amount,reference`. Use one row per bank transaction, a stable bank ID, ISO dates and signed EUR amounts with a decimal point. Enter the statement's starting and ending balances. The first statement starts at the bank balance in the opening books. For example, a EUR 600 receipt for the EUR demo invoice takes a EUR 1 opening balance to EUR 601. [Company requirements](docs/requirements/jdoo.md) · [Implementation status](docs/implementation-status.md)
+
+In the company menu, open **eInvoices and fiscalisation** to prepare or archive a domestic UBL invoice, record external evidence and download unsigned request XML. **VAT**, **Payroll**, **Assets and inventory** and **Annual close** connect the workpapers and company registers to the journal. The payroll calculation and annual report exports support review and manual filing through the authorised services. [Company scope](docs/implementation-status.md#jdoo-development-scope)
+
+U izborniku **Poslovne knjige** otvorite **eRačuni i fiskalizacija** za pripremu ili uvoz domaćeg UBL-a, evidentiranje vanjskih potvrda i preuzimanje nepotpisanih zahtjeva. **PDV**, **Plaće**, **Imovina i zalihe** te **Godišnji zaključak** povezuju radne obračune i evidencije s dnevnikom knjiženja. Radni izvozi služe za provjeru i pripremu prijava u ovlaštenim servisima.
+
 ## Data and deployment · Podaci i instalacija
 
-The demo listens on loopback and uses fictitious data. For backups, include the PostgreSQL database, which contains issued PDFs and receipt records, and the application state volume, which holds session keys. The installation belongs to its operator. Direct eInvoice exchange and official conformity testing are later milestones. [Development and verification](CONTRIBUTING.md) · [Implementation status](docs/implementation-status.md)
+The demo listens on loopback and uses fictitious data. Back up the PostgreSQL database with the books and original documents, and the application state volume with session keys. The installation belongs to its operator. Direct exchange and official conformity remain pending. [Development and verification](CONTRIBUTING.md) · [Conformity runbook](docs/compliance/conformity-testing.md)
 
-Demo je dostupan lokalno i koristi izmišljene podatke. Sigurnosna kopija obuhvaća PostgreSQL bazu s dokumentima i evidencijom primitaka te spremište stanja aplikacije s ključevima sesije. Instalacijom i podacima upravlja korisnik. Izravna razmjena eRačuna i službena provjera sukladnosti predviđene su u sljedećim fazama.
+Demo je dostupan lokalno i koristi izmišljene podatke. Sigurnosna kopija obuhvaća PostgreSQL bazu s poslovnim knjigama i dokumentima te spremište stanja aplikacije s ključevima sesije. Instalacijom i podacima upravlja korisnik. Izravna razmjena eRačuna i službena provjera sukladnosti još su otvorene.
 
 ## License
 

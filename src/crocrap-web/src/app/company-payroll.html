@@ -1,0 +1,107 @@
+<div class="page-head"><h1>{{ locale.t('payrollModule') }}</h1>
+  @if (api.session()?.isAdmin) {
+    <div class="actions">
+      <button mat-stroked-button type="button" (click)="person()">{{ locale.t('addPerson') }}</button>
+      @if (books()?.openedOn) { <button mat-flat-button type="button" (click)="startRun()">{{ locale.t('payrollPreview') }}</button> }
+    </div>
+  }
+</div>
+@if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (!api.session()?.isAdmin) { <p class="notice">{{ locale.t('accessDenied') }}</p> }
+@if (editPerson(); as input) {
+  <section class="panel">
+    <form #personForm="ngForm" (ngSubmit)="savePerson(input)">
+      <app-company-fields [fields]="personFields" [values]="input" />
+      <div class="actions book-fields">
+        <button mat-flat-button type="submit" [disabled]="personForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+        <button mat-button type="button" (click)="editPerson.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+@if (editRun()) {
+  <section class="panel">
+    <form #runForm="ngForm" (ngSubmit)="calculate()">
+      <app-company-fields [fields]="headerFields" [values]="overview" />
+      @for (line of lines; track line; let index = $index) {
+        <div class="book-fields">
+          <app-company-fields [fields]="lineFields()" [values]="line" [prefix]="'pay' + index" />
+          @if (lines.length > 1) { <button mat-button type="button" (click)="removeLine(line)">{{ locale.t('removeLine') }}</button> }
+        </div>
+      }
+      <div class="book-fields"><h3>{{ locale.t('chart') }}</h3><app-company-fields [fields]="accountFields()" [values]="accounts" /></div>
+      <div class="actions book-fields">
+        <button mat-stroked-button type="button" (click)="addLine()">{{ locale.t('addLine') }}</button>
+        <button mat-flat-button type="submit" [disabled]="runForm.invalid || state.busy()">{{ locale.t('payrollPreview') }}</button>
+        <button mat-button type="button" (click)="editRun.set(false); preview.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+    @if (preview(); as calculated) {
+      <div class="book-fields">
+        <ng-container [ngTemplateOutlet]="calculations" [ngTemplateOutletContext]="{ $implicit: calculated }" />
+        <button mat-flat-button type="button" [disabled]="!canPost() || state.busy()" (click)="post()">{{ locale.t('payrollPost') }}</button>
+      </div>
+    }
+  </section>
+}
+@if (api.session()?.isAdmin) {
+  <section class="panel">
+    <h2>{{ locale.t('people') }}</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">{{ locale.t('employee') }}</th><th scope="col">{{ locale.t('insuranceBasis') }}</th><th scope="col">{{ locale.t('insuranceEvidence') }}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        @for (row of people(); track row.id) {
+          <tr><td>{{ row.name }}</td><td>{{ locale.t(row.basis) }}</td><td>{{ row.insuranceEvidence }}</td>
+            <td><button mat-button type="button" (click)="person(row)">{{ locale.t('edit') }}</button></td></tr>
+        }
+      </tbody>
+    </table></div>
+  </section>
+  <section class="panel">
+    <h2>{{ locale.t('payrollRuns') }}</h2>
+    <div class="actions">
+      @for (run of runs(); track run.id) {
+        <button mat-stroked-button type="button" (click)="select(run)">{{ run.document.year }} / {{ run.document.month }} · {{ run.document.reference }}</button>
+      }
+    </div>
+    @if (selected(); as run) {
+      <div class="book-fields">
+        <ng-container [ngTemplateOutlet]="calculations" [ngTemplateOutletContext]="{ $implicit: run.document, run: run }" />
+        <div class="actions">
+          <a mat-stroked-button [href]="'/api' + path(run) + '/joppd-workpaper'">{{ locale.t('joppdWorkpaper') }}</a>
+          <a mat-button routerLink="/company/journal" [queryParams]="{ entry: run.reversalId ?? run.journalId }">{{ locale.t('sourceEntry') }}</a>
+        </div>
+        @if (run.filedOn) { <p class="book-fields">{{ locale.date(run.filedOn) }} · {{ run.filingReference }}</p> }
+        @else {
+          <form #filingForm="ngForm" class="book-fields" (ngSubmit)="saveFiling(run)">
+            <app-company-fields [fields]="filingFields" [values]="filing" />
+            <button mat-stroked-button type="submit" [disabled]="filingForm.invalid || state.busy()">{{ locale.t('recordFiling') }}</button>
+          </form>
+        }
+        @if (!run.reversalId) {
+          <form #reverseForm="ngForm" class="book-fields" (ngSubmit)="reverseRun(run)">
+            <app-company-fields [fields]="reversalFields" [values]="reverse" />
+            <button mat-stroked-button type="submit" [disabled]="reverseForm.invalid || state.busy()">{{ locale.t('reverseEntry') }}</button>
+          </form>
+        }
+      </div>
+    }
+  </section>
+}
+<ng-template #calculations let-doc let-run="run">
+  <p>{{ locale.t('latestPayday') }} · {{ locale.date(doc.latestPayday) }}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{ locale.t('employee') }}</th><th scope="col" class="numeric">{{ locale.t('grossPay') }}</th>
+      <th scope="col" class="numeric">{{ locale.t('contributionBase') }}</th><th scope="col" class="numeric">{{ locale.t('incomeTax') }}</th>
+      <th scope="col" class="numeric">{{ locale.t('netPay') }}</th>@if (run) { <th scope="col"></th> }</tr></thead>
+    <tbody>
+      @for (slip of doc.payslips; track slip.person.id) {
+        <tr><td>{{ slip.person.name }}</td><td class="numeric">{{ locale.money(slip.amounts.gross, 'EUR') }}</td>
+          <td class="numeric">{{ locale.money(slip.amounts.contributionBase, 'EUR') }}</td><td class="numeric">{{ locale.money(slip.amounts.incomeTax, 'EUR') }}</td>
+          <td class="numeric">{{ locale.money(slip.amounts.net, 'EUR') }}</td>
+          @if (run) { <td><a [href]="'/api' + path(run) + '/payslips/' + slip.person.id">{{ locale.t('payslip') }}</a></td> }
+        </tr>
+      }
+    </tbody>
+  </table></div>
+</ng-template>

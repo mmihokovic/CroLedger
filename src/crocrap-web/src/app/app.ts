@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -16,15 +16,16 @@ export class App {
   readonly locale = inject(Locale);
   readonly state = new RequestState();
   private readonly document = inject(DOCUMENT);
-  readonly navigation: readonly { label: Message; path: string }[] = [
+  readonly navigation = computed<{ label: Message; path: string }[]>(() => [
     { label: 'dashboard', path: '/dashboard' },
     { label: 'invoices', path: '/invoices' },
     { label: 'customers', path: '/customers' },
-    { label: 'receipts', path: '/receipts' },
+    this.api.session()?.form === 'jdoo' ? { label: 'companyBooks', path: '/company' } : { label: 'receipts', path: '/receipts' },
     { label: 'settings', path: '/settings' },
-  ];
+  ]);
 
   password = '';
+  username = '';
   setupCode = '';
 
   constructor() { void this.refresh(); }
@@ -39,7 +40,7 @@ export class App {
   authenticate(setup: boolean): Promise<void> {
     return this.state.run(async () => {
       await this.api.post<void>(setup ? '/session/setup' : '/session/login',
-        setup ? { setupCode: this.setupCode, password: this.password } : { password: this.password });
+        setup ? { setupCode: this.setupCode, password: this.password } : { username: this.username, password: this.password });
       this.password = '';
       this.setupCode = '';
       await this.api.refreshSession();
