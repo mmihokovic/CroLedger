@@ -974,6 +974,152 @@ public sealed class FlatRateTaxReportTests
         }
     }
 
+    [Fact]
+    public async Task UsesTheReviewedPosdFilingUntilAnAdditionalSubmissionRequiresReview()
+    {
+        const string tax = "/api/tax/flat-rate/2026";
+        const string settlement = tax + "/settlement";
+        const string reviewPath = settlement + "/filing-review";
+        const string calendar = "/api/tax/calendar/2026";
+        const string password = "Synthetic filing review administrator password";
+        var ct = TestContext.Current.CancellationToken;
+        await using var postgres = new PostgreSqlBuilder("postgres:18.7-bookworm").Build();
+        await postgres.StartAsync(ct);
+        var connection = postgres.GetConnectionString();
+        var statePath = Directory.CreateTempSubdirectory("croledger-posd-filing-review-").FullName;
+        var clock = new TestClock(new(2027, 1, 23, 12, 0, 0, TimeSpan.Zero));
+        try
+        {
+            await using var app = new DemoApi(connection, statePath, clock);
+            using var http = app.CreateClient(new() { AllowAutoRedirect = false });
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var hash = new PasswordHasher<string>().HashPassword("admin", password);
+                await scope.ServiceProvider.GetRequiredService<BusinessDirectory>().SetInitialAdminHash(hash, ct);
+            }
+            using var login = await Post(http, "/api/session/login", new { password }, ct);
+            Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+
+            var acknowledgement = "%PDF-1.7\nSynthetic PO-SD filing review evidence"u8.ToArray();
+            async Task Save(Guid id, string paidTaxEur) =>
+                await PostForJson(http, tax + "/reports", new
+                {
+                    id,
+                    facts = new
+                    {
+                        from = "2026-01-01", to = "2026-12-31", cashEur = "0", nonCashEur = "0", paidTaxEur, relief = "none",
+                        kprEvidence = "Synthetic reviewed KPR", paymentEvidence = "Synthetic quarterly payments", confirmed = true
+                    },
+                    filer = new
+                    {
+                        firstName = "Iva", lastName = "Primjer", town = "Zagreb", street = "Primjerna ulica", houseNumber = "1",
+                        activityName = "Testiranje", activityCode = "6201", activityAddress = "Primjerna ulica 1, Zagreb"
+                    }
+                }, ct);
+
+            async Task File(Guid id, string filedOn, string reference) =>
+                await PostForJson(http, tax + "/reports/" + id + "/filing", new
+                {
+                    filedOn, reference, acknowledgement = new AttachmentInput("receipt.pdf", acknowledgement)
+                }, ct);
+
+            Task<JsonElement> Year() => http.GetFromJsonAsync<JsonElement>(settlement, ct);
+            async Task<JsonElement> Difference() => CalendarRow(await http.GetFromJsonAsync<JsonElement>(calendar, ct), "posdDifference");
+
+            var original = Guid.NewGuid();
+            await Save(original, "50.85");
+            await File(original, "2027-01-15", "FILING-ORIGINAL");
+            var originalXml = await http.GetByteArrayAsync(tax + "/reports/" + original + "/xml", ct);
+            Assert.Equal(152.55m, Amount(await Difference(), "assessedEur"));
+            var oldPayment = new { id = Guid.NewGuid(), paidOn = "2027-01-16", amountEur = "30", pkkReference = "FILING-OLD-PKK" };
+            await PostForJson(http, settlement + "/" + original + "/payments", oldPayment, ct);
+
+            var amendment = Guid.NewGuid();
+            await Save(amendment, "100.85");
+            await File(amendment, "2027-01-20", "FILING-AMENDMENT");
+            var amendmentXml = await http.GetByteArrayAsync(tax + "/reports/" + amendment + "/xml", ct);
+            var payment = oldPayment with { id = Guid.NewGuid(), paidOn = "2027-01-21", amountEur = "40", pkkReference = "FILING-NEW-PKK" };
+            var amendmentPayments = settlement + "/" + amendment + "/payments";
+            Assert.Equal("reviewFilings", (await Difference()).GetProperty("status").GetString());
+            using var ambiguous = await Post(http, amendmentPayments, payment, ct);
+            await CheckProblem(ambiguous, HttpStatusCode.Conflict, "posdSettlementReviewFilings", ct);
+
+            var review = new
+            {
+                id = Guid.NewGuid(), expectedVersion = 0, reportId = amendment, reviewedReportIds = new[] { original, amendment },
+                confirmedOn = "2027-01-21", evidence = "Synthetic ePorezna processing reference", dueOn = (string?)null
+            };
+            using var early = await Post(http, reviewPath, review with { confirmedOn = "2027-01-19" }, ct);
+            await CheckProblem(early, HttpStatusCode.BadRequest, "posdFilingReviewDate", ct);
+            await Task.WhenAll(PostForJson(http, reviewPath, review, ct),
+                PostForJson(http, reviewPath, review with { reviewedReportIds = new[] { amendment, original } }, ct));
+            var selected = await Year();
+            Assert.Equal(amendment, selected.GetProperty("applicableReportId").GetGuid());
+            Assert.Single(selected.GetProperty("filingReviews").EnumerateArray());
+            var assessed = await Difference();
+            Assert.Equal(102.55m, Amount(assessed, "assessedEur"));
+            Assert.Equal(JsonValueKind.Null, assessed.GetProperty("dueOn").ValueKind);
+            Assert.Equal(JsonValueKind.Null, assessed.GetProperty("outstandingEur").ValueKind);
+            using var inactive = await Post(http, settlement + "/" + original + "/payments", payment, ct);
+            await CheckProblem(inactive, HttpStatusCode.Conflict, "posdFilingNotSelected", ct);
+            await PostForJson(http, amendmentPayments, payment, ct);
+            var unpaid = await Difference();
+            Assert.Equal(62.55m, Amount(unpaid, "outstandingEur"));
+            Assert.Equal("toConfirm", unpaid.GetProperty("status").GetString());
+
+            var withDue = review with { id = Guid.NewGuid(), expectedVersion = 1, dueOn = "2027-01-15", evidence = "Synthetic PKK deadline" };
+            await PostForJson(http, reviewPath, withDue, ct);
+            var confirmed = await Difference();
+            Assert.Equal("2027-01-15", confirmed.GetProperty("dueOn").GetString());
+            Assert.Equal("confirmed", confirmed.GetProperty("dateBasis").GetString());
+            Assert.Equal("overdue", confirmed.GetProperty("status").GetString());
+            Assert.Equal(62.55m, Amount(confirmed, "outstandingEur"));
+
+            var later = Guid.NewGuid();
+            await Save(later, "223.40");
+            Assert.Equal(amendment, (await Year()).GetProperty("applicableReportId").GetGuid());
+            await File(later, "2027-01-22", "FILING-LATER");
+            var needsReview = await Year();
+            Assert.Equal(JsonValueKind.Null, needsReview.GetProperty("applicableReportId").ValueKind);
+            Assert.Equal(2, needsReview.GetProperty("filingReviews").GetArrayLength());
+            Assert.Equal("reviewFilings", (await Difference()).GetProperty("status").GetString());
+            using var stale = await Post(http, reviewPath, withDue with { id = Guid.NewGuid(), expectedVersion = 2 }, ct);
+            await CheckProblem(stale, HttpStatusCode.Conflict, "posdFilingReviewFilingsChanged", ct);
+
+            var newReview = review with
+            {
+                id = Guid.NewGuid(), expectedVersion = 2, reportId = later, reviewedReportIds = new[] { original, amendment, later },
+                confirmedOn = "2027-01-23", evidence = "Synthetic later PKK reconciliation"
+            };
+            await PostForJson(http, reviewPath, newReview, ct);
+            await PostForJson(http, settlement + "/" + later + "/credit", new
+            {
+                id = Guid.NewGuid(), expectedVersion = 0, asOf = "2027-01-23", amountEur = "20", evidence = newReview.evidence
+            }, ct);
+            var creditCalendar = await http.GetFromJsonAsync<JsonElement>(calendar, ct);
+            Assert.Equal(20m, Amount(CalendarRow(creditCalendar, "posdCredit"), "creditRemainingEur"));
+            Assert.DoesNotContain(creditCalendar.GetProperty("entries").EnumerateArray(),
+                row => row.GetProperty("kind").GetString() == "posdDifference");
+
+            var filedReports = (await Year()).GetProperty("filings").EnumerateArray().ToArray();
+            Assert.Equal(30m, Amount(Assert.Single(filedReports, row => row.GetProperty("reportId").GetGuid() == original), "paidEur"));
+            Assert.Equal(40m, Amount(Assert.Single(filedReports, row => row.GetProperty("reportId").GetGuid() == amendment), "paidEur"));
+            Assert.Equal(originalXml, await http.GetByteArrayAsync(tax + "/reports/" + original + "/xml", ct));
+            Assert.Equal(amendmentXml, await http.GetByteArrayAsync(tax + "/reports/" + amendment + "/xml", ct));
+            Assert.Equal(acknowledgement, await http.GetByteArrayAsync(tax + "/reports/" + original + "/filing", ct));
+
+            var options = new DbContextOptionsBuilder<CroLedgerDb>().UseNpgsql(connection).Options;
+            await using var currentDb = new CroLedgerDb(options);
+            var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
+                currentDb.GetService<IMigrator>().MigrateAsync("20261212232432_PosdCreditSettlement", ct));
+            Assert.Contains("PO-SD filing review history requires the current schema", downgrade.MessageText);
+        }
+        finally
+        {
+            Directory.Delete(statePath, recursive: true);
+        }
+    }
+
     private static JsonElement CalendarRow(JsonElement calendar, string kind, int? period = null) =>
         Assert.Single(calendar.GetProperty("entries").EnumerateArray(), row => row.GetProperty("kind").GetString() == kind &&
             (period is null || row.GetProperty("period").GetInt32() == period));

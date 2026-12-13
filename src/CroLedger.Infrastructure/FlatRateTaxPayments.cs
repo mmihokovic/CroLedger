@@ -15,8 +15,9 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
         var filings = await FlatRateTaxReports.FiledForYear(db, year, ct);
         if (filings.Count == 0)
-            return new(year, []);
+            return new(year, [], null, []);
 
+        var reviews = filings.Count > 1 ? await FilingReviews(year).ToListAsync(ct) : [];
         var records = await db.TaxPayments.AsNoTracking().Where(row => row.Year == year && row.PosdReportId != null)
             .OrderByDescending(row => row.PaidOn).ThenByDescending(row => row.RecordedAt).ThenBy(row => row.Id).ToListAsync(ct);
         var byReport = records.ToLookup(row => row.PosdReportId);
@@ -35,7 +36,8 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
                 report.Preview.Amounts.OverpaidEur, credit);
         }).ToArray();
         await tx.CommitAsync(ct);
-        return new(year, settlements);
+        var active = ActiveFilingReview(filings, reviews.FirstOrDefault());
+        return new(year, settlements, active is null ? null : FilingReview(active), reviews.Select(FilingReview).ToArray());
     }
 
     public Task<FlatRateTaxPayment> RecordAnnual(int year, Guid reportId, FlatRateTaxPaymentInput input,
@@ -80,7 +82,7 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
 
         if (reportId is { } target)
         {
-            var filed = await RequireSingleFiling(year, target, "posdSettlementUnavailable", ct);
+            var filed = await RequireApplicableFiling(year, target, "posdSettlementUnavailable", ct);
             if (filed.Preview.Amounts.ToPayEur <= 0m)
                 throw new RuleViolation("posdSettlementUnavailable", 409);
         }
@@ -130,16 +132,6 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return record;
-    }
-
-    private async Task<PosdReport> RequireSingleFiling(int year, Guid reportId, string missing, CancellationToken ct)
-    {
-        var filings = await FlatRateTaxReports.FiledForYear(db, year, ct);
-        if (filings.Count > 1)
-            throw new RuleViolation("posdSettlementReviewFilings", 409);
-        if (filings.SingleOrDefault() is not { } filed || filed.Id != reportId)
-            throw new RuleViolation(missing, 409);
-        return filed;
     }
 
     private async Task RequireUnusedReference(string referenceKey, CancellationToken ct)

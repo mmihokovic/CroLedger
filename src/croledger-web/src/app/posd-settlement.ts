@@ -23,13 +23,30 @@ interface Filing {
   credit: CreditBalance | null;
 }
 
-interface SettlementYear { year: number; filings: Filing[] }
+interface FilingReview {
+  id: string;
+  version: number;
+  reportId: string;
+  confirmedOn: string;
+  dueOn: string | null;
+  evidence: string;
+}
+
+interface SettlementYear {
+  year: number;
+  filings: Filing[];
+  applicableReportId: string | null;
+  activeReview: FilingReview | null;
+  filingReviews: FilingReview[];
+}
 
 type Editor =
   | { kind: 'payment'; reportId: string; id: string; paidOn: string; amountEur: string; pkkReference: string; bankReference: string }
   | { kind: 'creditConfirmation'; reportId: string; id: string; expectedVersion: number; asOf: string; amountEur: string; evidence: string }
   | { kind: 'creditMovement'; reportId: string; id: string; movement: MovementKind; bookedOn: string; earliest: string;
       amountEur: string; pkkReference: string; bankReference: string; destination: string }
+  | { kind: 'filingReview'; reportId: string; id: string; expectedVersion: number; reviewedReportIds: string[];
+      confirmedOn: string; dueOn: string; evidence: string }
   | { kind: 'correction'; reportId: string; id: string; posting: Posting; creditMovement: boolean; reason: string };
 
 @Component({
@@ -61,6 +78,15 @@ export class PosdSettlementPage {
   constructor() { void this.load(); }
 
   load(): Promise<void> { return this.state.run(() => this.fetch(this.year)); }
+
+  reviewFilings(view: SettlementYear): void {
+    const current = view.activeReview;
+    this.begin({
+      kind: 'filingReview', reportId: current?.reportId ?? '', id: crypto.randomUUID(),
+      expectedVersion: view.filingReviews[0]?.version ?? 0, reviewedReportIds: view.filings.map(filing => filing.reportId),
+      confirmedOn: current?.confirmedOn ?? this.today, dueOn: current?.dueOn ?? '', evidence: current?.evidence ?? '',
+    });
+  }
 
   addPayment(filing: Filing): void {
     this.begin({
@@ -115,6 +141,13 @@ export class PosdSettlementPage {
             pkkReference: entry.pkkReference, destination: entry.destination || null, bankReference: entry.bankReference || null,
           });
           break;
+        case 'filingReview':
+          await this.api.post(this.path(year) + '/filing-review', {
+            id: entry.id, reportId: entry.reportId, expectedVersion: entry.expectedVersion,
+            reviewedReportIds: entry.reviewedReportIds, confirmedOn: entry.confirmedOn,
+            dueOn: entry.dueOn || null, evidence: entry.evidence,
+          });
+          break;
         case 'correction': {
           const entries = entry.creditMovement ? '/credit/movements' : '/payments';
           await this.api.post(path + entries + '/' + entry.posting.id + '/correct', { id: entry.id, reason: entry.reason });
@@ -134,11 +167,21 @@ export class PosdSettlementPage {
 
   hasAvailableCredit(credit: CreditBalance): boolean { return Number(credit.remainingEur) > 0; }
 
+  filing(view: SettlementYear, reportId: string): Filing | undefined {
+    return view.filings.find(filing => filing.reportId === reportId);
+  }
+
+  hasOtherPkkEntries(view: SettlementYear): boolean {
+    return view.filings.some(filing => filing.reportId !== view.applicableReportId &&
+      (filing.payments.some(entry => entry.correction === null) || filing.credit !== null));
+  }
+
   editorTitle(entry: Editor): Message {
     switch (entry.kind) {
       case 'payment': return 'advanceAddPayment';
       case 'creditConfirmation': return entry.expectedVersion ? 'posdCreditRevise' : 'posdCreditConfirm';
       case 'creditMovement': return entry.movement === 'refund' ? 'posdCreditRecordRefund' : 'posdCreditRecordReallocation';
+      case 'filingReview': return 'posdFilingReviewChoose';
       case 'correction': return entry.creditMovement ? 'posdCreditCorrectMovement' : 'advanceCorrect';
     }
   }

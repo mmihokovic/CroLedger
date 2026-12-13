@@ -5,6 +5,7 @@ namespace CroLedger.Infrastructure;
 public sealed partial class CroLedgerDb
 {
     internal DbSet<FlatRateReportRecord> FlatRateReports => Set<FlatRateReportRecord>();
+    internal DbSet<PosdFilingReviewRecord> PosdFilingReviews => Set<PosdFilingReviewRecord>();
 
     private static void ConfigureFlatRateTax(ModelBuilder builder)
     {
@@ -15,6 +16,13 @@ public sealed partial class CroLedgerDb
             entity.HasIndex(row => new { row.Year, row.SavedAt });
             entity.Property(row => row.SnapshotJson).HasColumnType("jsonb");
             entity.Property(row => row.FilingJson).HasColumnType("jsonb");
+        });
+        builder.Entity<PosdFilingReviewRecord>(entity =>
+        {
+            entity.ToTable("posd_filing_reviews");
+            entity.Property(row => row.Id).ValueGeneratedNever();
+            entity.HasIndex(row => new { row.Year, row.Version }).IsUnique();
+            entity.HasOne<FlatRateReportRecord>().WithMany().HasForeignKey(row => row.ReportId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
@@ -31,4 +39,18 @@ internal sealed class FlatRateReportRecord
     public byte[]? FilingBytes { get; set; }
     public DateTimeOffset? FilingRecordedAt { get; set; }
     public string? FilingRecordedBy { get; set; }
+}
+
+internal sealed class PosdFilingReviewRecord
+{
+    public Guid Id { get; init; }
+    public int Year { get; init; }
+    public int Version { get; init; }
+    public Guid ReportId { get; init; }
+    public required Guid[] ReviewedReportIds { get; init; }
+    public DateOnly ConfirmedOn { get; init; }
+    public required string Evidence { get; init; }
+    public DateOnly? DueOn { get; init; }
+    public DateTimeOffset RecordedAt { get; init; }
+    public required string RecordedBy { get; init; }
 }

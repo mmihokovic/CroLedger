@@ -47,6 +47,8 @@ U **Porezi → Kalendar obveza** možete pregledati rokove predujmova, doprinosa
 
 U **Porezi → Godišnja razlika** evidentirajte uplate i preplate potvrđene na PKK-u uz predani PO-SD. Kalendar prikazuje preostalu godišnju obvezu ili preplatu nakon knjiženih povrata i preknjiženja. [Podmirenje godišnje razlike](docs/requirements/tax.md#annual-po-sd-settlement) · [Povrati i preknjiženja](docs/requirements/tax.md#annual-tax-credit-refunds-and-reallocations)
 
+Kad postoji više predaja PO-SD-a za istu godinu, u **Godišnjoj razlici** potvrdite predaju koja se primjenjuje za usklađenje prema ePoreznoj ili PKK-u. [Pregled predanih verzija](docs/requirements/tax.md#reviewed-po-sd-filings)
+
 U **Porezi → Kvartalni predujmovi** upišite potvrđeno zaduženje, dospijeće i pojedinačne uplate prema PKK-u. U obračunu PO-SD odaberite **Popuni iz evidentiranih uplata** i provjerite zbroj prema porezno-knjigovodstvenoj kartici. [Kvartalni predujmovi](docs/requirements/tax.md#quarterly-flat-rate-advances)
 
 `docker compose down` stops the demo while retaining its PostgreSQL and application state volumes.

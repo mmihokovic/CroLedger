@@ -28,7 +28,7 @@ public sealed partial class FlatRateTaxPayments
             return CreditConfirmation(existing);
         }
 
-        await RequireSingleFiling(year, reportId, "posdCreditUnavailable", ct);
+        await RequireApplicableFiling(year, reportId, "posdCreditUnavailable", ct);
         var latest = await CurrentCredit(reportId, ct);
         if ((latest?.Version ?? 0) != input.ExpectedVersion)
             throw new RuleViolation("posdCreditChanged", 409);
@@ -81,7 +81,7 @@ public sealed partial class FlatRateTaxPayments
             return CreditMovement(existing);
         }
 
-        await RequireSingleFiling(year, reportId, "posdCreditUnavailable", ct);
+        await RequireApplicableFiling(year, reportId, "posdCreditUnavailable", ct);
         await RequireUnusedReference(referenceKey, ct);
         var opening = await CurrentCredit(reportId, ct) ?? throw new RuleViolation("posdCreditConfirmFirst", 409);
         if (input.BookedOn < opening.AsOf)

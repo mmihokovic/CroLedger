@@ -1185,6 +1185,51 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("posd_deadlines", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.PosdFilingReviewRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ConfirmedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DueOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RecordedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<Guid[]>("ReviewedReportIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
+
+                    b.HasIndex("Year", "Version")
+                        .IsUnique();
+
+                    b.ToTable("posd_filing_reviews", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.ReceiptReversalRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1623,6 +1668,15 @@ namespace CroLedger.Infrastructure.Migrations
                     b.HasOne("CroLedger.Infrastructure.FlatRateReportRecord", null)
                         .WithMany()
                         .HasForeignKey("PosdReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.PosdFilingReviewRecord", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.FlatRateReportRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ReportId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

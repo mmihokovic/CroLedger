@@ -18,30 +18,43 @@ public sealed class FlatRateTaxCalendar(CroLedgerDb db, BusinessDirectory direct
             .Select(row => new PosdDeadlineConfirmation(row.Id, row.Version, row.DueOn, row.Evidence, row.RecordedAt, row.RecordedBy))
             .ToListAsync(ct);
         var hasPosdWorkflow = year is >= FlatRateTax.FirstYear and <= FlatRateTax.LastYear;
-        var filings = hasPosdWorkflow ? (await payments.GetAnnual(year, ct)).Filings : [];
+        var annual = hasPosdWorkflow ? await payments.GetAnnual(year, ct) : null;
+        var filings = annual?.Filings ?? [];
+        var filed = filings.SingleOrDefault(report => report.ReportId == annual?.ApplicableReportId);
 
         var entries = advanceYear.Quarters.Select(row => Advance(row, today)).ToList();
         entries.AddRange(contributionYear.Periods.DistinctBy(row => row.Facts.Calculation.Month)
             .Select(row => Contribution(row, today)));
-        entries.Add(Posd(year, deadlines.FirstOrDefault(), filings.FirstOrDefault(), today));
+        entries.Add(Posd(year, deadlines.FirstOrDefault(), filed ?? filings.FirstOrDefault(), today));
 
-        if (filings.Count > 1)
+        if (filings.Count > 1 && filed is null)
             entries.Add(new(TaxCalendarKind.PosdDifference, null, null, null, TaxCalendarStatus.ReviewFilings));
-        else if (filings.SingleOrDefault() is { } filed)
+        if (filed is not null)
         {
             if (filed.AmountDueEur > 0m)
-            {
-                var status = filed.OutstandingEur is { } outstanding ? PaymentStatus(outstanding, filed.FiledOn, today) :
-                    TaxCalendarStatus.ToReconcile;
-                entries.Add(new(TaxCalendarKind.PosdDifference, null, filed.FiledOn, TaxCalendarDateBasis.DateOfFiling,
-                    status, filed.AmountDueEur, filed.OutstandingEur, filed.FilingReference));
-            }
+                entries.Add(Difference(filed, annual?.ActiveReview, today));
             if (filed.OverpaidEur > 0m || filed.PaidEur > filed.AmountDueEur || filed.Credit is not null)
                 entries.Add(Credit(filed));
         }
 
         return new(year, hasPosdWorkflow, entries.OrderBy(row => row.DueOn is null).ThenBy(row => row.DueOn)
             .ThenBy(row => row.Kind).ThenBy(row => row.Period).ToArray(), deadlines);
+    }
+
+    private static TaxCalendarEntry Difference(PosdSettlement filed, PosdFilingReview? review, DateOnly today)
+    {
+        var dueOn = review is null ? filed.FiledOn : review.DueOn;
+        var basis = review is null ? TaxCalendarDateBasis.DateOfFiling :
+            dueOn.HasValue ? TaxCalendarDateBasis.Confirmed : (TaxCalendarDateBasis?)null;
+        var status = (filed.OutstandingEur, dueOn) switch
+        {
+            (null, _) => TaxCalendarStatus.ToReconcile,
+            (0m, _) => TaxCalendarStatus.Settled,
+            (_, { } due) => DueStatus(due, today),
+            _ => TaxCalendarStatus.ToConfirm
+        };
+        return new(TaxCalendarKind.PosdDifference, null, dueOn, basis, status, filed.AmountDueEur,
+            filed.OutstandingEur, review?.Evidence ?? filed.FilingReference);
     }
 
     public async Task<PosdDeadlineConfirmation> ConfirmDeadline(int year, ConfirmPosdDeadline input,

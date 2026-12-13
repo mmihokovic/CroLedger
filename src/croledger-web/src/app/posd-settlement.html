@@ -20,9 +20,35 @@
 
   @if (data(); as view) {
     @if (view.filings.length > 1) {
-      <p role="status">{{ locale.t('posdSettlementReviewFilings') }}</p>
-    } @else if (view.filings.at(0); as filing) {
-      @if (amountDue(filing)) { <p class="muted">{{ locale.t('posdSettlementHelp') }}</p> }
+      @if (view.activeReview; as review) {
+        <p class="filing-ref">
+          {{ locale.t('posdFilingReviewActive') }} <strong>{{ filing(view, review.reportId)?.filingReference }}</strong>
+          <br>{{ locale.date(review.confirmedOn) }} · {{ review.evidence }}
+          @if (review.dueOn) { <br>{{ locale.t('advanceDueOn') }} {{ locale.date(review.dueOn) }} }
+        </p>
+        @if (hasOtherPkkEntries(view)) { <p class="muted">{{ locale.t('posdFilingReviewOtherPkk') }}</p> }
+      } @else {
+        <p role="status">{{ locale.t('posdSettlementReviewFilings') }}</p>
+      }
+      <button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()" (click)="reviewFilings(view)">
+        {{ locale.t(view.activeReview ? 'posdFilingReviewEdit' : 'posdFilingReviewChoose') }}
+      </button>
+      @if (view.filingReviews.length > (view.activeReview ? 1 : 0)) {
+        <details>
+          <summary>{{ locale.t('posdFilingReviewHistory') }}</summary>
+          <ul>
+            @for (previous of view.filingReviews; track previous.id) {
+              @if (previous.id !== view.activeReview?.id) {
+                <li class="filing-ref">
+                  {{ filing(view, previous.reportId)?.filingReference }} · {{ locale.date(previous.confirmedOn) }} · {{ previous.evidence }}
+                </li>
+              }
+            }
+          </ul>
+        </details>
+      }
+    } @else if (view.filings.at(0); as single) {
+      @if (amountDue(single)) { <p class="muted">{{ locale.t('posdSettlementHelp') }}</p> }
     }
 
     @if (editor(); as entry) {
@@ -30,6 +56,7 @@
         <h2 tabindex="-1" #editorHeading>{{ locale.t(editorTitle(entry)) }}</h2>
         @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
         @if (entry.kind === 'creditConfirmation') { <p class="muted">{{ locale.t('posdCreditOpeningHelp') }}</p> }
+        @if (entry.kind === 'filingReview') { <p class="muted">{{ locale.t('posdFilingReviewHelp') }}</p> }
         <form #entryForm="ngForm" (ngSubmit)="save(view.year, entry)">
           <div class="form-grid">
             @if (entry.kind === 'payment') {
@@ -74,6 +101,29 @@
                   <input name="bankReference" maxlength="250" [(ngModel)]="entry.bankReference">
                 </label>
               }
+            } @else if (entry.kind === 'filingReview') {
+              <label>{{ locale.t('posdFilingReviewVersionLabel') }}
+                <select name="reviewReport" required [(ngModel)]="entry.reportId" (ngModelChange)="entry.dueOn = ''">
+                  <option value=""></option>
+                  @for (candidate of view.filings; track candidate.reportId) {
+                    <option [value]="candidate.reportId">{{ locale.date(candidate.filedOn) }} · {{ candidate.filingReference }}</option>
+                  }
+                </select>
+              </label>
+              <label>{{ locale.t('posdFilingReviewDateLabel') }}
+                <input name="confirmedOn" type="date" [min]="view.filings.at(-1)?.filedOn ?? ''" [max]="today"
+                  required [(ngModel)]="entry.confirmedOn">
+              </label>
+              <label>{{ locale.t('posdFilingReviewEvidenceLabel') }}
+                <input name="evidence" required maxlength="250" [(ngModel)]="entry.evidence">
+              </label>
+              @if (filing(view, entry.reportId); as selected) {
+                @if (amountDue(selected)) {
+                  <label>{{ locale.t('posdFilingReviewDueLabel') }}
+                    <input name="dueOn" type="date" [(ngModel)]="entry.dueOn">
+                  </label>
+                }
+              }
             } @else {
               <p class="filing-ref">{{ entry.posting.pkkReference }} · {{ locale.money(entry.posting.amountEur, 'EUR') }}</p>
               <label>{{ locale.t('advanceReason') }}
@@ -90,6 +140,7 @@
     }
 
     @for (filing of view.filings; track filing.reportId) {
+      @let isSelected = view.applicableReportId === filing.reportId;
       <section class="book-fields">
         <h2>{{ locale.t('calendarFiled') }} {{ locale.date(filing.filedOn) }}</h2>
         <p class="filing-ref">{{ filing.filingReference }}</p>
@@ -103,7 +154,7 @@
               <dt>{{ locale.t('posdSettlementRecorded') }}</dt>
               <dd>{{ locale.money(filing.paidEur, 'EUR') }}</dd>
             </div>
-            @if (view.filings.length === 1) {
+            @if (isSelected) {
               <div>
                 <dt>{{ locale.t('posdSettlementOutstanding') }}</dt>
                 <dd>
@@ -117,7 +168,7 @@
             }
           </dl>
           @if (excess(filing)) { <p>{{ locale.t('posdSettlementExcess') }}</p> }
-          @if (view.filings.length === 1) {
+          @if (isSelected) {
             <button mat-flat-button type="button" [disabled]="state.busy() || !!editor()" (click)="addPayment(filing)">
               {{ locale.t('advanceAddPayment') }}
             </button>
@@ -157,7 +208,7 @@
           </div>
         }
 
-        @if (view.filings.length === 1 || filing.credit || showsCredit(filing)) {
+        @if (isSelected || filing.credit || showsCredit(filing)) {
           <section class="book-fields">
             <h3>{{ locale.t('posdCreditTitle') }}</h3>
             @let credit = filing.credit;
@@ -177,14 +228,14 @@
                   </dd>
                 </div>
               }
-              @if (view.filings.length === 1) {
+              @if (isSelected) {
                 <div>
                   <dt>{{ locale.t('posdCreditRemaining') }}</dt>
                   <dd>{{ credit ? locale.money(credit.remainingEur, 'EUR') : locale.t('calendarReconcile') }}</dd>
                 </div>
               }
             </dl>
-            @if (view.filings.length === 1) {
+            @if (isSelected) {
               <div class="actions">
                 <button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()" (click)="confirmCredit(filing)">
                   {{ locale.t(opening ? 'posdCreditRevise' : 'posdCreditConfirm') }}

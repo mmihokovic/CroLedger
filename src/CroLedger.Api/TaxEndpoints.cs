@@ -32,6 +32,8 @@ internal static class TaxEndpoints
 
         var settlement = tax.MapGroup("/settlement");
         settlement.MapGet("", (int year, FlatRateTaxPayments service, CancellationToken ct) => service.GetAnnual(year, ct));
+        settlement.MapPost("/filing-review", (int year, ConfirmPosdFilingReview input, FlatRateTaxPayments service,
+            HttpContext http, CancellationToken ct) => service.ConfirmFilingReview(year, input, http.User.Identity!.Name!, ct));
         settlement.MapPost("/{reportId:guid}/payments", (int year, Guid reportId, FlatRateTaxPaymentInput input,
             FlatRateTaxPayments service, HttpContext http, CancellationToken ct) =>
                 service.RecordAnnual(year, reportId, input, http.User.Identity!.Name!, ct));

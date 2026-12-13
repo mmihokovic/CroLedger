@@ -52,7 +52,7 @@ Demo u pregledniku prikazao je 30,00 EUR neplaćenog predujma, rok u sljedećoj 
 
 ## Podmirenje godišnje razlike PO-SD
 
-Za jedan arhivirani PO-SD s evidentiranom predajom i pozitivnom razlikom korisnik upisuje datum, EUR iznos i referencu uplate potvrđene na Porezno-knjigovodstvenoj kartici (PKK). Kalendar iz predanog obrasca preuzima obvezu i datum predaje. Nakon prve potvrđene uplate prikazuje preostali iznos prema evidenciji. Pregled uplate čuva i obrazloženja ispravaka. Kod više evidentiranih predaja za istu godinu iznos se ostavlja za provjeru. [Porezna uprava, čl. 6.](https://porezna-uprava.gov.hr/Propisi/Propis/pravilnik-o-pausalnom-oporezivanju-samostalnih-djelatnosti-redakcijski-procisceni-tekst/5) · [Upute za PKK](https://e-porezna.porezna-uprava.hr/Upute/G2B/Korisni%C4%8Dke%20upute%20-%20Uvid%20u%20Porezno%20knjigovodstvenu%20karticu%20%28PKK%29.pdf)
+Za jedan arhivirani PO-SD s evidentiranom predajom i pozitivnom razlikom korisnik upisuje datum, EUR iznos i referencu uplate potvrđene na Porezno-knjigovodstvenoj kartici (PKK). Kalendar iz predanog obrasca preuzima obvezu i datum predaje. Nakon prve potvrđene uplate prikazuje preostali iznos prema evidenciji. Pregled uplate čuva i obrazloženja ispravaka. Kod više evidentiranih predaja kalendar čeka potvrdu verzije za usklađenje. [Porezna uprava, čl. 6.](https://porezna-uprava.gov.hr/Propisi/Propis/pravilnik-o-pausalnom-oporezivanju-samostalnih-djelatnosti-redakcijski-procisceni-tekst/5) · [Upute za PKK](https://e-porezna.porezna-uprava.hr/Upute/G2B/Korisni%C4%8Dke%20upute%20-%20Uvid%20u%20Porezno%20knjigovodstvenu%20karticu%20%28PKK%29.pdf)
 
 **Kriteriji završetka**
 
@@ -77,3 +77,17 @@ Uz evidentiranu predaju PO-SD-a prikaži razliku za povrat iz obrasca i omogući
 ### Provjera povrata i preknjiženja
 
 U pregledniku je potvrđena preplata od 80,00 EUR. Nakon povrata od 30,00 EUR i preknjiženja od 20,00 EUR kalendar je prikazao **30,00 EUR preostale preplate**. Dvostruka PKK referenca i iznos iznad preostale preplate odbijeni su. Ispravak je obnovio saldo, a povijest knjiženja i početnih stanja ostala je dostupna. Arhivirani XML zadržao je isti sadržaj i prošao objavljenu provjeru XSD v3-0. [Upute](requirements/tax.md#annual-tax-credit-refunds-and-reallocations)
+
+## Odabir predanog PO-SD-a za usklađenje
+
+Kad je za istu godinu evidentirano više predaja, obrtnik prema obradi u ePoreznoj ili evidenciji Porezne potvrđuje predaju koja se koristi za usklađenje s PKK-om. Potvrda čuva datum, referencu dokaza i popis pregledanih predaja. Za razliku za uplatu korisnik može unijeti potvrđeno dospijeće. Postupak ispravka i provjera njegova statusa provode se u ePoreznoj. [Opći porezni zakon, čl. 76.](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2016_12_115_2519.html) · [Priručnik ePorezne](https://e-porezna.porezna-uprava.hr/Upute/G2B/ePorezna_G2B_Korisnicki_prirucnik.pdf#page=72)
+
+**Kriteriji završetka**
+
+- Uz sintetski izvorni PO-SD s razlikom od 152,55 EUR i ispravak s razlikom od 102,55 EUR, kalendar traži provjeru. Nakon potvrde ispravka koristi 102,55 EUR i evidentirano dospijeće. Ako rok još nije potvrđen, ostaje prazan.
+- Uplata od 40,00 EUR prema PKK-u uz odabranu predaju daje 62,55 EUR preostalog iznosa. Ranija knjiženja, XML i potvrde predaje ostaju dostupni uz svoje obrasce. Ponovljeni unos potvrde daje jednu verziju.
+- Dodatna evidentirana predaja traži novu potvrdu. Do tada kalendar prikazuje potrebu za provjerom i čuva prethodne odluke. Provjeri da se unos knjiženja ponovno otvara uz predaju potvrđenu na temelju aktualnog popisa.
+
+### Provjera odabira predaje
+
+U pregledniku je kalendar prikazao 102,55 EUR i potvrđeno dospijeće odabranog ispravka. Uplata od 40,00 EUR dala je preostali iznos od 62,55 EUR. Dodatna predaja ponovno je otvorila provjeru i ostavila prethodnu potvrdu dostupnom. Oba arhivirana XML-a zadržala su svoj sadržaj i prošla objavljenu provjeru XSD v3-0. [Upute](requirements/tax.md#reviewed-po-sd-filings)

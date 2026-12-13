@@ -14,4 +14,14 @@ public sealed record PosdSettlement(Guid ReportId, DateOnly FiledOn, string Fili
     decimal PaidEur, decimal? OutstandingEur, IReadOnlyList<FlatRateTaxPayment> Payments, decimal OverpaidEur = 0m,
     PosdCreditBalance? Credit = null);
 
-public sealed record PosdSettlementYear(int Year, IReadOnlyList<PosdSettlement> Filings);
+public sealed record ConfirmPosdFilingReview(Guid Id, int ExpectedVersion, Guid ReportId,
+    IReadOnlyList<Guid> ReviewedReportIds, DateOnly ConfirmedOn, string Evidence, DateOnly? DueOn = null);
+
+public sealed record PosdFilingReview(Guid Id, int Version, Guid ReportId, IReadOnlyList<Guid> ReviewedReportIds,
+    DateOnly ConfirmedOn, string Evidence, DateOnly? DueOn, DateTimeOffset RecordedAt, string RecordedBy);
+
+public sealed record PosdSettlementYear(int Year, IReadOnlyList<PosdSettlement> Filings,
+    PosdFilingReview? ActiveReview, IReadOnlyList<PosdFilingReview> FilingReviews)
+{
+    public Guid? ApplicableReportId => Filings.Count == 1 ? Filings[0].ReportId : ActiveReview?.ReportId;
+}
