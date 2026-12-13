@@ -17,6 +17,7 @@ public static class Validation
         var bic = WithoutSpaces(input.Bic);
         var series = Require(input.Series, 12, "series").ToUpperInvariant();
         var email = Require(input.Email, 150, "email");
+        var gbpBank = GbpBank(input.GbpBank);
         var vatId = Optional(input.VatIdentifier, 32, "supplierVatId");
         if (vatId is not null)
             vatId = WithoutSpaces(vatId);
@@ -24,11 +25,13 @@ public static class Validation
             throw new RuleViolation("oib");
         if (vatId is not null && vatId != "HR" + oib)
             throw new RuleViolation("supplierVatId");
-        if (!ValidCroatianIban(iban))
-            throw new RuleViolation("iban");
-        if (bic.Length is not (8 or 11) || !bic[..4].All(IsUpper) ||
-            bic[4..6] != "HR" || !bic[6..].All(IsAlphanumeric))
-            throw new RuleViolation("bic");
+        if (input.Form == TaxpayerForm.Jdoo || gbpBank is null || iban.Length > 0 || bic.Length > 0)
+        {
+            if (!ValidCroatianIban(iban))
+                throw new RuleViolation("iban");
+            if (!ValidBic(bic) || bic[4..6] != "HR")
+                throw new RuleViolation("bic");
+        }
         if (!series.All(IsAlphanumeric) || input.FirstNumber is < 1 or > 999_999)
             throw new RuleViolation("series");
         if (!MailAddress.TryCreate(email, out var address) || address.Address != email)
@@ -39,8 +42,52 @@ public static class Validation
             Name = Require(input.Name, 150, "name"), Address = Require(input.Address, 250, "address"),
             Oib = oib, VatIdentifier = vatId, Email = email, Iban = iban, Bic = bic, Series = series,
             Currency = Currency(input.Currency), Language = Language(input.Language), PaymentTermsDays = Terms(input.PaymentTermsDays),
-            Company = input.Form == TaxpayerForm.Jdoo ? Company(input.Company) : null
+            Company = input.Form == TaxpayerForm.Jdoo ? Company(input.Company) : null,
+            GbpBank = gbpBank
         };
+    }
+
+    private static GbpBankDetails? GbpBank(GbpBankDetails? input)
+    {
+        if (input is null)
+            return null;
+
+        var sortCode = Optional(input.SortCode, 12, "gbpLocalDetails")?.Replace("-", "", StringComparison.Ordinal)
+            .Replace(" ", "", StringComparison.Ordinal);
+        var account = Optional(input.AccountNumber, 8, "gbpLocalDetails");
+        var iban = WithoutSpaces(input.Iban ?? "");
+        var bic = WithoutSpaces(input.Bic ?? "");
+        var correspondent = WithoutSpaces(input.CorrespondentBic ?? "");
+        var local = sortCode is not null || account is not null;
+        var swift = iban.Length > 0 || bic.Length > 0 || correspondent.Length > 0;
+        if (!local && !swift && string.IsNullOrWhiteSpace(input.Beneficiary))
+            return null;
+
+        var beneficiary = Require(input.Beneficiary, 150, "gbpBeneficiaryRequired");
+        if (beneficiary.Any(char.IsControl))
+            throw new RuleViolation("gbpBeneficiaryRequired");
+        if (!local && !swift)
+            throw new RuleViolation("gbpDetailsRequired");
+        if (local && (sortCode is not { Length: 6 } || !sortCode.All(char.IsAsciiDigit) ||
+            account is not { Length: 8 } || !account.All(char.IsAsciiDigit)))
+            throw new RuleViolation("gbpLocalDetails");
+        if (swift && (!ValidInternationalIban(iban) || !ValidBic(bic) || (correspondent.Length > 0 && !ValidBic(correspondent))))
+            throw new RuleViolation("gbpSwiftDetails");
+        return new(beneficiary, sortCode, account, swift ? iban : null, swift ? bic : null,
+            correspondent.Length > 0 ? correspondent : null);
+    }
+
+    public static void RequireInvoicePaymentAccount(TaxpayerDetails taxpayer, DraftInput draft)
+    {
+        var complete = draft.GbpPaymentRoute switch
+        {
+            null => taxpayer.Iban.Length > 0 && taxpayer.Bic.Length > 0,
+            GbpPaymentRoute.Local => taxpayer.GbpBank is { SortCode: not null, AccountNumber: not null },
+            GbpPaymentRoute.Swift => taxpayer.GbpBank is { Iban: not null, Bic: not null },
+            _ => false
+        };
+        if (!complete)
+            throw new RuleViolation(draft.GbpPaymentRoute is null ? "paymentAccountRequired" : "gbpPaymentAccountRequired", 409);
     }
 
     private static CompanyProfile Company(CompanyProfile? input)
@@ -80,6 +127,8 @@ public static class Validation
     {
         if (input.ServiceDate.Year is < 2000 or > 2099)
             throw new RuleViolation("serviceDate");
+        if (input.GbpPaymentRoute is { } route && (input.Currency != "GBP" || !Enum.IsDefined(route)))
+            throw new RuleViolation("gbpPaymentCurrency");
         Money.Price(input.Lines);
         var lines = input.Lines.Select(line => line with
         {
@@ -158,15 +207,35 @@ public static class Validation
         return (11 - accumulator) % 10 == oib[^1] - '0';
     }
 
-    public static bool ValidCroatianIban(string iban)
+    public static bool ValidCroatianIban(string iban) =>
+        iban.Length == 21 && iban.StartsWith("HR", StringComparison.Ordinal) && iban[2..].All(char.IsAsciiDigit) &&
+        HasIbanChecksum(iban);
+
+    private static bool ValidInternationalIban(string iban)
     {
-        if (iban.Length != 21 || !iban.StartsWith("HR", StringComparison.Ordinal) || !iban[2..].All(char.IsAsciiDigit))
+        if (iban.Length is < 15 or > 34 || !iban[..2].All(IsUpper) || !iban[2..4].All(char.IsAsciiDigit) ||
+            !iban[4..].All(IsAlphanumeric))
             return false;
+        if (iban.StartsWith("GB", StringComparison.Ordinal) &&
+            (iban.Length != 22 || !iban[4..8].All(IsUpper) || !iban[8..].All(char.IsAsciiDigit)))
+            return false;
+        return HasIbanChecksum(iban);
+    }
+
+    private static bool HasIbanChecksum(string iban)
+    {
         var remainder = 0;
-        foreach (var digit in string.Concat(iban.AsSpan(4), "1727", iban.AsSpan(2, 2)))
-            remainder = (remainder * 10 + digit - '0') % 97;
+        foreach (var character in string.Concat(iban.AsSpan(4), iban.AsSpan(0, 4)))
+        {
+            remainder = char.IsAsciiDigit(character)
+                ? (remainder * 10 + character - '0') % 97
+                : (remainder * 100 + character - 'A' + 10) % 97;
+        }
         return remainder == 1;
     }
+
+    private static bool ValidBic(string bic) =>
+        bic.Length is 8 or 11 && bic[..6].All(IsUpper) && bic[6..].All(IsAlphanumeric);
 
     private static string WithoutSpaces(string value) => value.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
     private static bool IsUpper(char character) => character is >= 'A' and <= 'Z';
@@ -181,7 +250,7 @@ public static class Validation
     private static string? OptionalCountry(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : Country(value, "taxCountry");
 
-    private static string Currency(string value) =>
+    public static string Currency(string value) =>
         value is "GBP" or "EUR" or "USD" ? value : throw new RuleViolation("currency");
     private static string Language(string value) =>
         value is "hr" or "en" ? value : throw new RuleViolation("language");

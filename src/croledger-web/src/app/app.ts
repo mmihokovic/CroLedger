@@ -21,6 +21,8 @@ export class App {
     { label: 'invoices', path: '/invoices' },
     { label: 'customers', path: '/customers' },
     this.api.session()?.form === 'jdoo' ? { label: 'companyBooks', path: '/company' } : { label: 'receipts', path: '/receipts' },
+    ...(this.api.session()?.form === 'obrt' && this.api.session()?.isAdmin
+      ? [{ label: 'taxes' as const, path: '/taxes' }] : []),
     { label: 'settings', path: '/settings' },
   ]);
 

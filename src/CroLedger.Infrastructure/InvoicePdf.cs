@@ -149,7 +149,23 @@ public sealed class InvoicePdf : IInvoicePdf
         {
             var bank = section.AddParagraph(Text("Bank transfer", "Bankovna uplata"));
             bank.Format.SpaceBefore = Unit.FromCentimeter(0.35);
-            AddLines(bank, "IBAN  " + invoice.Supplier.Iban, "SWIFT/BIC  " + invoice.Supplier.Bic);
+            var gbp = invoice.Supplier.GbpBank;
+            if (invoice.Draft.GbpPaymentRoute == GbpPaymentRoute.Local && gbp is not null)
+            {
+                var sortCode = gbp.SortCode!;
+                AddLines(bank, Text("Beneficiary", "Primatelj") + "  " + gbp.Beneficiary,
+                    "Sort code  " + sortCode[..2] + "-" + sortCode[2..4] + "-" + sortCode[4..],
+                    Text("Account number", "Broj britanskog računa") + "  " + gbp.AccountNumber);
+            }
+            else if (invoice.Draft.GbpPaymentRoute == GbpPaymentRoute.Swift && gbp is not null)
+            {
+                AddLines(bank, Text("Beneficiary", "Primatelj") + "  " + gbp.Beneficiary,
+                    "IBAN  " + gbp.Iban, "SWIFT/BIC  " + gbp.Bic);
+                if (gbp.CorrespondentBic is not null)
+                    AddLines(bank, Text("Correspondent BIC", "BIC posredničke banke") + "  " + gbp.CorrespondentBic);
+            }
+            else
+                AddLines(bank, "IBAN  " + invoice.Supplier.Iban, "SWIFT/BIC  " + invoice.Supplier.Bic);
             if (invoice.Number is not null)
                 AddLines(bank, Text("Reference", "Poziv na broj / opis uplate") + "  " + invoice.Number);
         }

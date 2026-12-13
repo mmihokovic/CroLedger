@@ -34,8 +34,13 @@ import { Locale } from './locale';
                 <td class="numeric">{{ locale.money(row.euroAmount, 'EUR') }}</td>
                 @if (showEvidence()) {
                   @if (showTreatment()) {
-                    <td>{{ locale.t(row.treatment) }}
-                      @if (row.exclusionReason) { <br><small>{{ row.exclusionReason }}</small> }
+                    <td>
+                      @if (row.reversal; as reversal) {
+                        <strong>{{ locale.t('kprCorrected') }}</strong><br><small>{{ reversal.reference }} · {{ reversal.reason }}</small>
+                      } @else {
+                        {{ locale.t(row.treatment) }}
+                        @if (row.exclusionReason) { <br><small>{{ row.exclusionReason }}</small> }
+                      }
                     </td>
                   }
                   <td>{{ row.bankReference }}</td>

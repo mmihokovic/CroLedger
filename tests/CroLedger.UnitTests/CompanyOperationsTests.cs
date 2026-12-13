@@ -87,12 +87,21 @@ public sealed class CompanyOperationsTests
     [Fact]
     public void AnnualTaxBoundaryRequiresReviewedRateAndReserveUsesPreviousLoss()
     {
-        Assert.Equal(10m, AnnualAccounts.ProfitTax(999_999.99m, 10_000m, 0m, 0m, 100m, null).Rate);
-        Assert.Equal(18m, AnnualAccounts.ProfitTax(1_000_000.01m, 10_000m, 0m, 0m, 100m, null).Rate);
-        var failure = Assert.Throws<RuleViolation>(() => AnnualAccounts.ProfitTax(1_000_000m, 10_000m, 0m, 0m, 100m, null));
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2026, 999_999.99m, 10_000m, 0m, 0m, 100m, null).Rate);
+        Assert.Equal(18m, AnnualAccounts.ProfitTax(2026, 1_000_000.01m, 10_000m, 0m, 0m, 100m, null).Rate);
+        var failure = Assert.Throws<RuleViolation>(() => AnnualAccounts.ProfitTax(2026, 1_000_000m, 10_000m, 0m, 0m, 100m, null));
         Assert.Equal("corporateTaxBoundary", failure.Code);
-        Assert.Equal(900m, AnnualAccounts.ProfitTax(1_000_000m, 10_000m, 0m, 0m, 100m, 10m).AmountToSettle);
+        Assert.Equal(900m, AnnualAccounts.ProfitTax(2026, 1_000_000m, 10_000m, 0m, 0m, 100m, 10m).AmountToSettle);
         Assert.Equal(2_000m, AnnualAccounts.Reserve(10_000m, 2_000m));
+    }
+
+    [Fact]
+    public void CompanyTaxFrom2027AppliesTheInclusiveLowerRate()
+    {
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2027, 999_999.99m, 10_000m, 0m, 0m, 0m, null).Rate);
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2027, 1_000_000m, 10_000m, 0m, 0m, 0m, null).Rate);
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2027, 1_000_000m, 10_000m, 0m, 0m, 0m, 18m).Rate);
+        Assert.Equal(18m, AnnualAccounts.ProfitTax(2027, 1_000_000.01m, 10_000m, 0m, 0m, 0m, null).Rate);
     }
 
     private static (ElectronicDraft Input, TaxpayerDetails Supplier) Fixture(bool registered)

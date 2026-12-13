@@ -71,7 +71,7 @@ internal static class BusinessEndpoints
         {
             var rows = await receipts.Annual(year, ct);
             var csv = new Csv("mode,receipt_id,invoice_id,invoice_number,customer,received_on,recorded_utc,currency,amount,eur_per_unit,eur_amount,rate_date,rate_evidence,turnover_treatment,exclusion_reason,bank_reference");
-            foreach (var row in rows.Payments)
+            foreach (var row in rows.Payments.Where(row => row.Reversal is null))
             {
                 csv.Add(Mode(mode), row.Id, row.InvoiceId, row.InvoiceNumber, row.CustomerName, row.ReceivedOn, row.RecordedAt,
                     row.Currency, row.Amount, row.EuroPerUnit, row.EuroAmount, row.RateDate, row.RateEvidence,
@@ -79,6 +79,8 @@ internal static class BusinessEndpoints
             }
             return csv.File(FormattableString.Invariant($"receipts-{year}"), mode);
         });
+        api.MapKpr();
+        api.MapRevolut();
     }
 
     private static string Mode(InstallationMode mode) => mode.IsDemo ? "DEMO" : "LOCAL";

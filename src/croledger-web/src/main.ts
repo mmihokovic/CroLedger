@@ -10,7 +10,13 @@ const routes: Routes = [
   { path: 'invoices/:id/edit', loadComponent: () => import('./app/invoice-editor').then(m => m.InvoiceEditor) },
   { path: 'invoices/:id', loadComponent: () => import('./app/invoice-detail').then(m => m.InvoiceDetail) },
   { path: 'customers', loadComponent: () => import('./app/customers').then(m => m.CustomersPage) },
+  { path: 'receipts/revolut', loadComponent: () => import('./app/revolut').then(m => m.RevolutPage) },
   { path: 'receipts', loadComponent: () => import('./app/receipts').then(m => m.ReceiptsPage) },
+  { path: 'taxes/calendar', loadComponent: () => import('./app/flat-rate-tax-calendar').then(m => m.FlatRateTaxCalendarPage) },
+  { path: 'taxes/settlement', loadComponent: () => import('./app/posd-settlement').then(m => m.PosdSettlementPage) },
+  { path: 'taxes/advances', loadComponent: () => import('./app/flat-rate-advances').then(m => m.FlatRateAdvancesPage) },
+  { path: 'taxes/contributions', loadComponent: () => import('./app/flat-rate-contributions').then(m => m.FlatRateContributionsPage) },
+  { path: 'taxes', loadComponent: () => import('./app/flat-rate-tax').then(m => m.FlatRateTaxPage) },
   { path: 'settings', loadComponent: () => import('./app/settings').then(m => m.SettingsPage) },
   {
     path: 'company', loadComponent: () => import('./app/company-shell').then(m => m.CompanyShell), children: [

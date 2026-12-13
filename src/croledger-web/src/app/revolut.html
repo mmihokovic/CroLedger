@@ -1,0 +1,120 @@
+<div class="page-head">
+  <h1>{{ locale.t('revolutTitle') }}</h1>
+  <a mat-stroked-button routerLink="/receipts">{{ locale.t('receipts') }}</a>
+</div>
+
+<section class="panel">
+  <h2>{{ locale.t('revolutImport') }}</h2>
+  <p class="muted">{{ locale.t('revolutImportHelp') }}</p>
+  <form class="filters" (ngSubmit)="importStatement()">
+    <label>{{ locale.t('revolutFile') }}
+      <input type="file" accept=".csv,text/csv" (change)="chooseFile($event)" [disabled]="state.busy()">
+    </label>
+    <button mat-flat-button type="submit" [disabled]="!file || state.busy() || !!match()">{{ locale.t('revolutImport') }}</button>
+  </form>
+  @if (!match() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+  @if (result(); as tally) {
+    <p class="actions" role="status">
+      <span>{{ locale.t('revolutAdded') }} <strong>{{ tally.imported }}</strong></span>
+      <span>{{ locale.t('revolutDuplicates') }} <strong>{{ tally.duplicates }}</strong></span>
+      <span>{{ locale.t('revolutSkipped') }} <strong>{{ tally.skipped }}</strong></span>
+    </p>
+  }
+</section>
+
+<section class="panel">
+  <h2>{{ locale.t('revolutRows') }} @if (loadedYear(); as shown) { · {{ shown }} }</h2>
+  <form class="filters" #years="ngForm" (ngSubmit)="load()">
+    <label>{{ locale.t('year') }}
+      <input type="number" name="year" required min="2000" max="2099" step="1" [(ngModel)]="year">
+    </label>
+    <button mat-stroked-button type="submit" [disabled]="years.invalid || state.busy() || !!match()">{{ locale.t('apply') }}</button>
+  </form>
+
+  @if (match(); as entry) {
+    <section class="book-fields">
+      <h3 #matchHeading tabindex="-1">{{ locale.t('revolutMatch') }} · {{ locale.money(entry.transaction.amountGbp, 'GBP') }}</h3>
+      <p class="muted">{{ locale.date(entry.transaction.receivedOn) }} · {{ entry.transaction.transactionId }}</p>
+      @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+      @if (entry.invoices.length) {
+        <form #allocation="ngForm" (ngSubmit)="saveMatch(entry)">
+          <div class="form-grid">
+            <label>{{ locale.t('revolutInvoiceChoice') }}
+              <select name="invoiceId" required [(ngModel)]="entry.invoiceId">
+                <option value="">{{ locale.t('unknown') }}</option>
+                @for (invoice of entry.invoices; track invoice.id) {
+                  <option [value]="invoice.id">
+                    {{ invoice.number }} · {{ invoice.customer }} · {{ locale.money(invoice.outstandingGbp, 'GBP') }}
+                    @if (invoice.matchesReference) { · {{ locale.t('revolutReferenceMatches') }} }
+                  </option>
+                }
+              </select>
+            </label>
+            <label>{{ locale.t('rate') }}
+              <input name="euroPerUnit" required inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" [(ngModel)]="entry.euroPerUnit">
+            </label>
+            <label>{{ locale.t('rateDate') }}
+              <input name="rateDate" type="date" required [max]="entry.transaction.receivedOn" [(ngModel)]="entry.rateDate">
+            </label>
+            <label>{{ locale.t('rateEvidence') }}
+              <input name="rateEvidence" required maxlength="250" [(ngModel)]="entry.rateEvidence">
+            </label>
+            <label class="check wide"><input name="confirmedCustomerPayment" type="checkbox" required [(ngModel)]="entry.confirmedCustomerPayment">
+              {{ locale.t('revolutConfirm') }}
+            </label>
+          </div>
+          <div class="actions receipt-form">
+            <button mat-flat-button type="submit" [disabled]="allocation.invalid || state.busy()">{{ locale.t('revolutSaveMatch') }}</button>
+            <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="match.set(null)">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      } @else {
+        <p>{{ locale.t('revolutNoInvoice') }}</p>
+        <button mat-stroked-button type="button" (click)="match.set(null)">{{ locale.t('cancel') }}</button>
+      }
+    </section>
+  }
+
+  @if (rows().length) {
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th scope="col">{{ locale.t('receivedOn') }}</th>
+          <th scope="col">{{ locale.t('revolutTransaction') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('revolutAmount') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('revolutFee') }}</th>
+          <th scope="col">{{ locale.t('status') }}</th>
+        </tr></thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>{{ locale.date(row.receivedOn) }}</td>
+              <td><strong>{{ row.description || row.type }}</strong><br>
+                <small>{{ row.type }} · {{ row.transactionId }}</small>
+                @if (row.reference) { <br><small>{{ row.reference }}</small> }
+              </td>
+              <td class="numeric">{{ locale.money(row.amountGbp, 'GBP') }}
+                @if (row.totalGbp && row.totalGbp !== row.amountGbp) {
+                  <br><small>{{ locale.t('total') }} {{ locale.money(row.totalGbp, 'GBP') }}</small>
+                }
+              </td>
+              <td class="numeric">{{ locale.money(row.feeGbp, 'GBP') }}</td>
+              <td>
+                @if (row.invoiceId) {
+                  <a [routerLink]="['/invoices', row.invoiceId]">{{ locale.t('revolutLinked') }}</a>
+                } @else if (row.eligibleForMatch) {
+                  <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="startMatch(row)">
+                    {{ locale.t('revolutMatch') }}
+                  </button>
+                } @else {
+                  <span>{{ locale.t('revolutReview') }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @else { <p class="muted">{{ locale.t('revolutEmpty') }}</p> }
+</section>

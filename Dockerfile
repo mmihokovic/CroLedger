@@ -5,7 +5,7 @@ RUN npm ci --no-fund
 COPY src/croledger-web/ ./
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404-noble AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble AS build
 WORKDIR /build
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/CroLedger.Domain/*.csproj src/CroLedger.Domain/packages.lock.json src/CroLedger.Domain/
@@ -19,7 +19,7 @@ COPY src/CroLedger.Infrastructure/ src/CroLedger.Infrastructure/
 COPY src/CroLedger.Api/ src/CroLedger.Api/
 RUN dotnet publish src/CroLedger.Api -c Release --no-restore -o /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-noble
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-noble
 WORKDIR /app
 RUN install -d -o app -g app /var/lib/croledger/state
 COPY --from=build /app/ ./

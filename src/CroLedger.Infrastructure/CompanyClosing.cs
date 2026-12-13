@@ -184,7 +184,7 @@ public sealed partial class CompanyLedger
             var income = financial.Where(row => row.Group == FinancialGroup.Income).Sum(row => row.Balance);
             var expenses = financial.Where(row => row.Group == FinancialGroup.Expenses && row.Account != input.TaxExpenseAccount)
                 .Sum(row => row.Balance);
-            tax = AnnualAccounts.ProfitTax(input.RevenueForRate, income - expenses,
+            tax = AnnualAccounts.ProfitTax(input.Year, input.RevenueForRate, income - expenses,
                 input.Adjustments.Where(row => !row.Deduction).Sum(row => row.Amount),
                 input.Adjustments.Where(row => row.Deduction).Sum(row => row.Amount), input.Advances, input.VerifiedBoundaryRate);
             profit = tax.PretaxProfit - tax.Tax;

@@ -4,9 +4,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroLedger.Infrastructure;
 
-public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, BusinessClock clock)
+public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory directory, BusinessClock clock)
 {
-    public async Task<PaymentView> Record(Guid invoiceId, PaymentInput input, CancellationToken ct)
+    public Task<PaymentView> Record(Guid invoiceId, PaymentInput input, CancellationToken ct) =>
+        Record(invoiceId, input, null, ct);
+
+    internal Task<PaymentView> RecordRevolut(Guid invoiceId, Guid transactionId, PaymentInput input, CancellationToken ct) =>
+        Record(invoiceId, input, transactionId, ct);
+
+    private async Task<PaymentView> Record(Guid invoiceId, PaymentInput input, Guid? revolutTransactionId, CancellationToken ct)
     {
         if (input.Id == Guid.Empty)
             throw new RuleViolation("paymentId");
@@ -16,39 +22,39 @@ public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, 
         if ((await directory.GetTaxpayer(ct))?.Form == TaxpayerForm.Jdoo)
             throw new RuleViolation("companyBankMatch", 409);
         var invoice = await db.LockInvoice(invoiceId, ct) ?? throw new RuleViolation("invoiceNotFound", 404);
+        if (revolutTransactionId is not null && invoice.Currency != "GBP")
+            throw new RuleViolation("revolutInvoice", 409);
+        var reference = Validation.Require(input.BankReference, 100, "bankReference");
+        var exclusion = Exclusion(input.Treatment, input.ExclusionReason);
+        var (rate, euroAmount, evidence) = ConvertReceipt(invoice.Currency, input.ReceivedOn, input.Amount,
+            input.EuroPerUnit, input.RateDate, input.RateEvidence);
+        var existing = revolutTransactionId is { } source
+            ? await db.Payments.AsNoTracking().SingleOrDefaultAsync(row => row.RevolutTransactionId == source && row.ReversalId == null, ct)
+            : await db.Payments.AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.Id, ct);
+        if (existing is not null)
+        {
+            if (existing.InvoiceId != invoiceId || existing.BankReference != reference ||
+                existing.RevolutTransactionId != revolutTransactionId ||
+                existing.ReceivedOn != input.ReceivedOn || existing.Amount != input.Amount ||
+                existing.EuroPerUnit != rate || existing.RateDate != input.RateDate || existing.RateEvidence != evidence ||
+                existing.Treatment != input.Treatment || existing.ExclusionReason != exclusion)
+                throw new RuleViolation(revolutTransactionId is null ? "paymentIdConflict" : "revolutAlreadyMatched", 409);
+            await tx.CommitAsync(ct);
+            return await Views(db, db.Payments.Where(row => row.Id == existing.Id)).SingleAsync(ct);
+        }
+
         if (invoice.Status != InvoiceStatus.Issued)
             throw new RuleViolation("paymentUnavailable", 409);
         if (input.ReceivedOn < invoice.IssueDate || input.ReceivedOn > clock.Today)
             throw new RuleViolation("receivedOn");
-
-        var reference = Validation.Require(input.BankReference, 100, "bankReference");
-        var evidence = Validation.Optional(input.RateEvidence, 250, "rateEvidence");
-        var exclusion = input.Treatment == ReceiptTreatment.Excluded
-            ? Validation.Require(input.ExclusionReason, 250, "exclusionReason") : null;
-        var foreign = invoice.Currency != "EUR";
-        if (foreign && (input.EuroPerUnit is null || input.RateDate is null || evidence is null))
-            throw new RuleViolation("rateRequired");
-        if (foreign && (input.RateDate > input.ReceivedOn || input.RateDate < new DateOnly(2000, 1, 1)))
-            throw new RuleViolation("rateDate");
-        if (!foreign && (input.EuroPerUnit is not (null or 1m) || input.RateDate is not null || evidence is not null))
-            throw new RuleViolation("euroRate");
-
-        var rate = foreign ? input.EuroPerUnit!.Value : 1m;
-        var euroAmount = Money.ReceiptInEuro(input.Amount, rate);
-        var existing = await db.Payments.AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.Id, ct);
-        if (existing is not null)
-        {
-            if (existing.InvoiceId != invoiceId || existing.BankReference != reference ||
-                existing.ReceivedOn != input.ReceivedOn || existing.Amount != input.Amount ||
-                existing.EuroPerUnit != rate || existing.RateDate != input.RateDate || existing.RateEvidence != evidence ||
-                existing.Treatment != input.Treatment || existing.ExclusionReason != exclusion)
-                throw new RuleViolation("paymentIdConflict", 409);
-            await tx.CommitAsync(ct);
-            return await Views(db, db.Payments.Where(row => row.Id == input.Id)).SingleAsync(ct);
-        }
-
-        if (await db.Payments.AnyAsync(row => row.InvoiceId == invoiceId && row.BankReference == reference, ct))
+        if (await db.Payments.AnyAsync(row => row.BankReference == reference && row.ReversalId == null &&
+                (row.InvoiceId == invoiceId || revolutTransactionId != null || row.RevolutTransactionId != null), ct))
             throw new RuleViolation("duplicateReference", 409);
+        if (await db.StandaloneReceipts.AnyAsync(row => row.Id == input.Id, ct))
+            throw new RuleViolation("paymentIdConflict", 409);
+        if (await db.StandaloneReceipts.AnyAsync(row => row.Channel == ReceiptChannel.NonCash &&
+                row.Reference == reference && row.ReversalId == null, ct))
+            throw new RuleViolation("kprDuplicateReference", 409);
         if (input.Amount > invoice.Total - invoice.Paid)
             throw new RuleViolation("overpayment");
 
@@ -56,7 +62,8 @@ public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, 
         {
             Id = input.Id, InvoiceId = invoiceId, BankReference = reference, ReceivedOn = input.ReceivedOn,
             Amount = input.Amount, EuroPerUnit = rate, EuroAmount = euroAmount, RateDate = input.RateDate,
-            RateEvidence = evidence, Treatment = input.Treatment, ExclusionReason = exclusion, RecordedAt = clock.Now
+            RateEvidence = evidence, Treatment = input.Treatment, ExclusionReason = exclusion, RecordedAt = clock.Now,
+            RevolutTransactionId = revolutTransactionId
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -65,15 +72,8 @@ public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, 
 
     public async Task<AnnualReceipts> Annual(int year, CancellationToken ct)
     {
-        await directory.RequireObrt(ct);
-        ValidateYear(year);
-        var start = new DateOnly(year, 1, 1);
-        var end = start.AddYears(1);
-        var rows = await Views(db, db.Payments.Where(row => row.ReceivedOn >= start && row.ReceivedOn < end))
-            .ToListAsync(ct);
-        var threshold = await db.Thresholds.Where(row => row.Year == year)
-            .Select(row => (decimal?)row.ThresholdEur).SingleOrDefaultAsync(ct);
-        return new(year, rows.Where(row => row.Treatment == ReceiptTreatment.Turnover).Sum(row => row.EuroAmount), threshold, rows);
+        var (book, payments) = await ReadBook(year, ct);
+        return new(year, book.TotalEur, book.ThresholdEur, payments);
     }
 
     public async Task SetThreshold(int year, ThresholdInput input, CancellationToken ct)
@@ -102,7 +102,7 @@ public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, 
             .OrderBy(group => group.Key)
             .Select(group => new CurrencyBalance(group.Key, group.Sum(invoice => invoice.Total - invoice.Paid)))
             .ToListAsync(ct);
-        var payments = await Views(db, db.Payments, newestFirst: true).Take(5).ToListAsync(ct);
+        var payments = await Views(db, db.Payments.Where(row => row.ReversalId == null), newestFirst: true).Take(5).ToListAsync(ct);
         return new(balances, payments);
     }
 
@@ -117,7 +117,9 @@ public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, 
         return ordered.ThenBy(row => row.payment.Id).Select(row =>
             new PaymentView(row.payment.Id, row.invoice.Id, row.invoice.Number!, row.invoice.CustomerName, row.invoice.Currency,
                 row.payment.Amount, row.payment.ReceivedOn, row.payment.EuroPerUnit, row.payment.EuroAmount, row.payment.RateDate,
-                row.payment.RateEvidence, row.payment.Treatment, row.payment.ExclusionReason, row.payment.BankReference, row.payment.RecordedAt));
+                row.payment.RateEvidence, row.payment.Treatment, row.payment.ExclusionReason, row.payment.BankReference, row.payment.RecordedAt,
+                row.payment.Reversal == null ? null : new ReceiptReversal(row.payment.Reversal.Id, row.payment.Reversal.Reference,
+                    row.payment.Reversal.Reason, row.payment.Reversal.RecordedAt, row.payment.Reversal.RecordedBy)));
     }
 
     internal static void AddPayment(CroLedgerDb db, InvoiceRecord invoice, PaymentRecord payment)
@@ -131,6 +133,25 @@ public sealed class ReceiptService(CroLedgerDb db, BusinessDirectory directory, 
             OccurredAt = payment.RecordedAt, RelatedId = payment.Id
         });
     }
+
+    private static (decimal Rate, decimal EuroAmount, string? Evidence) ConvertReceipt(string currency, DateOnly receivedOn,
+        decimal amount, decimal? euroPerUnit, DateOnly? rateDate, string? rateEvidence)
+    {
+        var evidence = Validation.Optional(rateEvidence, 250, "rateEvidence");
+        var foreign = currency != "EUR";
+        if (foreign && (euroPerUnit is null || rateDate is null || evidence is null))
+            throw new RuleViolation("rateRequired");
+        if (foreign && (rateDate > receivedOn || rateDate < new DateOnly(2000, 1, 1)))
+            throw new RuleViolation("rateDate");
+        if (!foreign && (euroPerUnit is not (null or 1m) || rateDate is not null || evidence is not null))
+            throw new RuleViolation("euroRate");
+
+        var rate = foreign ? euroPerUnit!.Value : 1m;
+        return (rate, Money.ReceiptInEuro(amount, rate), evidence);
+    }
+
+    private static string? Exclusion(ReceiptTreatment treatment, string? reason) =>
+        treatment == ReceiptTreatment.Excluded ? Validation.Require(reason, 250, "exclusionReason") : null;
 
     private static void ValidateYear(int year)
     {

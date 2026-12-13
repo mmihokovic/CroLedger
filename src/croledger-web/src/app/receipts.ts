@@ -1,56 +1,79 @@
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { AnnualReceipts, Api, decimalInput, RequestState } from './api';
+import { RouterLink } from '@angular/router';
+import { Api, Currency, decimalInput, RequestState, Treatment } from './api';
 import { Locale } from './locale';
-import { PaymentTable } from './payment-table';
+
+type Channel = 'cash' | 'nonCash';
+
+interface Reversal {
+  id: string;
+  reference: string;
+  reason: string;
+  recordedAt: string;
+  recordedBy: string;
+}
+
+interface Entry {
+  id: string;
+  invoiceId: string | null;
+  receivedOn: string;
+  channel: Channel;
+  documentNumber: string;
+  description: string;
+  reference: string;
+  currency: Currency;
+  amount: string;
+  euroPerUnit: string;
+  euroAmount: string;
+  rateDate: string | null;
+  rateEvidence: string | null;
+  treatment: Treatment;
+  exclusionReason: string | null;
+  reversal: Reversal | null;
+}
+
+interface Day { date: string; cashEur: string; nonCashEur: string; totalEur: string }
+interface Book {
+  year: number; cashEur: string; nonCashEur: string; totalEur: string; thresholdEur: string | null;
+  days: Day[]; entries: Entry[];
+}
+
+interface StandaloneForm {
+  id: string;
+  receivedOn: string;
+  channel: Channel | '';
+  currency: Currency;
+  amount: string;
+  euroPerUnit: string;
+  rateDate: string;
+  rateEvidence: string;
+  documentNumber: string;
+  description: string;
+  reference: string;
+  treatment: Treatment | '';
+  exclusionReason: string;
+}
+
+interface CorrectionForm { entry: Entry; id: string; reference: string; reason: string }
 
 @Component({
-  imports: [FormsModule, MatButtonModule, PaymentTable],
-  template: `
-    <div class="page-head">
-      <h1>{{ locale.t('receipts') }}</h1>
-      @if (data(); as view) { <a mat-stroked-button [href]="'/api/receipts/' + view.year + '/export'">{{ locale.t('csv') }}</a> }
-    </div>
-    <section class="panel">
-      <form class="filters" #yearForm="ngForm" (ngSubmit)="load()">
-        <label>{{ locale.t('year') }}
-          <input type="number" name="year" required min="2000" max="2099" step="1" [(ngModel)]="year">
-        </label>
-        <button mat-stroked-button type="submit" [disabled]="yearForm.invalid || state.busy()">{{ locale.t('apply') }}</button>
-      </form>
-      <p class="muted">{{ locale.t('receiptsNote') }}</p>
-      @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
-      @if (data(); as view) {
-        <div class="metrics">
-          <div class="metric"><span class="muted">{{ locale.t('trackedTurnover') }} · {{ view.year }}</span>
-            <strong>{{ locale.money(view.recordedTurnoverEur, 'EUR') }}</strong></div>
-          <div class="metric"><span class="muted">{{ locale.t('threshold') }} · {{ view.year }}</span>
-            @if (view.thresholdEur) { <strong>{{ locale.money(view.thresholdEur, 'EUR') }}</strong> }
-            @else { <p>{{ locale.t('thresholdUnset') }}</p> }
-          </div>
-        </div>
-        <form class="filters receipt-form" #thresholdForm="ngForm" (ngSubmit)="saveThreshold(view.year)">
-          <label>{{ locale.t('threshold') }} · {{ view.year }}
-            <input name="threshold" required type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" [(ngModel)]="threshold">
-          </label>
-          <button mat-stroked-button type="submit" [disabled]="thresholdForm.invalid || state.busy()">{{ locale.t('save') }}</button>
-        </form>
-      }
-    </section>
-    @if (data(); as view) {
-      <section class="panel"><h2>{{ locale.t('paymentHistory') }}</h2>
-        <app-payment-table [rows]="view.payments" [showInvoice]="true" [showEvidence]="true" />
-      </section>
-    } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
-  `,
+  imports: [FormsModule, MatButtonModule, RouterLink],
+  templateUrl: './receipts.html',
 })
 export class ReceiptsPage {
   private readonly api = inject(Api);
+  private readonly injector = inject(Injector);
+  private readonly correctionReference = viewChild<ElementRef<HTMLInputElement>>('correctionReference');
   readonly locale = inject(Locale);
   readonly state = new RequestState();
-  readonly data = signal<AnnualReceipts | null>(null);
-  year = Number(this.api.session()?.today.slice(0, 4));
+  readonly data = signal<Book | null>(null);
+  readonly receipt = signal<StandaloneForm | null>(null);
+  readonly correction = signal<CorrectionForm | null>(null);
+  readonly today = this.api.session()?.today ?? '';
+  readonly canEdit = this.api.session()?.isAdmin ?? false;
+  year = Number(this.today.slice(0, 4));
   threshold = '';
 
   constructor() { void this.load(); }
@@ -64,8 +87,56 @@ export class ReceiptsPage {
     });
   }
 
+  addReceipt(year: number): void {
+    this.correction.set(null);
+    this.state.error.set(null);
+    this.receipt.set({
+      id: crypto.randomUUID(), receivedOn: year === Number(this.today.slice(0, 4)) ? this.today : '',
+      channel: '', currency: 'EUR', amount: '', euroPerUnit: '', rateDate: '', rateEvidence: '',
+      documentNumber: '', description: '', reference: '', treatment: '', exclusionReason: '',
+    });
+  }
+
+  record(): Promise<void> {
+    return this.state.run(async () => {
+      const row = this.receipt();
+      if (!row) return;
+      const foreign = row.currency !== 'EUR';
+      await this.api.post<Entry>('/receipts/standalone', {
+        ...row, amount: decimalInput(row.amount),
+        euroPerUnit: foreign ? decimalInput(row.euroPerUnit) : null,
+        rateDate: foreign ? row.rateDate : null,
+        rateEvidence: foreign ? row.rateEvidence : null,
+        exclusionReason: row.treatment === 'excluded' ? row.exclusionReason : null,
+      });
+      const year = Number(row.receivedOn.slice(0, 4));
+      this.year = year;
+      this.receipt.set(null);
+      await this.fetch(year);
+    });
+  }
+
+  startCorrection(entry: Entry): void {
+    this.receipt.set(null);
+    this.state.error.set(null);
+    this.correction.set({ entry, id: crypto.randomUUID(), reference: '', reason: '' });
+    afterNextRender({ write: () => this.correctionReference()?.nativeElement.focus() }, { injector: this.injector });
+  }
+
+  reverse(year: number): Promise<void> {
+    return this.state.run(async () => {
+      const correction = this.correction();
+      if (!correction) return;
+      const { entry, id, reference, reason } = correction;
+      const path = entry.invoiceId ? '/invoices/' + entry.invoiceId + '/payments' : '/receipts/standalone';
+      await this.api.post<void>(path + '/' + entry.id + '/reverse', { id, reference, reason });
+      this.correction.set(null);
+      await this.fetch(year);
+    });
+  }
+
   private async fetch(year: number): Promise<void> {
-    const data = await this.api.get<AnnualReceipts>('/receipts/' + year);
+    const data = await this.api.get<Book>('/receipts/' + year + '/kpr');
     this.data.set(data);
     this.threshold = data.thresholdEur ?? '';
   }

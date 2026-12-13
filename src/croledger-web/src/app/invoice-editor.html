@@ -2,7 +2,7 @@
 <div class="page-head"><h1>{{ locale.t(id ? 'updateDraft' : 'newInvoice') }}</h1></div>
 @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
 @if (editor(); as draft) {
-  @if (!hasProfile()) { <p class="notice">{{ locale.t('profileRequired') }} <a routerLink="/settings">{{ locale.t('settings') }}</a></p> }
+  @if (!profile()) { <p class="notice">{{ locale.t('profileRequired') }} <a routerLink="/settings">{{ locale.t('settings') }}</a></p> }
   <section class="panel">
     <form class="filters" (ngSubmit)="searchCustomers(draft.customerId)">
       <label class="query">{{ locale.t('searchCustomers') }}
@@ -28,6 +28,17 @@
           @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
         </select>
       </label>
+      @if (draft.currency === 'GBP') {
+        @let gbp = profile()?.gbpBank;
+        <label>{{ locale.t('gbpPaymentRoute') }}
+          <select name="gbpPaymentRoute" [(ngModel)]="draft.gbpPaymentRoute">
+            <option [ngValue]="null">{{ locale.t('gbpStandard') }}</option>
+            <option value="local" [disabled]="!gbp?.sortCode">{{ locale.t('gbpLocal') }}</option>
+            <option value="swift" [disabled]="!gbp?.iban">{{ locale.t('gbpSwift') }}</option>
+          </select>
+          <a routerLink="/settings">{{ locale.t('gbpPaymentDetails') }}</a>
+        </label>
+      }
       <label>{{ locale.t('invoiceLanguage') }}
         <select name="language" [(ngModel)]="draft.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
       </label>

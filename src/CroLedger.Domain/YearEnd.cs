@@ -8,7 +8,7 @@ public sealed record ProfitTaxAmounts(decimal Revenue, decimal PretaxProfit, dec
 
 public static class AnnualAccounts
 {
-    public static ProfitTaxAmounts ProfitTax(decimal revenue, decimal profit, decimal additions, decimal deductions,
+    public static ProfitTaxAmounts ProfitTax(int year, decimal revenue, decimal profit, decimal additions, decimal deductions,
         decimal advances, decimal? verifiedBoundaryRate)
     {
         if (revenue < 0m || additions < 0m || deductions < 0m || advances < 0m ||
@@ -18,6 +18,8 @@ public static class AnnualAccounts
         {
             < 1_000_000m => 10m,
             > 1_000_000m => 18m,
+            // NN 142/2026, Articles 4 and 9 apply the inclusive 10% limit from tax year 2027.
+            _ when year >= 2027 => 10m,
             _ when verifiedBoundaryRate is 10m or 18m => verifiedBoundaryRate.Value,
             _ => throw new RuleViolation("corporateTaxBoundary")
         };

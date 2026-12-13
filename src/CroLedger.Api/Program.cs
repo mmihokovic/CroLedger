@@ -39,6 +39,7 @@ var statePath = Path.GetFullPath(builder.Configuration["CroLedger:StatePath"] ??
 var connection = builder.Configuration.GetConnectionString("CroLedger")
     ?? builder.Configuration.GetConnectionString("CroCrap")
     ?? throw new InvalidOperationException("ConnectionStrings:CroLedger is required.");
+var mcp = ReadOnlyMcp.Load(builder.Configuration, mode);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddDbContext<CroLedgerDb>(options => options.UseNpgsql(connection));
@@ -49,6 +50,12 @@ builder.Services.AddSingleton<IInvoicePdf, InvoicePdf>();
 builder.Services.AddScoped<BusinessDirectory>();
 builder.Services.AddScoped<InvoicingService>();
 builder.Services.AddScoped<ReceiptService>();
+builder.Services.AddScoped<RevolutStatements>();
+builder.Services.AddScoped<FlatRateAdvances>();
+builder.Services.AddScoped<FlatRateTaxPayments>();
+builder.Services.AddScoped<FlatRateContributions>();
+builder.Services.AddScoped<FlatRateTaxReports>();
+builder.Services.AddScoped<FlatRateTaxCalendar>();
 builder.Services.AddScoped<CompanyLedger>();
 builder.Services.AddScoped<ElectronicInvoicing>();
 builder.Services.AddScoped<CompanyAccess>();
@@ -75,6 +82,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 });
 builder.Services.AddAuthorizationBuilder().AddPolicy(SessionEndpoints.AdministratorPolicy,
     policy => policy.RequireClaim(ClaimTypes.NameIdentifier, SessionEndpoints.Admin));
+mcp?.Register(builder.Services);
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CroLedger-CSRF";
@@ -149,6 +157,7 @@ app.Use(async (context, next) =>
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRouting();
+mcp?.Map(app);
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -167,6 +176,7 @@ app.MapGet("/health", async (CroLedgerDb db, CancellationToken ct) =>
 app.MapOpenApi().RequireAuthorization();
 app.MapSessions();
 app.MapBusiness();
+app.MapTax();
 app.MapCompany();
 app.Map("/api/{**path}", () => Results.NotFound()).RequireAuthorization();
 if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))

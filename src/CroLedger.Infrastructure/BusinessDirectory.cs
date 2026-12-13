@@ -54,20 +54,24 @@ public sealed class BusinessDirectory(CroLedgerDb db, InstallationMode mode)
         }
 
         if (mode.IsDemo)
-            await EnsureEuDemoCustomer(ct);
+            await EnsureDemoFixtures(ct);
     }
 
-    private async Task EnsureEuDemoCustomer(CancellationToken ct)
+    private async Task EnsureDemoFixtures(CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         var taxpayer = await db.Taxpayers.SingleAsync(ct);
         var details = FromJson<TaxpayerDetails>(taxpayer.DetailsJson);
-        if (details.VatIdentifier is null)
-            taxpayer.DetailsJson = JsonSerializer.Serialize(details with
-            {
-                VatIdentifier = details.Form == TaxpayerForm.Jdoo ? "HR" + details.Oib : DemoVatIdentifier
-            });
+        var updated = details with
+        {
+            VatIdentifier = details.VatIdentifier ?? (details.Form == TaxpayerForm.Jdoo ? "HR" + details.Oib : DemoVatIdentifier),
+            GbpBank = details.GbpBank ?? (details.Form == TaxpayerForm.Obrt
+                ? new GbpBankDetails(details.Name, "000000", "00001234", "GB00DEMO00000000000000", "DEMOGB20", "DEMOGB21")
+                : null)
+        };
+        if (updated != details)
+            taxpayer.DetailsJson = JsonSerializer.Serialize(updated);
 
         if (!await db.Customers.AnyAsync(row => row.Id == DemoEuCustomerId, ct))
         {
@@ -103,7 +107,11 @@ public sealed class BusinessDirectory(CroLedgerDb db, InstallationMode mode)
             var previous = FromJson<TaxpayerDetails>(taxpayer.DetailsJson);
             var hasBooks = await db.Journal.AnyAsync(ct);
             if ((previous.Oib != details.Oib || previous.Form != details.Form) &&
-                (hasBooks || await db.Documents.AnyAsync(ct) || await db.CompanyUsers.AnyAsync(ct)))
+                (hasBooks || await db.Documents.AnyAsync(ct) || await db.CompanyUsers.AnyAsync(ct) ||
+                    await db.FlatRateReports.AnyAsync(ct) || await db.StandaloneReceipts.AnyAsync(ct) ||
+                    await db.RevolutTransactions.AnyAsync(ct) || await db.AdvanceAssessments.AnyAsync(ct) ||
+                    await db.TaxPayments.AnyAsync(ct) || await db.ContributionPeriods.AnyAsync(ct) ||
+                    await db.PosdDeadlines.AnyAsync(ct)))
                 throw new RuleViolation("fixedTaxpayer", 409);
             if (hasBooks && previous.Iban != details.Iban)
                 throw new RuleViolation("fixedBookAccount", 409);
@@ -126,6 +134,12 @@ public sealed class BusinessDirectory(CroLedgerDb db, InstallationMode mode)
     {
         if ((await GetTaxpayer(ct))?.Form == TaxpayerForm.Jdoo)
             throw new RuleViolation("obrtOnly", 409);
+    }
+
+    internal async Task<TaxpayerDetails> RequireObrtProfile(CancellationToken ct)
+    {
+        var taxpayer = await GetTaxpayer(ct) ?? throw new RuleViolation("profileRequired", 409);
+        return taxpayer.Form == TaxpayerForm.Obrt ? taxpayer : throw new RuleViolation("obrtOnly", 409);
     }
 
     public async Task<Page<CustomerView>> FindCustomers(string? search, int? page, CancellationToken ct)

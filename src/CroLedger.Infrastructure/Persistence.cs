@@ -65,8 +65,14 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
             entity.ToTable("payments");
             entity.Property(row => row.Id).ValueGeneratedNever();
             entity.HasOne<InvoiceRecord>().WithMany().HasForeignKey(row => row.InvoiceId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(row => new { row.InvoiceId, row.BankReference }).IsUnique();
+            entity.HasIndex(row => new { row.InvoiceId, row.BankReference }).IsUnique().HasFilter("\"ReversalId\" IS NULL");
             entity.HasIndex(row => row.ReceivedOn);
+            entity.HasOne(row => row.Reversal).WithOne().HasForeignKey<PaymentRecord>(row => row.ReversalId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<RevolutTransaction>().WithMany().HasForeignKey(row => row.RevolutTransactionId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(row => row.RevolutTransactionId).IsUnique()
+                .HasFilter("\"RevolutTransactionId\" IS NOT NULL AND \"ReversalId\" IS NULL");
             entity.Property(row => row.EuroPerUnit).HasPrecision(12, 8);
         });
         builder.Entity<AnnualThreshold>(entity =>
@@ -85,6 +91,12 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
         ConfigurePayroll(builder);
         ConfigureAssets(builder);
         ConfigureClosing(builder);
+        ConfigureFlatRateTax(builder);
+        ConfigureFlatRateAdvances(builder);
+        ConfigureContributions(builder);
+        ConfigureTaxCalendar(builder);
+        ConfigureKpr(builder);
+        ConfigureRevolut(builder);
     }
 
     internal Task<Installation> LockInstallation(CancellationToken ct) =>
@@ -163,6 +175,9 @@ internal sealed class PaymentRecord
     public Domain.ReceiptTreatment Treatment { get; set; }
     public string? ExclusionReason { get; set; }
     public DateTimeOffset RecordedAt { get; set; }
+    public Guid? ReversalId { get; set; }
+    public ReceiptReversalRecord? Reversal { get; set; }
+    public Guid? RevolutTransactionId { get; set; }
 }
 
 internal sealed class AnnualThreshold

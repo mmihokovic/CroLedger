@@ -146,6 +146,7 @@ public sealed class InvoicingService(
         var customer = (await directory.GetCustomer(draft.CustomerId, ct)).Details;
         var supplier = await RequireTaxpayer(ct);
         RequireOrdinaryRoute(Classify(draft, customer, supplier));
+        Validation.RequireInvoicePaymentAccount(supplier, draft);
         Validation.RequireCrossBorderIdentifiers(draft, supplier, customer);
         if (draft.VatTreatment != CrossBorderVatTreatment.EuReverseCharge)
             Validation.Require(draft.LegalNote, 500, "legalNoteRequired");
@@ -226,6 +227,7 @@ public sealed class InvoicingService(
 
         var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
         var supplier = await RequireTaxpayer(ct);
+        Validation.RequireInvoicePaymentAccount(supplier, draft);
         var customer = (await directory.GetCustomer(invoice.CustomerId, ct)).Details;
         var totals = Money.Price(draft.Lines);
         return new(prefix + "draft.pdf",

@@ -1,6 +1,6 @@
 # Fiscal artefacts used for offline checks
 
-These are the files used for the 4 December 2026 verification. Compare the SHA-256 digest of each download before use. Review publication updates before adopting a new release, including changes to KPD 2025 that take effect on 1 January 2027. The operator supplies the applicable KPD code. CroLedger checks its six-digit format. [Porezna eRačun documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun) · [Porezna fiscalisation documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna)
+These are the files used for the 4 December 2026 UBL and fiscalisation verification and the 6 December 2026 AS4 proof. Compare the SHA-256 digest of each download before use. Review publication updates before adopting a new release, including changes to KPD 2025 that take effect on 1 January 2027. The operator supplies the applicable KPD code. CroLedger checks its six-digit format. [Porezna eRačun documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/eracun) · [Porezna fiscalisation documentation](https://porezna.gov.hr/fiskalizacija/bezgotovinski-racuni/fiskalizacija-bezgotovinskih-racuna)
 
 | Download | SHA-256 |
 | --- | --- |
@@ -8,6 +8,7 @@ These are the files used for the 4 December 2026 verification. Compare the SHA-2
 | [Croatian UBL Schematron](https://porezna.gov.hr/fiskalizacija/api/dokumenti/197) | `D6250B00B1CD385C835E3DD4C3ABC71A683E9B890F04F41C0AE1E04F3C3E790C` |
 | [Croatian UBL 2.1 XSD](https://porezna.gov.hr/fiskalizacija/api/dokumenti/198) | `549CED211D2B463DB0E5821ED9E604580140AA1870EE8636D207206D872C8388` |
 | [Croatian UBL invoice examples](https://porezna.gov.hr/fiskalizacija/api/dokumenti/158) | `4EE27E233B8F803E900029C8617D5A2D78F47D262C4E25A9980E424BE2B28695` |
+| [Croatian AS4 profile v1.4](https://porezna.gov.hr/fiskalizacija/api/dokumenti/140) | `D8F463D20BC4ACF741CCEEB1D05B3A109267F568D0C11E99FA014E44AE51D718` |
 | [Fiscalisation WSDL and schema](https://porezna.gov.hr/fiskalizacija/api/dokumenti/175) | `7CA59FF821069ACEE929FC53F9872670206B831D034F70C27960CB1D2346EEBD` |
 | [Fiscalisation examples](https://porezna.gov.hr/fiskalizacija/api/dokumenti/109) | `4423457D4F6072E1480BCEFA6571626F7D5EEFAAF4665640840B5D89A3BA037C` |
 | [eReporting WSDL and schema](https://porezna.gov.hr/fiskalizacija/api/dokumenti/187) | `A559B9EF7DC413ADA4B81CC6CE56030F1EFC1E0ABF8E7F2712D834080AE79103` |

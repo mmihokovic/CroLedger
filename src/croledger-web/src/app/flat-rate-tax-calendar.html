@@ -1,0 +1,130 @@
+<div class="page-head">
+  <h1>{{ locale.t('calendarTitle') }}</h1>
+  <a mat-stroked-button routerLink="/taxes" [queryParams]="{ year: data()?.year ?? year }">{{ locale.t('taxes') }}</a>
+</div>
+
+<section class="panel">
+  <form class="filters" (ngSubmit)="load()">
+    <label>{{ locale.t('calendarTaxYear') }}
+      <select name="year" [disabled]="state.busy() || !!editor()" [(ngModel)]="year">
+        @for (option of years; track option) { <option [ngValue]="option">{{ option }}</option> }
+      </select>
+    </label>
+    <button mat-stroked-button type="submit" [disabled]="state.busy() || !!editor()">{{ locale.t('apply') }}</button>
+  </form>
+  @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+  @if (data(); as view) {
+    <div class="actions receipt-form">
+      <label class="check">
+        <input type="checkbox" [ngModel]="onlyOpen()" (ngModelChange)="onlyOpen.set($event)">
+        {{ locale.t('calendarOnlyOpen') }}
+      </label>
+      <a routerLink="/taxes/contributions" [queryParams]="{ year: view.year }">{{ locale.t('contributions') }}</a>
+    </div>
+
+    @if (view.year === 2026 && !view.confirmedDeadlines.length) {
+      <p class="notice">
+        {{ locale.t('calendarTransition') }}
+        <a href="https://narodne-novine.nn.hr/eli/sluzbeni/2026/142/1785" target="_blank" rel="noopener noreferrer">NN 142/2026</a>
+      </p>
+    }
+
+    @if (editor(); as deadline) {
+      <section class="book-fields deadline-editor">
+        <h2 tabindex="-1" #deadlineHeading>{{ locale.t('calendarDeadlineEdit') }} · {{ view.year }}</h2>
+        <form #deadlineForm="ngForm" (ngSubmit)="save(view.year)">
+          <div class="form-grid">
+            <label>{{ locale.t('calendarDeadlineDateLabel') }}
+              <input name="dueOn" type="date" required [(ngModel)]="deadline.dueOn">
+            </label>
+            <label>{{ locale.t('calendarDeadlineEvidenceLabel') }}
+              <input name="evidence" required maxlength="250" [(ngModel)]="deadline.evidence">
+            </label>
+          </div>
+          <div class="actions receipt-form">
+            <button mat-flat-button type="submit" [disabled]="deadlineForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+            <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="cancel()">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      </section>
+    }
+
+    <h2>{{ locale.t('calendarObligations') }} · {{ view.year }}</h2>
+    @if (entries().length) {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('calendarObligation') }}</th>
+            <th scope="col">{{ locale.t('advanceDueOn') }}</th>
+            <th scope="col">{{ locale.t('calendarAmounts') }}</th>
+            <th scope="col">{{ locale.t('status') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (entry of entries(); track entry.kind + '-' + entry.period) {
+              <tr>
+                <th scope="row">
+                  {{ locale.t(kinds[entry.kind]) }}
+                  @if (entry.kind === 'advance') { · Q{{ entry.period }} }
+                  @if (entry.kind === 'monthlyContribution') { · {{ entry.period }}/{{ view.year }} }
+                  <br>
+                  @if (view.hasPosdWorkflow || (entry.kind !== 'posdFiling' && entry.kind !== 'posdDifference' && entry.kind !== 'posdCredit')) {
+                    <a [routerLink]="target(entry.kind)" [queryParams]="{ year: view.year }">{{ locale.t('open') }}</a>
+                  } @else {
+                    <a href="https://e-porezna.porezna-uprava.hr/" target="_blank" rel="noopener noreferrer">ePorezna</a>
+                  }
+                </th>
+                <td>
+                  @if (entry.dueOn) {
+                    {{ locale.date(entry.dueOn) }}
+                    @if (entry.dateBasis) { <br><small>{{ locale.t(sources[entry.dateBasis]) }}</small> }
+                  } @else { — }
+                  @if (entry.evidence) { <br><small>{{ entry.evidence }}</small> }
+                  @if (entry.kind === 'posdFiling') {
+                    <br><button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()"
+                      (click)="beginDeadline(entry, view)">{{ locale.t('calendarDeadlineEdit') }}</button>
+                  }
+                </td>
+                <td class="balance">
+                  @if (entry.assessedEur !== null) {
+                    <small>{{ locale.t(entry.kind === 'posdDifference' || entry.kind === 'posdCredit' ? 'calendarAmountFiled' : 'advanceAssessed') }}</small>
+                    <span> {{ locale.money(entry.assessedEur, 'EUR') }}</span>
+                  } @else if (entry.creditRemainingEur === null) { — }
+                  @if (entry.creditRemainingEur !== null) {
+                    @if (entry.assessedEur !== null) { <br> }
+                    <small>{{ locale.t('posdCreditRemaining') }}</small> <span>{{ locale.money(entry.creditRemainingEur, 'EUR') }}</span>
+                  }
+                  @if (entry.outstandingEur !== null) {
+                    <br><small>{{ locale.t('calendarOutstanding') }}</small> <span>{{ locale.money(entry.outstandingEur, 'EUR') }}</span>
+                  }
+                  @if (entry.outstandingContributions; as components) {
+                    <br><small>
+                      <span>{{ locale.t('contributionPensionFirst') }} {{ locale.money(components.pensionFirst, 'EUR') }}</span><br>
+                      <span>{{ locale.t('contributionPensionSecond') }} {{ locale.money(components.pensionSecond, 'EUR') }}</span><br>
+                      <span>{{ locale.t('contributionHealth') }} {{ locale.money(components.health, 'EUR') }}</span>
+                    </small>
+                  }
+                </td>
+                <td class="calendar-complete">
+                  {{ locale.t(statuses[entry.status]) }}
+                  @if (entry.filedOn) { <br><small>{{ locale.date(entry.filedOn) }} · {{ entry.filingReference }}</small> }
+                  @if (entry.reconciledOn) { <br><small>{{ locale.t('contributionAsOf') }} {{ locale.date(entry.reconciledOn) }}</small> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p>{{ locale.t('calendarNoOpen') }}</p> }
+
+    @if (view.confirmedDeadlines.length > 1) {
+      <details>
+        <summary>{{ locale.t('calendarDeadlineHistory') }}</summary>
+        <ul>
+          @for (previous of view.confirmedDeadlines.slice(1); track previous.id) {
+            <li>{{ locale.date(previous.dueOn) }} · {{ previous.evidence }}</li>
+          }
+        </ul>
+      </details>
+    }
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+</section>

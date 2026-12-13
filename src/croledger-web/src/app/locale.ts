@@ -3,11 +3,27 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 import type { Currency, Language } from './api';
 import { companyEn, companyHr } from './company-messages';
 import { operationsEn, operationsHr } from './company-operations-messages';
+import { flatRateEn, flatRateHr } from './flat-rate-tax-messages';
+import { advanceEn, advanceHr } from './flat-rate-advance-messages';
+import { kprEn, kprHr } from './kpr-messages';
+import { revolutEn, revolutHr } from './revolut-messages';
+import { gbpEn, gbpHr } from './gbp-payment-messages';
+import { contributionEn, contributionHr } from './flat-rate-contribution-messages';
+import { calendarEn, calendarHr } from './flat-rate-tax-calendar-messages';
+import { settlementEn, settlementHr } from './posd-settlement-messages';
 
 const en = {
   ...companyEn,
   ...operationsEn,
-  dashboard: 'Overview', invoices: 'Invoices', customers: 'Customers', receipts: 'Receipts / KPR', settings: 'Settings',
+  ...flatRateEn,
+  ...advanceEn,
+  ...kprEn,
+  ...revolutEn,
+  ...gbpEn,
+  ...contributionEn,
+  ...calendarEn,
+  ...settlementEn,
+  dashboard: 'Overview', invoices: 'Invoices', customers: 'Customers', receipts: 'Turnover book (KPR)', settings: 'Settings',
   skip: 'Skip to content', menu: 'Main navigation', logout: 'Sign out', login: 'Sign in', setup: 'Set up CroLedger',
   loginNote: 'Leave the username empty to sign in as the administrator.',
   setupNote: 'Read the one-time setup code from the server’s state folder. Choose an administrator password with at least 14 characters.',
@@ -56,7 +72,6 @@ const en = {
   outsideRegister: 'Outside VAT register', registered: 'Registered for VAT', email: 'Contact email',
   iban: 'IBAN', bic: 'SWIFT/BIC', series: 'Invoice series', firstNumber: 'First number for a new year and series',
   threshold: 'Annual threshold (EUR)', year: 'Year', trackedTurnover: 'Recorded turnover',
-  receiptsNote: 'Totals use the receipts classified for turnover here. Include receipts recorded elsewhere when reconciling your KPR.',
   thresholdUnset: 'Threshold not configured', apply: 'Apply',
   ordinary: 'Eligible for the supported ordinary invoice flow.',
   needsClassification: 'Confirm the buyer type, tax establishment, receiving establishment, general B2B rule and VAT treatment.',
@@ -106,7 +121,15 @@ export type Message = keyof typeof en;
 const hr: Record<Message, string> = {
   ...companyHr,
   ...operationsHr,
-  dashboard: 'Pregled', invoices: 'Računi', customers: 'Kupci', receipts: 'Primici / KPR', settings: 'Postavke',
+  ...flatRateHr,
+  ...advanceHr,
+  ...kprHr,
+  ...revolutHr,
+  ...gbpHr,
+  ...contributionHr,
+  ...calendarHr,
+  ...settlementHr,
+  dashboard: 'Pregled', invoices: 'Računi', customers: 'Kupci', receipts: 'Knjiga prometa (KPR)', settings: 'Postavke',
   skip: 'Preskoči na sadržaj', menu: 'Glavna navigacija', logout: 'Odjava', login: 'Prijava', setup: 'Postavite CroLedger',
   loginNote: 'Ostavite korisničko ime prazno za prijavu administratora.',
   setupNote: 'Pročitajte jednokratni kod iz mape za stanje poslužitelja. Odaberite administratorsku lozinku od najmanje 14 znakova.',
@@ -156,7 +179,6 @@ const hr: Record<Message, string> = {
   outsideRegister: 'Izvan registra PDV-a', registered: 'U registru PDV-a', email: 'Kontaktna e-adresa',
   iban: 'IBAN', bic: 'SWIFT/BIC', series: 'Serija računa', firstNumber: 'Prvi broj u novoj godini i seriji',
   threshold: 'Godišnji prag (EUR)', year: 'Godina', trackedTurnover: 'Evidentirani promet',
-  receiptsNote: 'Zbroj obuhvaća primitke koji su ovdje uključeni u promet. Pri usklađivanju KPR-a uključite primitke evidentirane drugdje.',
   thresholdUnset: 'Prag nije postavljen', apply: 'Primijeni',
   ordinary: 'Račun ispunjava uvjete podržanog postupka izdavanja.',
   needsClassification: 'Potvrdite vrstu kupca, porezno sjedište, poslovni nastan primatelja, opće B2B pravilo i tretman PDV-a.',
