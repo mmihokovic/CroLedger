@@ -1,13 +1,18 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Taxpayer, TaxpayerForm } from './api';
 import { Locale } from './locale';
 
 @Component({
-  imports: [FormsModule, MatButtonModule],
+  imports: [FormsModule, MatButtonModule, RouterLink],
   template: `
-    <div class="page-head"><h1>{{ locale.t('settings') }}</h1></div>
+    <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
+      @if (api.session()?.form === 'obrt' && api.session()?.isAdmin && details()?.oib) {
+        <a mat-stroked-button routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+      }
+    </div>
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {

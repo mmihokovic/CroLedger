@@ -15,6 +15,7 @@
   <p class="muted">{{ locale.t('advancesHelp') }}</p>
   @if (!editor() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
   @if (data(); as view) {
+    @if (!view.quarters.length) { <p class="notice">{{ locale.t('tradeUnavailable') }} <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a></p> }
     @if (editor(); as entry) {
       <section class="book-fields advance-edit">
         <h2 #editorHeading tabindex="-1">

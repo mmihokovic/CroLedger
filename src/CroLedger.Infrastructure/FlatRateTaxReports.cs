@@ -24,7 +24,8 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
                 KprChanged = !sources.SetEquals(report.Preview.ReceiptIds),
                 AdvancePaymentsChanged = report.Preview.Facts.AdvancePaymentsVersion is { } version && version != paid?.Version
             }).ToList();
-        return new(year, book.NonCashEur, reports, book.CashEur, paid);
+        var profile = await directory.FlatAssessment(year, ct);
+        return new(year, book.NonCashEur, reports, book.CashEur, paid, profile, profile.AnnualPeriod());
     }
 
     internal static async Task<IReadOnlyList<PosdReport>> FiledForYear(CroLedgerDb db, int year, CancellationToken ct)
@@ -38,14 +39,33 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
     public async Task<FlatRateTaxPreview> Preview(int year, FlatRateTaxFacts facts, CancellationToken ct)
     {
         var confirmed = Confirm(facts);
-        var amounts = FlatRateTax.Calculate(year, facts.From, facts.To, facts.CashEur, facts.NonCashEur, facts.PaidTaxEur, facts.Relief);
-
+        FlatRateTax.ValidateYear(year);
+        var profile = await directory.FlatAssessment(year, ct);
+        var periods = profile.ActivityRanges();
+        var amounts = FlatRateTax.Calculate(year, facts.From, facts.To, facts.CashEur, facts.NonCashEur, facts.PaidTaxEur,
+            facts.Relief, periods.Length > 1 ? periods : null);
+        profile.RequireAnnual(facts.From, facts.To, facts.Relief);
         var book = await receipts.Kpr(year, ct);
         var included = book.Entries.Where(row => row.Included).ToList();
         if (included.Any(row => row.ReceivedOn < facts.From || row.ReceivedOn > facts.To))
             throw new RuleViolation("flatRateReceiptPeriod", 409);
         if (facts.CashEur < book.CashEur || facts.NonCashEur < book.NonCashEur)
             throw new RuleViolation("flatRateReconcile", 409);
+        string? jointDigest = null;
+        if (profile.AnnualPeriod()?.Joint == true)
+        {
+            var revision = await db.YearRevisions.Where(r => r.Year == year).OrderByDescending(r => r.Version)
+                .Select(r => r.Review).FirstOrDefaultAsync(ct);
+            var joint = revision is null ? null : BusinessDirectory.FromJson<YearReview>(revision).Joint;
+            if (joint == null || facts.HolderIncomeEur is not decimal income || string.IsNullOrWhiteSpace(facts.DecisionEvidence) ||
+                facts.DecisionEvidence.Length > 250 || facts.CashEur != book.CashEur || facts.NonCashEur != book.NonCashEur ||
+                income != Money.Round(amounts.TaxBaseEur * joint.Partners[0].Share / 100m))
+                throw new RuleViolation("jointDecision");
+            jointDigest = joint.Digest(book, profile);
+            amounts = FlatRateTax.HolderTax(amounts, income, facts.PaidTaxEur, facts.Relief);
+        }
+        else if (facts.HolderIncomeEur is not null || !string.IsNullOrWhiteSpace(facts.DecisionEvidence))
+            throw new RuleViolation("jointDecision");
         AdvancePaymentTotal? paid = null;
         if (confirmed.AdvancePaymentsVersion is { } version)
         {
@@ -54,13 +74,16 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
                 throw new RuleViolation("advancePaymentsChanged", 409);
         }
 
-        return new(confirmed, book.NonCashEur, included.Select(row => row.Id).ToArray(), amounts, FlatRateTax.Rules,
-            mode.IsDemo || clock.Today > facts.To, book.CashEur, paid?.PaymentIds);
+        return new(confirmed, book.NonCashEur, included.Select(row => row.Id).ToArray(), amounts, FlatRateTax.RulesFor(year),
+            year <= FlatRateTax.LastExportYear && (mode.IsDemo || clock.Today > facts.To) &&
+                !await db.Conversions.AnyAsync(c => c.Year == year, ct), book.CashEur,
+            paid?.PaymentIds, profile.Version, periods, jointDigest);
     }
 
     public async Task<PosdReport> Save(int year, SavePosd input, string actor, CancellationToken ct)
     {
         FlatRateTax.ValidateYear(year);
+        if (year > FlatRateTax.LastExportYear) throw new RuleViolation("tradeEstimateOnly", 409);
         if (input.Id == Guid.Empty)
             throw new RuleViolation("posdId");
         var filer = PosdXml.ValidateFiler(input.Filer);
@@ -71,19 +94,23 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
         if (existing is not null)
         {
             var saved = Report(existing.SnapshotJson, existing.FilingJson);
-            if (saved.Year != year || saved.Filer != filer || saved.Preview.Facts != Confirm(input.Facts))
+            if (saved.Year != year || saved.CorrectsId != input.CorrectsId || saved.Filer != filer || saved.Preview.Facts != Confirm(input.Facts))
                 throw new RuleViolation("posdIdConflict", 409);
             return saved;
         }
 
+        if (input.CorrectsId is { } original && !await db.FlatRateReports.AnyAsync(
+            r => r.Year == year && r.Id == original && r.FilingJson != null, ct))
+            throw new RuleViolation("posdNotFound", 404);
         var preview = await Preview(year, input.Facts, ct);
         if (!preview.CanSave)
             throw new RuleViolation("posdPeriodOpen", 409);
         var time = clock.Now;
         var xml = PosdXml.Render(input.Id, year, time, taxpayer.Oib, filer, preview);
-        var report = new PosdReport(input.Id, year, time, preview, filer, Digest(xml), null);
+        var report = new PosdReport(input.Id, year, time, preview, filer, Digest(xml), null, CorrectsId: input.CorrectsId);
         db.FlatRateReports.Add(new() { Id = input.Id, Year = year, SavedAt = time, SavedBy = actor,
             Xml = xml, SnapshotJson = JsonSerializer.Serialize(report) });
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return report;
@@ -101,6 +128,7 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await directory.RequireObrt(ct);
+        if (await db.Conversions.AnyAsync(c => c.Year == year, ct)) throw new RuleViolation("conversionAnnual", 409);
         var row = await RequireReport(year, id, ct);
         var report = Report(row.SnapshotJson, row.FilingJson);
         if (input.FiledOn <= report.Preview.Facts.To || input.FiledOn > clock.Today)
@@ -117,6 +145,7 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
         row.FilingBytes = document.Content;
         row.FilingRecordedAt = clock.Now;
         row.FilingRecordedBy = actor;
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return report with { Filing = filing };

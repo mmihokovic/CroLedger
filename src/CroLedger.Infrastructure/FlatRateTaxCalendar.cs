@@ -17,15 +17,22 @@ public sealed class FlatRateTaxCalendar(CroLedgerDb db, BusinessDirectory direct
             .OrderByDescending(row => row.Version)
             .Select(row => new PosdDeadlineConfirmation(row.Id, row.Version, row.DueOn, row.Evidence, row.RecordedAt, row.RecordedBy))
             .ToListAsync(ct);
-        var hasPosdWorkflow = year is >= FlatRateTax.FirstYear and <= FlatRateTax.LastYear;
+        var hasPosdWorkflow = year is >= FlatRateTax.FirstYear and <= FlatRateTax.LastExportYear;
         var annual = hasPosdWorkflow ? await payments.GetAnnual(year, ct) : null;
         var filings = annual?.Filings ?? [];
         var filed = filings.SingleOrDefault(report => report.ReportId == annual?.ApplicableReportId);
 
-        var entries = advanceYear.Quarters.Select(row => Advance(row, today)).ToList();
+        var profile = contributionYear.Profile;
+        var entries = advanceYear.Quarters
+            .Select(row => Advance(row, today)).ToList();
+        foreach (var plan in contributionYear.Expected.Where(p => !p.Recorded))
+        {
+            entries.Add(new(plan.Month is null ? TaxCalendarKind.AnnualContribution : TaxCalendarKind.MonthlyContribution,
+                plan.Month, null, null, TaxCalendarStatus.ToConfirm));
+        }
         entries.AddRange(contributionYear.Periods.DistinctBy(row => row.Facts.Calculation.Month)
             .Select(row => Contribution(row, today)));
-        entries.Add(Posd(year, deadlines.FirstOrDefault(), filed ?? filings.FirstOrDefault(), today));
+        if (profile.HasFlatRate || filings.Count > 0 || deadlines.Count > 0) entries.Add(Posd(year, deadlines.FirstOrDefault(), filed ?? filings.FirstOrDefault(), today));
 
         if (filings.Count > 1 && filed is null)
             entries.Add(new(TaxCalendarKind.PosdDifference, null, null, null, TaxCalendarStatus.ReviewFilings));
@@ -68,6 +75,7 @@ public sealed class FlatRateTaxCalendar(CroLedgerDb db, BusinessDirectory direct
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await directory.RequireObrtProfile(ct);
+        if (!(await directory.TradeFor(year, ct)).HasFlatRate) throw new RuleViolation("tradeUnavailable", 409);
         var existing = await db.PosdDeadlines.AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.Id, ct);
         if (existing is not null)
         {
@@ -86,6 +94,7 @@ public sealed class FlatRateTaxCalendar(CroLedgerDb db, BusinessDirectory direct
             Evidence = evidence, RecordedAt = clock.Now, RecordedBy = actor
         };
         db.PosdDeadlines.Add(record);
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return View(record);

@@ -12,7 +12,23 @@ import { contributionEn, contributionHr } from './flat-rate-contribution-message
 import { calendarEn, calendarHr } from './flat-rate-tax-calendar-messages';
 import { settlementEn, settlementHr } from './posd-settlement-messages';
 
+import { conversionEn, conversionHr } from './conversion-messages';
+import { handoverEn, handoverHr } from './handover-messages';
+import { transitionEn, transitionHr } from './transition-messages';
+import { limitsEn, limitsHr } from './limits-messages';
+import { importEn, importHr } from './import-messages';
+import { domesticEn, domesticHr } from './domestic-messages';
+import { closeEn, closeHr } from './close-messages';
+import { tradeEn, tradeHr } from './trade-messages';
+
 const en = {
+  ...tradeEn,
+  ...closeEn,
+  ...importEn,
+  ...limitsEn,
+  ...transitionEn,
+  ...handoverEn, ...conversionEn,
+  ...domesticEn,
   ...companyEn,
   ...operationsEn,
   ...flatRateEn,
@@ -71,12 +87,12 @@ const en = {
   supplierVatIdentifier: 'Assigned Croatian VAT ID', supplierVatHelp: 'Enter HR followed by your OIB if Porezna has assigned you an EU VAT ID.',
   outsideRegister: 'Outside VAT register', registered: 'Registered for VAT', email: 'Contact email',
   iban: 'IBAN', bic: 'SWIFT/BIC', series: 'Invoice series', firstNumber: 'First number for a new year and series',
-  threshold: 'Annual threshold (EUR)', year: 'Year', trackedTurnover: 'Recorded turnover',
+  threshold: 'Personal annual reminder (EUR)', year: 'Year', trackedTurnover: 'Recorded turnover',
   thresholdUnset: 'Threshold not configured', apply: 'Apply',
   ordinary: 'Eligible for the supported ordinary invoice flow.',
   needsClassification: 'Confirm the buyer type, tax establishment, receiving establishment, general B2B rule and VAT treatment.',
   consumerUnsupported: 'Consumer invoicing requires the separate F1 workflow. This draft cannot be issued here.',
-  domesticUnsupported: 'This domestic transaction is outside the current issuance workflow. Use your applicable domestic process.',
+  domesticUnsupported: 'This domestic transaction is outside the current issuance workflow. Open Domestic invoices and fiscalisation.',
   unsupportedInvoice: 'This workflow issues general-rule cross-border business services outside Croatian VAT scope.',
   reviewVatTerritory: 'The receiving establishment and VAT treatment require review. Check the actual VAT territory.',
   taxpayerRequired: 'Add a taxpayer profile in Settings.',
@@ -119,6 +135,13 @@ const en = {
 export type Message = keyof typeof en;
 
 const hr: Record<Message, string> = {
+  ...tradeHr,
+  ...closeHr,
+  ...importHr,
+  ...limitsHr,
+  ...transitionHr,
+  ...handoverHr, ...conversionHr,
+  ...domesticHr,
   ...companyHr,
   ...operationsHr,
   ...flatRateHr,
@@ -178,12 +201,12 @@ const hr: Record<Message, string> = {
   supplierVatIdentifier: 'Dodijeljeni hrvatski PDV ID', supplierVatHelp: 'Unesite HR i svoj OIB ako vam je Porezna uprava dodijelila PDV ID za EU.',
   outsideRegister: 'Izvan registra PDV-a', registered: 'U registru PDV-a', email: 'Kontaktna e-adresa',
   iban: 'IBAN', bic: 'SWIFT/BIC', series: 'Serija računa', firstNumber: 'Prvi broj u novoj godini i seriji',
-  threshold: 'Godišnji prag (EUR)', year: 'Godina', trackedTurnover: 'Evidentirani promet',
+  threshold: 'Osobni godišnji prag (EUR)', year: 'Godina', trackedTurnover: 'Evidentirani promet',
   thresholdUnset: 'Prag nije postavljen', apply: 'Primijeni',
   ordinary: 'Račun ispunjava uvjete podržanog postupka izdavanja.',
   needsClassification: 'Potvrdite vrstu kupca, porezno sjedište, poslovni nastan primatelja, opće B2B pravilo i tretman PDV-a.',
   consumerUnsupported: 'Računi potrošačima zahtijevaju zaseban F1 postupak. Ovdje nije moguće izdati ovaj nacrt.',
-  domesticUnsupported: 'Domaća transakcija je izvan trenutačnog postupka izdavanja. Primijenite odgovarajući domaći postupak.',
+  domesticUnsupported: 'Domaća transakcija je izvan trenutačnog postupka izdavanja. Otvorite Domaći računi i fiskalizacija.',
   unsupportedInvoice: 'Ovaj postupak izdavanja podržava prekogranične B2B usluge prema općem pravilu izvan područja hrvatskog PDV-a.',
   reviewVatTerritory: 'Provjerite poslovni nastan primatelja, stvarno područje primjene PDV-a i odabrani tretman.',
   taxpayerRequired: 'Unesite profil poreznog obveznika u postavkama.',

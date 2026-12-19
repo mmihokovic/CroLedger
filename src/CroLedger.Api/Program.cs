@@ -55,9 +55,15 @@ builder.Services.AddScoped<FlatRateAdvances>();
 builder.Services.AddScoped<FlatRateTaxPayments>();
 builder.Services.AddScoped<FlatRateContributions>();
 builder.Services.AddScoped<FlatRateTaxReports>();
+builder.Services.AddScoped<TradeClosing>();
+builder.Services.AddScoped<TurnoverMonitor>();
+builder.Services.AddScoped<TradeHandovers>();
+builder.Services.AddScoped<TradeConversions>();
 builder.Services.AddScoped<FlatRateTaxCalendar>();
 builder.Services.AddScoped<CompanyLedger>();
 builder.Services.AddScoped<ElectronicInvoicing>();
+builder.Services.AddScoped<TradeSales>();
+builder.Services.AddScoped<ImportReview>();
 builder.Services.AddScoped<CompanyAccess>();
 builder.Services.AddSingleton(new SetupCode(statePath));
 builder.Services.AddDataProtection().SetApplicationName("CroLedger")
@@ -178,6 +184,8 @@ app.MapSessions();
 app.MapBusiness();
 app.MapTax();
 app.MapCompany();
+app.MapTradeFiscalisation();
+app.MapImports();
 app.Map("/api/{**path}", () => Results.NotFound()).RequireAuthorization();
 if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html")))
     app.MapFallbackToFile("index.html");

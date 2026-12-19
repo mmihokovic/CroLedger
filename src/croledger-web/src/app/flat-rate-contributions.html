@@ -15,6 +15,49 @@
   @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
   @if (data(); as view) {
     <p class="muted">{{ locale.t('contributionsHelp') }}</p>
+    <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+    @if (view.year === 2027 && (view.profile.demoDefault || view.expected.length)) {
+      <p class="notice">{{ locale.t('tradeOrder') }}</p>
+      <p>{{ locale.t('tradeSource') }} · <strong>{{ locale.t(sources[view.basis.source]) }}</strong>
+        @if (view.basis.evidence) { · {{ view.basis.evidence }} }
+        @if (view.basis.source === 'review') {
+          <a routerLink="/taxes/settlement" [queryParams]="{ year: 2026 }">{{ locale.t('posdSettlement') }}</a>
+        }
+      </p>
+      @if (view.basis.receiptsEur !== null) {
+        <p>{{ locale.t('tradeReceipts') }} · {{ locale.money(view.basis.receiptsEur, 'EUR') }}</p>
+      }
+      @if (view.basis.averageEur && view.fullMonthBasisEur) {
+        <p>{{ locale.t('tradeAverage') }} × {{ locale.t('tradeFactor') }} ·
+          {{ locale.money(view.basis.averageEur, 'EUR') }} × {{ view.basis.coefficient }} =
+          <strong>{{ locale.money(view.fullMonthBasisEur, 'EUR') }}</strong></p>
+      }
+    }
+    @if (!view.profile.demoDefault && !editor()) {
+      @if (view.expected.length) {
+        <h2>{{ locale.t('tradeExpected') }}</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>{{ locale.t('contributionPeriodLabel') }}</th><th>{{ locale.t('tradeDays') }}</th>
+              <th>{{ locale.t('contributionBasis') }}</th><th>{{ locale.t('status') }}</th><th></th>
+            </tr></thead>
+            <tbody>
+              @for (row of view.expected; track row.month) {
+                <tr>
+                  <th scope="row">{{ periodName(row.month, view.year) }}</th>
+                  <td>{{ row.days ?? '—' }}</td>
+                  <td>{{ row.basisEur ? locale.money(row.basisEur, 'EUR') : '—' }}</td>
+                  <td>{{ locale.t(row.recorded ? 'tradeRecorded' : 'tradePending') }}</td>
+                  <td><button type="button" mat-stroked-button (click)="begin(view, row.month)">{{ locale.t('open') }}</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else { <p class="notice">{{ locale.t('tradeInsurance') }}</p> }
+    }
+    @if (view.profile.demoDefault) {
     <form class="filters" (ngSubmit)="begin(view, period || null)">
       <label>{{ locale.t('contributionPeriodLabel') }}
         <select name="newPeriod" [disabled]="state.busy() || !!editor()" [(ngModel)]="period">
@@ -24,6 +67,7 @@
       </label>
       <button mat-flat-button type="submit" [disabled]="state.busy() || !!editor()">{{ locale.t('contributionOpenPeriod') }}</button>
     </form>
+    }
 
     @if (editor(); as entry) {
       @let facts = entry.facts;

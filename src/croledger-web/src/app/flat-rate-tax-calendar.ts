@@ -1,3 +1,4 @@
+import { LimitsPanel } from './limits';
 import { afterNextRender, Component, computed, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,7 +31,7 @@ interface Deadline { id: string; version: number; dueOn: string; evidence: strin
 interface CalendarYear { year: number; hasPosdWorkflow: boolean; entries: CalendarEntry[]; confirmedDeadlines: Deadline[] }
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink],
+  imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink],
   templateUrl: './flat-rate-tax-calendar.html',
   styles: [`
     .deadline-editor { margin-block: 1rem; }

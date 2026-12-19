@@ -28,6 +28,23 @@ public static class FlatRateContributionRules
         _ => null
     };
 
+    // NN 136/2026 (DZS), NN 142/2026 art. 5. Confirm against the annual order before assessment.
+    public const decimal Average2026 = 2166m;
+
+    public static decimal Coefficient2027(decimal receipts)
+    {
+        if (!DoubleEntry.IsMoney(receipts) || receipts is < 0m or > 60000m)
+            throw new RuleViolation("tradePriorInvalid");
+        return receipts <= 40000m ? 0.40m : receipts <= 50000m ? 0.45m : 0.50m;
+    }
+
+    public static decimal Prorate(decimal basis, int year, int month, int days)
+    {
+        int length = DateTime.DaysInMonth(year, month);
+        if (days < 1 || days > length) throw new RuleViolation("contributionPeriod");
+        return Money.Round(basis * days / length);
+    }
+
     public static ContributionEstimate Estimate(int year, ContributionInsurance insurance, int? month,
         PensionPillars pension, decimal basisEur)
     {

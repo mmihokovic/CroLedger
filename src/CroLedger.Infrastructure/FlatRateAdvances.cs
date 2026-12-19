@@ -30,7 +30,9 @@ public sealed class FlatRateAdvances(CroLedgerDb db, BusinessDirectory directory
             return new FlatRateAdvanceQuarter(quarter, quarterEnd, versions, entries, paid, balance,
                 current is not null && balance > 0m && current.DueOn < today);
         }).ToArray();
-        return new(year, quarters, quarters.Sum(row => row.PaidEur));
+        var profile = await directory.TradeFor(year, ct);
+        return new(year, quarters.Where(q => profile.AllowsQuarter(q.Number) || q.Assessments.Count > 0 ||
+            q.Payments.Count > 0).ToArray(), quarters.Sum(row => row.PaidEur));
     }
 
     public async Task<AdvanceAssessment> RecordAssessment(int year, int quarter, AdvanceAssessmentInput input,
@@ -46,6 +48,7 @@ public sealed class FlatRateAdvances(CroLedgerDb db, BusinessDirectory directory
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await directory.RequireObrtProfile(ct);
+        await directory.RequireQuarter(year, quarter, ct);
         var existing = await db.AdvanceAssessments.AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.Id, ct);
         if (existing is not null)
         {
@@ -66,6 +69,7 @@ public sealed class FlatRateAdvances(CroLedgerDb db, BusinessDirectory directory
             AmountEur = input.AmountEur, Evidence = evidence, RecordedAt = clock.Now, RecordedBy = actor
         };
         db.AdvanceAssessments.Add(record);
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Assessment(record);

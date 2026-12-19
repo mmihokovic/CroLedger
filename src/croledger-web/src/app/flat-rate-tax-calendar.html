@@ -14,6 +14,8 @@
   </form>
   @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
   @if (data(); as view) {
+    <app-limits [year]="view.year - 1" [revision]="view" [carryOver]="true" />
+    <app-limits [year]="view.year" [revision]="view" />
     <div class="actions receipt-form">
       <label class="check">
         <input type="checkbox" [ngModel]="onlyOpen()" (ngModelChange)="onlyOpen.set($event)">
@@ -22,7 +24,7 @@
       <a routerLink="/taxes/contributions" [queryParams]="{ year: view.year }">{{ locale.t('contributions') }}</a>
     </div>
 
-    @if (view.year === 2026 && !view.confirmedDeadlines.length) {
+    @if (view.year === 2026 && view.entries.length && !view.confirmedDeadlines.length) {
       <p class="notice">
         {{ locale.t('calendarTransition') }}
         <a href="https://narodne-novine.nn.hr/eli/sluzbeni/2026/142/1785" target="_blank" rel="noopener noreferrer">NN 142/2026</a>
@@ -67,7 +69,7 @@
                   @if (entry.kind === 'advance') { · Q{{ entry.period }} }
                   @if (entry.kind === 'monthlyContribution') { · {{ entry.period }}/{{ view.year }} }
                   <br>
-                  @if (view.hasPosdWorkflow || (entry.kind !== 'posdFiling' && entry.kind !== 'posdDifference' && entry.kind !== 'posdCredit')) {
+                  @if (view.hasPosdWorkflow || (entry.kind !== 'posdDifference' && entry.kind !== 'posdCredit')) {
                     <a [routerLink]="target(entry.kind)" [queryParams]="{ year: view.year }">{{ locale.t('open') }}</a>
                   } @else {
                     <a href="https://e-porezna.porezna-uprava.hr/" target="_blank" rel="noopener noreferrer">ePorezna</a>
@@ -105,7 +107,7 @@
                   }
                 </td>
                 <td class="calendar-complete">
-                  {{ locale.t(statuses[entry.status]) }}
+                  {{ locale.t(entry.status === 'toConfirm' && entry.kind !== 'posdFiling' ? 'tradePending' : statuses[entry.status]) }}
                   @if (entry.filedOn) { <br><small>{{ locale.date(entry.filedOn) }} · {{ entry.filingReference }}</small> }
                   @if (entry.reconciledOn) { <br><small>{{ locale.t('contributionAsOf') }} {{ locale.date(entry.reconciledOn) }}</small> }
                 </td>
@@ -114,6 +116,8 @@
           </tbody>
         </table>
       </div>
+    } @else if (!view.entries.length) {
+      <p class="notice">{{ locale.t('tradeUnavailable') }} <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a></p>
     } @else { <p>{{ locale.t('calendarNoOpen') }}</p> }
 
     @if (view.confirmedDeadlines.length > 1) {

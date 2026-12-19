@@ -43,6 +43,9 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
             imported++;
         }
 
+        foreach (var year in db.RevolutTransactions.Local.Where(r => db.Entry(r).State == EntityState.Added)
+            .Select(r => r.ReceivedOn.Year).Distinct())
+            await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new(imported, duplicates, skipped, rows.Max(row => (DateOnly?)row.ReceivedOn));

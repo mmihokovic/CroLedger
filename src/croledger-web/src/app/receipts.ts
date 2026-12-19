@@ -1,7 +1,8 @@
+import { LimitsPanel } from './limits';
 import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, Currency, decimalInput, RequestState, Treatment } from './api';
 import { Locale } from './locale';
 
@@ -59,7 +60,7 @@ interface StandaloneForm {
 interface CorrectionForm { entry: Entry; id: string; reference: string; reason: string }
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink],
+  imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink],
   templateUrl: './receipts.html',
 })
 export class ReceiptsPage {
@@ -73,7 +74,9 @@ export class ReceiptsPage {
   readonly correction = signal<CorrectionForm | null>(null);
   readonly today = this.api.session()?.today ?? '';
   readonly canEdit = this.api.session()?.isAdmin ?? false;
-  year = Number(this.today.slice(0, 4));
+  private readonly requestedYear = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('year'));
+  year = Number.isInteger(this.requestedYear) && this.requestedYear >= 2000 && this.requestedYear <= 2099
+    ? this.requestedYear : Number(this.today.slice(0, 4));
   threshold = '';
 
   constructor() { void this.load(); }

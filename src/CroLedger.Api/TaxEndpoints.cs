@@ -7,6 +7,39 @@ internal static class TaxEndpoints
 {
     internal static void MapTax(this WebApplication app)
     {
+        var monitor = app.MapGroup("/api/tax/limits/{year:int}").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        monitor.MapGet("", (int year, TurnoverMonitor service, CancellationToken ct) => service.Read(year, ct));
+        monitor.MapGet("/conversion", (int year, TradeConversions service, CancellationToken ct) => service.Preview(year, ct));
+        monitor.MapPost("/conversion", (int year, ApplyConversion input, TradeConversions service, HttpContext http, CancellationToken ct) =>
+            service.Apply(year, input, http.User.Identity!.Name!, ct));
+        monitor.MapPost("/conversion/movements", (int year, RecordMovement input, TradeConversions service, HttpContext http, CancellationToken ct) =>
+            service.Record(year, input, http.User.Identity!.Name!, ct));
+        monitor.MapGet("/handover", (int year, TradeHandovers service, CancellationToken ct) => service.Preview(year, ct));
+        monitor.MapPost("/handover", (int year, SaveHandover input, TradeHandovers service, HttpContext http, CancellationToken ct) =>
+            service.Save(year, input, http.User.Identity!.Name!, ct));
+        monitor.MapGet("/handover/{version:int}", async (int year, int version, TradeHandovers service, CancellationToken ct) =>
+            Results.File(await service.Download(year, version, ct), "application/zip", $"CroLedger-prijelaz-{year}-v{version}.zip"));
+        monitor.MapPost("/transition", (int year, TransitionCommand input, TurnoverMonitor service, HttpContext http, CancellationToken ct) =>
+            service.RecordTransition(year, input, http.User.Identity!.Name!, ct));
+        monitor.MapPost("/supplies", (int year, SupplyConfirmation input, TurnoverMonitor service, HttpContext http, CancellationToken ct) =>
+            service.Save(year, input, http.User.Identity!.Name!, ct));
+
+        var close = app.MapGroup("/api/tax/close/{year:int}").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        close.MapGet("", (int year, TradeClosing service, CancellationToken ct) => service.Read(year, ct));
+        close.MapPost("", (int year, YearCommand input, TradeClosing service, HttpContext http, CancellationToken ct) =>
+            service.Change(year, input, http.User.Identity!.Name!, ct));
+        close.MapGet("/kpr/{unit:int}", async (int year, int unit, TradeClosing service, CancellationToken ct) =>
+            Results.File(await service.Print(year, unit, ct), "application/pdf", $"KPR-{year}-{unit}.pdf"));
+        close.MapGet("/joint", async (int year, TradeClosing service, CancellationToken ct) =>
+            Results.File(await service.JointXml(year, ct), "application/xml", $"PO-SD-Z-{year}.xml"));
+        close.MapGet("/archive/{version:int}", async (int year, int version, TradeClosing service, CancellationToken ct) =>
+            Results.File(await service.Download(year, version, ct), "application/zip", $"CroLedger-{year}-v{version}.zip"));
+
+        var profile = app.MapGroup("/api/tax/profile").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        profile.MapGet("", (BusinessDirectory directory, CancellationToken ct) => directory.History(ct));
+        profile.MapPost("", (SaveTradeProfile input, BusinessDirectory directory, HttpContext http, BusinessClock clock,
+            CancellationToken ct) => directory.SaveTrade(input, http.User.Identity!.Name!, clock, ct));
+
         var calendar = app.MapGroup("/api/tax/calendar/{year:int}").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
         calendar.MapGet("", (int year, FlatRateTaxCalendar service, CancellationToken ct) => service.GetYear(year, ct));
         calendar.MapPost("/posd-deadline", (int year, ConfirmPosdDeadline input, FlatRateTaxCalendar service, HttpContext http,

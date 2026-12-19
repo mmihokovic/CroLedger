@@ -43,6 +43,7 @@ public sealed partial class FlatRateTaxPayments
             AsOf = input.AsOf, AmountEur = input.AmountEur, Evidence = evidence, RecordedAt = clock.Now, RecordedBy = actor
         };
         db.PosdCreditConfirmations.Add(record);
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return CreditConfirmation(record);
@@ -97,6 +98,7 @@ public sealed partial class FlatRateTaxPayments
             Destination = destination, BankReference = bankReference, RecordedAt = clock.Now, RecordedBy = actor
         };
         db.TaxPayments.Add(record);
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return CreditMovement(record);

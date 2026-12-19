@@ -7,7 +7,27 @@ namespace CroLedger.Infrastructure;
 
 public sealed partial class ReceiptService
 {
-    public async Task<KprYear> Kpr(int year, CancellationToken ct) => (await ReadBook(year, ct)).Book;
+    public async Task<KprYear> Kpr(int year, CancellationToken ct)
+    {
+        await using var snapshot = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+            : null;
+        var book = await AllReceipts(year, ct);
+        var cutoff = await db.Conversions.AsNoTracking().Where(c => c.Year == year)
+            .Select(c => (DateOnly?)c.BooksFrom).SingleOrDefaultAsync(ct);
+        if (cutoff == null && await db.Conversions.AnyAsync(c => c.Year < year, ct))
+        {
+            var profile = await directory.TradeFor(year, ct);
+            if (profile.Periods.Any(p => p.Active && p.Regime == TradeRegime.Income) &&
+                !profile.Periods.Any(p => p.Flat)) cutoff = new DateOnly(year, 1, 1);
+        }
+        if (cutoff == null) return book;
+        var days = book.Days.Where(d => d.Date < cutoff).ToArray();
+        return new(year, days.Sum(d => d.CashEur), days.Sum(d => d.NonCashEur), book.ThresholdEur,
+            days, book.Entries.Where(r => r.ReceivedOn < cutoff).ToArray());
+    }
+
+    internal async Task<KprYear> AllReceipts(int year, CancellationToken ct) => (await ReadBook(year, ct)).Book;
 
     public async Task<KprEntry> RecordStandalone(StandaloneReceiptInput input, string actor, CancellationToken ct)
     {
@@ -49,6 +69,7 @@ public sealed partial class ReceiptService
                 await db.Payments.AnyAsync(row => row.BankReference == reference && row.ReversalId == null, ct)))
             throw new RuleViolation("kprDuplicateReference", 409);
 
+        await db.RequireOpenYear(input.ReceivedOn.Year, ct);
         db.StandaloneReceipts.Add(new()
         {
             Id = input.Id, ReceivedOn = input.ReceivedOn, Channel = input.Channel, Currency = currency, Amount = input.Amount,
@@ -57,6 +78,7 @@ public sealed partial class ReceiptService
             ExclusionReason = exclusion, RecordedAt = clock.Now, RecordedBy = actor
         });
         await db.SaveChangesAsync(ct);
+        await new TurnoverMonitor(db, directory, this, clock).Observe(input.ReceivedOn.Year, actor, ct);
         await tx.CommitAsync(ct);
         return await StandaloneViews(db.StandaloneReceipts.Where(row => row.Id == input.Id)).SingleAsync(ct);
     }
@@ -71,6 +93,7 @@ public sealed partial class ReceiptService
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await RequireKprTaxpayer(ct);
+        int affectedYear;
         if (invoiceId is { } source)
         {
             var invoice = await db.LockInvoice(source, ct) ?? throw new RuleViolation("invoiceNotFound", 404);
@@ -83,6 +106,8 @@ public sealed partial class ReceiptService
             if (invoice.Status != InvoiceStatus.Issued || invoice.Paid < payment.Amount)
                 throw new RuleViolation("paymentUnavailable", 409);
 
+            await db.RequireOpenYear(payment.ReceivedOn.Year, ct);
+            affectedYear = payment.ReceivedOn.Year;
             payment.Reversal = reversal;
             invoice.Paid -= payment.Amount;
             invoice.Version++;
@@ -99,10 +124,15 @@ public sealed partial class ReceiptService
             var reversal = await CreateReversal(receipt.Reversal, input.Id, reference, reason, actor, ct);
             if (reversal is null)
                 return;
+            if (await db.FiscalEvidence.AnyAsync(e => e.ReceiptId == receiptId && !e.Failed, ct))
+                throw new RuleViolation("reportedReceipt", 409);
+            await db.RequireOpenYear(receipt.ReceivedOn.Year, ct);
+            affectedYear = receipt.ReceivedOn.Year;
             receipt.Reversal = reversal;
         }
 
         await db.SaveChangesAsync(ct);
+        await new TurnoverMonitor(db, directory, this, clock).Observe(affectedYear, actor, ct);
         await tx.CommitAsync(ct);
     }
 

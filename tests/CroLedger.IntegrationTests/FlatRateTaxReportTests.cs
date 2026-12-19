@@ -23,7 +23,7 @@ using Xunit;
 
 namespace CroLedger.IntegrationTests;
 
-public sealed class FlatRateTaxReportTests
+public sealed partial class FlatRateTaxReportTests
 {
     [Fact]
     public async Task ReconcilesReceiptsAndArchivesAnIdempotentPosdAndItsAcknowledgement()
@@ -160,6 +160,9 @@ public sealed class FlatRateTaxReportTests
             var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
                 currentDb.GetService<IMigrator>().MigrateAsync("20261210124341_FlatRateTaxReports", ct));
             Assert.Contains("KPR history requires the current schema", downgrade.MessageText);
+            // EF can commit newer Down steps before reaching the KPR guard. Bring the
+            // schema back to the running API version before reading the preserved rows.
+            await currentDb.Database.MigrateAsync(ct);
             var preserved = await http.GetFromJsonAsync<JsonElement>("/api/receipts/2026/kpr", ct);
             Assert.Equal(742.50m, Amount(preserved, "totalEur"));
         }
@@ -190,7 +193,8 @@ public sealed class FlatRateTaxReportTests
         var statePath = Directory.CreateTempSubdirectory("croledger-revolut-").FullName;
         try
         {
-            await using var app = new DemoApi(connection, statePath, new TestClock(new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero)));
+            var clock = new TestClock(new(2026, 12, 10, 12, 0, 0, TimeSpan.Zero));
+            await using var app = new DemoApi(connection, statePath, clock);
             using var http = app.CreateClient(new() { AllowAutoRedirect = false });
             Guid invoiceId;
             Guid otherInvoiceId;
@@ -261,12 +265,41 @@ public sealed class FlatRateTaxReportTests
             Assert.Single(book.GetProperty("entries").EnumerateArray());
             Assert.Equal(0m, Amount(book, "cashEur"));
             Assert.Equal(705m, Amount(book, "nonCashEur"));
+            var monitor = await http.GetFromJsonAsync<JsonElement>("/api/tax/limits/2026", ct);
+            Assert.Equal(705m, Amount(monitor.GetProperty("receipts"), "totalEur"));
+            Assert.Equal(1, monitor.GetProperty("receiptCount").GetInt32());
+            Assert.Equal(0m, Amount(monitor.GetProperty("vat"), "totalEur"));
+            Assert.Equal(1200m, Amount(Assert.Single(monitor.GetProperty("outstanding").EnumerateArray()), "amount"));
+            Assert.Equal(2115m, Amount(monitor, "projectedEur"));
             var tax = await http.GetFromJsonAsync<JsonElement>(taxPath, ct);
             Assert.Equal(705m, Amount(tax, "recordedNonCashEur"));
             await using var currentDb = new CroLedgerDb(new DbContextOptionsBuilder<CroLedgerDb>().UseNpgsql(connection).Options);
             var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
                 currentDb.GetService<IMigrator>().MigrateAsync("20261210164954_TurnoverBookReceipts", ct));
             Assert.Contains("Revolut import history requires the current schema", downgrade.MessageText);
+            await currentDb.Database.MigrateAsync(ct);
+            clock.Now = new(2027, 1, 5, 12, 0, 0, TimeSpan.Zero);
+            using var nextYearLogin = await Post(http, "/api/session/login", new { password }, ct);
+            Assert.Equal(HttpStatusCode.NoContent, nextYearLogin.StatusCode);
+            await CheckClosing(http, recorded[0].GetProperty("id").GetGuid(), ct);
+            using var blockedImport = await Post(http, bankPath + "/import", new { csv = header + "\n" + fresh }, ct);
+            await CheckProblem(blockedImport, HttpStatusCode.Conflict, "yearLocked", ct);
+            var replay = await PostForJson(http, bankPath + "/import", new { csv }, ct);
+            Assert.Equal(4, replay.GetProperty("duplicates").GetInt32());
+            var paymentId = recorded[0].GetProperty("id").GetGuid();
+            using var reversed = await Post(http, $"/api/invoices/{invoiceId}/payments/{paymentId}/reverse",
+                new { id = Guid.NewGuid(), reference = "TEST-REV", reason = "Test reversal" }, ct);
+            await CheckProblem(reversed, HttpStatusCode.Conflict, "yearLocked", ct);
+            await PostForJson(http, $"/api/invoices/{otherInvoiceId}/payments", new { id = Guid.NewGuid(),
+                receivedOn = "2027-01-05", amount = "10", euroPerUnit = "1.20", rateDate = "2027-01-05",
+                rateEvidence = "Synthetic rate", treatment = "turnover", exclusionReason = (string?)null,
+                bankReference = "Next year" }, ct);
+            var prior = await http.GetFromJsonAsync<JsonElement>("/api/tax/close/2026", ct);
+            var oldInvoice = Assert.Single(prior.GetProperty("data").GetProperty("invoices").EnumerateArray(),
+                i => i.GetProperty("id").GetGuid() == otherInvoiceId);
+            Assert.Equal(0m, Amount(oldInvoice, "paid"));
+            Assert.Equal(705m, Amount(prior.GetProperty("data").GetProperty("book"), "totalEur"));
+            Assert.Equal(12m, Amount(await http.GetFromJsonAsync<JsonElement>("/api/receipts/2027/kpr", ct), "totalEur"));
         }
         finally
         {
@@ -428,6 +461,11 @@ public sealed class FlatRateTaxReportTests
             Assert.Equal(JsonValueKind.Null, nextYear.GetProperty("fullMonthBasisEur").ValueKind);
 
             var calculation = new { insurance = "mainActivity", month = 11, pension = "firstAndSecond", basisEur = "797.20" };
+            using var unknown = await Post(http, path + "/preview", calculation, ct);
+            await CheckProblem(unknown, HttpStatusCode.Conflict, "tradeInsurance", ct);
+            var active = SyntheticPeriod();
+            await PostForJson(http, "/api/tax/profile", new { id = Guid.NewGuid(), expectedVersion = 0,
+                timeline = new { periods = new[] { active }, prior2026 = (object?)null }, reviewed = true }, ct);
             var estimate = await PostForJson(http, path + "/preview", calculation, ct);
             Assert.Equal(290.98m, Amount(estimate.GetProperty("amounts"), "total"));
             var facts = new
@@ -458,7 +496,75 @@ public sealed class FlatRateTaxReportTests
             await using var currentDb = new CroLedgerDb(new DbContextOptionsBuilder<CroLedgerDb>().UseNpgsql(connection).Options);
             var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
                 currentDb.GetService<IMigrator>().MigrateAsync("20261212131239_FlatRateAdvanceLedger", ct));
-            Assert.Contains("Contribution history requires the current schema", downgrade.MessageText);
+            Assert.Contains("Trade profile history requires the current schema", downgrade.MessageText);
+        }
+        finally
+        {
+            Directory.Delete(statePath, recursive: true);
+        }
+    }
+
+    private static object SyntheticPeriod(string from = "2026-01-01", string to = "2026-12-31",
+        string regime = "flatRate", string insurance = "mainActivity") => new
+    {
+        from, to, regime, state = "active", insurance, joint = false, vatStatus = "outsideRegister",
+        vatIdentifier = (string?)null, relief = "none", activities = "Software", units = "Office", residence = "Zagreb",
+        evidence = "Synthetic RPO"
+    };
+
+    [Fact]
+    public async Task TradeProfileRoutesDifferentPeriodsAndCalculates2027WithoutLegacyExport()
+    {
+        const string password = "Synthetic trade administrator password";
+        const string path = "/api/tax/profile";
+        const string tax = "/api/tax/flat-rate/2027";
+        var ct = TestContext.Current.CancellationToken;
+        await using var postgres = new PostgreSqlBuilder("postgres:18.7-bookworm").Build();
+        await postgres.StartAsync(ct);
+        var statePath = Directory.CreateTempSubdirectory("croledger-profile-").FullName;
+        try
+        {
+            await using var app = new DemoApi(postgres.GetConnectionString(), statePath,
+                new TestClock(new(2027, 1, 17, 12, 0, 0, TimeSpan.Zero)));
+            using var http = app.CreateClient();
+            await using (var scope = app.Services.CreateAsyncScope())
+                await scope.ServiceProvider.GetRequiredService<BusinessDirectory>()
+                    .SetInitialAdminHash(new PasswordHasher<string>().HashPassword("admin", password), ct);
+            using var login = await Post(http, "/api/session/login", new { password }, ct);
+            Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+            object Profile(int version, object[] periods, object? prior2026 = null) =>
+                new { id = Guid.NewGuid(), expectedVersion = version, timeline = new { periods, prior2026 }, reviewed = true };
+            var p = SyntheticPeriod();
+            using var overlapping = await Post(http, path, Profile(0, [p, SyntheticPeriod("2026-12-31","2027-12-31")]), ct);
+            await CheckProblem(overlapping, HttpStatusCode.Conflict, "tradeOverlap", ct);
+            var first = Profile(0, [p, SyntheticPeriod("2027-01-01", "2027-12-31", "income")]);
+            var saved = await Task.WhenAll(PostForJson(http, path, first, ct), PostForJson(http, path, first, ct));
+            Assert.All(saved, r => Assert.Equal(1, r.GetInt32()));
+            var facts = new { from = "2027-01-01", to = "2027-12-31", cashEur = "0", nonCashEur = "55000",
+                paidTaxEur = "0", relief = "none", kprEvidence = "KPR", paymentEvidence = "PKK", confirmed = true };
+            using var blocked = await Post(http, tax + "/preview", facts, ct);
+            await CheckProblem(blocked, HttpStatusCode.Conflict, "tradeAnnual", ct);
+            var calendar = await http.GetFromJsonAsync<JsonElement>("/api/tax/calendar/2027", ct);
+            Assert.Empty(calendar.GetProperty("entries").EnumerateArray());
+            using var stale = await Post(http, path, Profile(0, [p]), ct);
+            await CheckProblem(stale, HttpStatusCode.Conflict, "tradeConflict", ct);
+            var prior = new { source = "external", receiptsEur = "50000.01", evidence = "Synthetic filing" };
+            await PostForJson(http, path, Profile(1, [p, SyntheticPeriod("2027-01-01", "2027-02-14"),
+                SyntheticPeriod("2027-02-15", "2027-12-31", insurance: "otherActivity")], prior), ct);
+            var preview = await PostForJson(http, tax + "/preview", facts, ct);
+            Assert.False(preview.GetProperty("canSave").GetBoolean());
+            Assert.Equal(3240m, Amount(preview.GetProperty("amounts"), "taxEur"));
+            var plan = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
+            Assert.Equal(1083m, Amount(plan, "fullMonthBasisEur"));
+            var expected = plan.GetProperty("expected");
+            Assert.Equal(3, expected.GetArrayLength());
+            Assert.Equal(541.5m, Amount(expected[1], "basisEur"));
+            Assert.Equal(JsonValueKind.Null, expected[2].GetProperty("month").ValueKind);
+            var noForm = new { source = "notRetrieved", receiptsEur = (string?)null, evidence = "Synthetic assessment" };
+            await PostForJson(http, path, Profile(2, [p, SyntheticPeriod("2027-01-01", "2027-12-31")], noForm), ct);
+            plan = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
+            Assert.Equal(866.4m, Amount(plan, "fullMonthBasisEur"));
+            Assert.Equal(3, (await http.GetFromJsonAsync<JsonElement>(path, ct)).GetArrayLength());
         }
         finally
         {
@@ -1038,6 +1144,8 @@ public sealed class FlatRateTaxReportTests
             await Save(amendment, "100.85");
             await File(amendment, "2027-01-20", "FILING-AMENDMENT");
             var amendmentXml = await http.GetByteArrayAsync(tax + "/reports/" + amendment + "/xml", ct);
+            var priorBasis = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
+            Assert.Equal("review", priorBasis.GetProperty("basis").GetProperty("source").GetString());
             var payment = oldPayment with { id = Guid.NewGuid(), paidOn = "2027-01-21", amountEur = "40", pkkReference = "FILING-NEW-PKK" };
             var amendmentPayments = settlement + "/" + amendment + "/payments";
             Assert.Equal("reviewFilings", (await Difference()).GetProperty("status").GetString());
@@ -1069,6 +1177,9 @@ public sealed class FlatRateTaxReportTests
 
             var withDue = review with { id = Guid.NewGuid(), expectedVersion = 1, dueOn = "2027-01-15", evidence = "Synthetic PKK deadline" };
             await PostForJson(http, reviewPath, withDue, ct);
+            var selectedBasis = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
+            Assert.Equal(amendment, selectedBasis.GetProperty("basis").GetProperty("reportId").GetGuid());
+            Assert.Equal(866.40m, Amount(selectedBasis, "fullMonthBasisEur"));
             var confirmed = await Difference();
             Assert.Equal("2027-01-15", confirmed.GetProperty("dueOn").GetString());
             Assert.Equal("confirmed", confirmed.GetProperty("dateBasis").GetString());
@@ -1123,6 +1234,69 @@ public sealed class FlatRateTaxReportTests
     private static JsonElement CalendarRow(JsonElement calendar, string kind, int? period = null) =>
         Assert.Single(calendar.GetProperty("entries").EnumerateArray(), row => row.GetProperty("kind").GetString() == kind &&
             (period is null || row.GetProperty("period").GetInt32() == period));
+
+    private static async Task CheckClosing(HttpClient http, Guid receipt, CancellationToken ct)
+    {
+        const string path = "/api/tax/close/2026";
+        const string tax = "/api/tax/flat-rate/2026";
+        var filer = new { firstName = "Iva", lastName = "Primjer", town = "Zagreb", street = "Primjerna ulica",
+            houseNumber = "1", activityName = "Razvoj", activityCode = "6201", activityAddress = "Primjerna 1" };
+        var facts = new { from = "2026-01-01", to = "2026-12-31", cashEur = "0", nonCashEur = "705",
+            paidTaxEur = "0", relief = "none", kprEvidence = "KPR", paymentEvidence = "PKK", confirmed = true };
+        var reportId = Guid.NewGuid();
+        await PostForJson(http, tax + "/reports", new { id = reportId, facts, filer }, ct);
+        var original = await http.GetByteArrayAsync(tax + "/reports/" + reportId + "/xml", ct);
+        var filing = new { filedOn = "2027-01-04", reference = "Synthetic portal",
+            acknowledgement = new AttachmentInput("receipt.pdf", "%PDF-1.7\nSynthetic acknowledgement"u8.ToArray()) };
+        using var submitted = await Post(http, tax + "/reports/" + reportId + "/filing", filing, ct);
+        submitted.EnsureSuccessStatusCode();
+        var correction = await PostForJson(http, tax + "/reports", new { id = Guid.NewGuid(), facts, filer, correctsId = reportId }, ct);
+        Assert.Equal(reportId, correction.GetProperty("correctsId").GetGuid());
+        Assert.Equal(original, await http.GetByteArrayAsync(tax + "/reports/" + reportId + "/xml", ct));
+        var initial = await http.GetFromJsonAsync<JsonElement>(path, ct);
+        var source = initial.GetProperty("source").GetString();
+        var bankNotes = initial.GetProperty("issues").EnumerateArray().Where(i => i.GetProperty("code").GetString() == "bankUnmatched")
+            .ToDictionary(i => i.GetProperty("item").GetGuid(), _ => "Synthetic non-business transfer");
+        Assert.Equal(2, bankNotes.Count);
+        var review = new { filer, units = new[] { new { name = "A", address = "A 1" }, new { name = "B", address = "B 2" } },
+            assignments = new Dictionary<Guid, int> { [receipt] = 1 }, bankNotes, bankEur = "700", cashEur = "0", pkkEur = "0.01",
+            domesticEur = "0", bankEvidence = "Statement", pkkEvidence = "PKK", vatEvidence = "Service register",
+            vatChangeOn = (string?)null, reportId, importResult = "pending", checkResult = "pending", portalEvidence = "" };
+        var input = new { id = Guid.NewGuid(), version = 0, source, action = "review", review };
+        await PostForJson(http, path, input, ct);
+        var mismatch = await http.GetFromJsonAsync<JsonElement>(path, ct);
+        var issues = mismatch.GetProperty("issues").EnumerateArray().ToDictionary(i => i.GetProperty("code").GetString()!);
+        Assert.Equal(-5m, Amount(issues["bankDelta"], "difference"));
+        Assert.Equal(0.01m, Amount(issues["pkkDelta"], "difference"));
+        using var rejected = await Post(http, path, new { id = Guid.NewGuid(), version = 1, source, action = "close" }, ct);
+        await CheckProblem(rejected, HttpStatusCode.Conflict, "reviewStale", ct);
+        var corrected = input with { id = Guid.NewGuid(), version = 1, review = review with { bankEur = "705", pkkEur = "0" } };
+        await PostForJson(http, path, corrected, ct);
+        var command = new { id = Guid.NewGuid(), version = 2, source, action = "close" };
+        var retries = await Task.WhenAll(PostForJson(http, path, command, ct), PostForJson(http, path, command, ct));
+        Assert.All(retries, value => Assert.Equal(3, value.GetInt32()));
+        var archive = await http.GetByteArrayAsync(path + "/archive/3", ct);
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(archive));
+        Assert.NotNull(zip.GetEntry("KPR/KPR-2.pdf"));
+        Assert.NotNull(zip.GetEntry($"PO-SD/{reportId}.xml"));
+        Assert.NotNull(zip.GetEntry($"PO-SD/{reportId}-ack.pdf"));
+        Assert.Equal(2, zip.Entries.Count(e => e.FullName.StartsWith("invoices/") && e.Name.EndsWith(".pdf")));
+        using var blocked = await Post(http, tax + "/reports", new { id = Guid.NewGuid(), facts, filer }, ct);
+        await CheckProblem(blocked, HttpStatusCode.Conflict, "yearLocked", ct);
+        var reopen = new { id = Guid.NewGuid(), version = 3, source, action = "reopen", reason = "" };
+        using var empty = await Post(http, path, reopen, ct);
+        await CheckProblem(empty, HttpStatusCode.BadRequest, "reopenReason", ct);
+        await PostForJson(http, path, reopen with { reason = "Test correction" }, ct);
+        await PostForJson(http, path, corrected with { id = Guid.NewGuid(), version = 4 }, ct);
+        await PostForJson(http, tax + "/reports", new { id = Guid.NewGuid(), facts, filer }, ct);
+        using var stale = await Post(http, path, command with { id = Guid.NewGuid(), version = 5 }, ct);
+        await CheckProblem(stale, HttpStatusCode.Conflict, "reviewStale", ct);
+        var latest = await http.GetFromJsonAsync<JsonElement>(path, ct);
+        var freshSource = latest.GetProperty("source").GetString();
+        await PostForJson(http, path, corrected with { id = Guid.NewGuid(), version = 5, source = freshSource }, ct);
+        await PostForJson(http, path, command with { id = Guid.NewGuid(), version = 6, source = freshSource }, ct);
+        Assert.Equal(archive, await http.GetByteArrayAsync(path + "/archive/3", ct));
+    }
 
     private static async Task CheckTurnoverBook(HttpClient http, Guid invoiceId, Guid originalPaymentId, CancellationToken ct)
     {

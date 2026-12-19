@@ -6,9 +6,13 @@ import { Api, decimalInput, RequestState } from './api';
 import { attachment } from './company-fields';
 import { Locale, Message } from './locale';
 
+import { regimes, TradePeriod, TradeYear } from './trade-profile';
+
 type Relief = '' | 'none' | 'vukovar' | 'assistedArea' | 'firstGroupIsland';
 
 interface Facts {
+  holderIncomeEur?: string | null;
+  decisionEvidence?: string | null;
   from: string;
   to: string;
   cashEur: string;
@@ -22,7 +26,7 @@ interface Facts {
   confirmed: boolean;
 }
 
-interface Filer {
+export interface Filer {
   firstName: string;
   lastName: string;
   town: string;
@@ -44,6 +48,7 @@ interface Preview {
 }
 
 interface Report {
+  correctsId: string | null;
   id: string;
   year: number;
   savedAt: string;
@@ -55,6 +60,8 @@ interface Report {
 }
 
 interface TaxYear {
+  profile: TradeYear;
+  annualPeriod: TradePeriod | null;
   year: number;
   recordedCashEur: string;
   recordedNonCashEur: string;
@@ -82,7 +89,8 @@ export class FlatRateTaxPage {
   readonly preview = signal<Preview | null>(null);
   readonly saved = signal<Report | null>(null);
   readonly filingTarget = signal<Report | null>(null);
-  readonly years = [2026, 2025];
+  readonly regimes = regimes;
+  readonly years = [2027, 2026, 2025];
   readonly today = this.api.session()?.today ?? '';
   readonly demo = this.api.session()?.isDemo ?? false;
   readonly filerFields: { key: keyof Filer; label: Message; min: number; max: number }[] = [
@@ -105,6 +113,7 @@ export class FlatRateTaxPage {
   filedOn = this.today;
   reference = '';
   file: File | null = null;
+  correctsId: string | null = null;
   private reportId: string | null = null;
 
   constructor() { void this.load(); }
@@ -114,6 +123,11 @@ export class FlatRateTaxPage {
       const current = await this.api.get<TaxYear>(this.path(this.year));
       this.data.set(current);
       this.facts = this.newFacts(current.year);
+      this.correctsId = null;
+      if (current.annualPeriod) {
+        const { from, to, relief } = current.annualPeriod;
+        Object.assign(this.facts, { from, to, relief });
+      }
       this.invalidate();
       this.filingTarget.set(null);
     });
@@ -154,6 +168,7 @@ export class FlatRateTaxPage {
       this.preview.set(null);
       this.preview.set(await this.api.post<Preview>(this.path(year) + '/preview', {
         ...this.facts,
+        holderIncomeEur: decimalInput(this.facts.holderIncomeEur ?? '') || null,
         cashEur: decimalInput(this.facts.cashEur),
         nonCashEur: decimalInput(this.facts.nonCashEur),
         paidTaxEur: decimalInput(this.facts.paidTaxEur),
@@ -167,11 +182,19 @@ export class FlatRateTaxPage {
       const preview = this.preview();
       if (!preview || !this.reportId) return;
       const report = await this.api.post<Report>(this.path(year) + '/reports', {
-        id: this.reportId, facts: preview.facts, filer: this.filer,
+        id: this.reportId, correctsId: this.correctsId, facts: preview.facts, filer: this.filer,
       });
       this.updateReport(report);
       this.saved.set(report);
     });
+  }
+
+  correct(report: Report): void {
+    this.filer = { ...report.filer };
+    this.facts = { ...report.preview.facts, reliefEvidence: report.preview.facts.reliefEvidence ?? '', confirmed: false };
+    this.correctsId = report.id;
+    this.invalidate();
+    window.scrollTo(0, 0);
   }
 
   beginFiling(report: Report): void {

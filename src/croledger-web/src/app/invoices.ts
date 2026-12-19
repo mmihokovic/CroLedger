@@ -11,6 +11,7 @@ import { Locale } from './locale';
     <div class="page-head">
       <h1>{{ locale.t('invoices') }}</h1>
       <div class="actions">
+        @if (trade) { <a mat-stroked-button routerLink="/domestic">{{ locale.t('domesticTitle') }}</a> }
         <a mat-stroked-button [href]="exportUrl()">{{ locale.t('csv') }}</a>
         <a mat-flat-button routerLink="/invoices/new">{{ locale.t('newInvoice') }}</a>
       </div>
@@ -65,6 +66,7 @@ import { Locale } from './locale';
 })
 export class InvoicesPage {
   private readonly api = inject(Api);
+  readonly trade = this.api.session()?.form === 'obrt' && this.api.session()?.isAdmin;
   readonly locale = inject(Locale);
   readonly state = new RequestState();
   readonly data = signal<Page<InvoiceSummary> | null>(null);

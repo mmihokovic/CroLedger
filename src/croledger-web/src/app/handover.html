@@ -1,0 +1,93 @@
+<div class="page-head">
+  <h1>{{ locale.t('hoTitle') }} · {{ year }}</h1>
+  <a mat-stroked-button [routerLink]="['/taxes/conversion',year]">{{ locale.t('cvTitle') }}</a>
+  <a mat-stroked-button routerLink="/receipts" [queryParams]="{year:year}">{{ locale.t('limitsGo') }}</a>
+</div>
+@if (state.error(); as code) {
+  <p class="error" role="alert">{{ locale.error(code) }} <button mat-button (click)="load()">{{ locale.t('retry') }}</button></p>
+}
+@if (view(); as v) {
+  @if (v.versions.length) {
+    <section class="panel">
+      <h2>{{ locale.t('hoVersions') }}</h2>
+      @for (f of v.versions; track f.version) {
+        <div class="version">
+          <a mat-stroked-button [href]="'/api'+path+'/'+f.version">{{ locale.t('hoDownload') }} · v{{ f.version }}</a>
+          {{ locale.t(f.reviewed ? 'caseReview' : 'draft') }} · {{ locale.date(f.savedAt.slice(0,10)) }}
+          @if (f.source !== v.source) { <p class="notice">{{ locale.t('hoOld') }}</p> }
+          <small>SHA-256 · {{ f.digest }}</small>
+        </div>
+      }
+    </section>
+  }
+  @if (v.locked) { <p class="notice">{{ locale.t('caseLocked') }}</p> }
+  @if (!v.cutoff) { <p class="notice">{{ locale.t('hoNoDate') }}</p> }
+  @else {
+    <section class="panel">
+      <h2>{{ locale.t('caseBooks') }} · {{ locale.date(v.cutoff) }}</h2>
+      <p>{{ locale.t('hoInfo') }}</p>
+      <div class="metrics">
+        @for (k of [['hoPrior',v.collected],['hoDay',v.boundary],['hoAdvances',v.advances]]; track $index) {
+          <div class="metric"><span>{{ locale.t($index===0 ? 'hoPrior' : $index===1 ? 'hoDay' : 'hoAdvances') }}</span>
+            <strong>{{ locale.money(k[1],'EUR') }}</strong></div>
+        }
+      </div>
+      @if (v.blocked) { <p class="notice">{{ locale.t('hoDraftOnly') }}</p> }
+      <p>{{ locale.t('hoContents') }} @if (v.vat) { {{ locale.t('hoVat') }} }</p>
+      @if (v.warnings.length) {
+        <p>{{ locale.t('hoSources') }}</p>
+        @for (line of v.warnings; track $index) { <small>{{ line }}</small> }
+      }
+    </section>
+    @if (!v.locked) {
+      <p>{{ locale.t('hoItems') }}</p>
+      @for (side of ['in','out']; track side) {
+        <section class="panel">
+          <h2>{{ locale.t(side === 'in' ? 'hoIn' : 'hoOut') }}</h2>
+          @for (r of notes.items; track r.key; let i = $index) {
+            @if (r.side === side) {
+              <details [open]="manual(r)">
+                <summary>{{ r.number }} · {{ r.partner }} · {{ locale.t('hoOpen') }} {{ open(r) }}</summary>
+                <div class="form-grid" (input)="reset()">
+                  <label>{{ locale.t('limitsNumber') }}<input required [readOnly]="!manual(r)" [(ngModel)]="r.number"></label>
+                  <label>{{ locale.t('hoPartner') }}<input required [readOnly]="!manual(r)" [(ngModel)]="r.partner"></label>
+                  <label>{{ locale.t('hoIssued') }}<input type="date" [readOnly]="!manual(r)" [(ngModel)]="r.issued"></label>
+                  @if (side === 'out') {
+                    <label>{{ locale.t('hoReceived') }}
+                      <input type="date" [min]="r.issued" [readOnly]="!manual(r)" [(ngModel)]="r.receivedOn">
+                      @if (!validReceipt(r,v)) { <small class="notice">{{ locale.t('handoverReceived') }}</small> }
+                    </label>
+                  }
+                  <label>{{ locale.t('hoDue') }}<input type="date" [readOnly]="!manual(r)" [(ngModel)]="r.due"></label>
+                  <label>{{ locale.t('currency') }}<select [disabled]="!manual(r)" [(ngModel)]="r.currency"><option>EUR</option><option>GBP</option><option>USD</option></select></label>
+                  <label>{{ locale.t('hoOriginal') }}<input inputmode="decimal" [readOnly]="!manual(r)" [(ngModel)]="r.original"></label>
+                  <label>{{ locale.t('hoPaid') }}<input inputmode="decimal" [(ngModel)]="r.paid"></label>
+                  <label>{{ locale.t('hoCredits') }}<input inputmode="decimal" [(ngModel)]="r.credits"></label>
+                  <label>{{ locale.t('hoProof') }}<input maxlength="500" [(ngModel)]="r.evidence"></label>
+                  @if (manual(r)) { <button mat-button (click)="notes.items.splice(i,1); reset()">{{ locale.t('limitsRemove') }}</button> }
+                </div>
+              </details>
+            }
+          }
+          <button mat-stroked-button (click)="add(side)">{{ locale.t('hoAdd') }}</button>
+        </section>
+      }
+      <section class="panel">
+        <h2>{{ locale.t('hoNotes') }}</h2>
+        <div class="form-grid" (input)="reset()">
+          @for (field of fields; track field[0]) {
+            <label>{{ locale.t(field[1]) }}<textarea rows="3" maxlength="1000" [(ngModel)]="notes[field[0]]"></textarea></label>
+          }
+        </div>
+        <label class="check"><input type="checkbox" [(ngModel)]="notes.customers">{{ locale.t('hoCustomers') }}</label>
+        <label class="check"><input type="checkbox" [(ngModel)]="notes.suppliers">{{ locale.t('hoSuppliers') }}</label>
+        <label class="check"><input type="checkbox" [(ngModel)]="notes.boundary">{{ locale.t('hoBoundary') }}</label>
+        @if (state.error(); as err) { <p class="error" role="alert">{{ locale.error(err) }}</p> }
+        <div class="actions">
+          <button mat-stroked-button [disabled]="state.busy()" (click)="save(v,false)">{{ locale.t('hoDraft') }}</button>
+          <button mat-flat-button [disabled]="state.busy() || !ready(v)" (click)="save(v,true)">{{ locale.t('hoReviewed') }}</button>
+        </div>
+      </section>
+    }
+  }
+}

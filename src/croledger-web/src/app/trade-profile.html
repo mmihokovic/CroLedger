@@ -1,0 +1,125 @@
+<div class="page-head">
+  <h1>{{ locale.t('tradeTitle') }}</h1>
+  <a mat-stroked-button routerLink="/taxes">{{ locale.t('taxes') }}</a>
+</div>
+@if (!ready() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+@if (ready()) {
+  <p class="muted">{{ locale.t('tradeGuide') }}</p>
+  <form #form="ngForm" (ngSubmit)="save()">
+    <fieldset [disabled]="state.busy()">
+      <div (input)="change()" (change)="change()">
+        @for (p of periods; track p; let i = $index) {
+          <section class="panel" [ngModelGroup]="'period' + i">
+            <div class="page-head">
+              <h2>{{ i + 1 }} · {{ locale.t(regimes[p.regime]) }}</h2>
+              @if (periods.length > 1) {
+                <button mat-stroked-button type="button" (click)="periods.splice(i, 1); change()">{{ locale.t('tradeRemove') }}</button>
+              }
+            </div>
+            <div class="form-grid">
+              <label>{{ locale.t('tradeFrom') }}<input required type="date" name="from" [(ngModel)]="p.from"></label>
+              <label>{{ locale.t('tradeTo') }}<input required type="date" name="to" [(ngModel)]="p.to"></label>
+              <label>{{ locale.t('tradeRegime') }}
+                <select required name="regime" [(ngModel)]="p.regime">
+                  <option value="flatRate">{{ locale.t('tradeFlat') }}</option>
+                  <option value="income">{{ locale.t('tradeIncome') }}</option>
+                  <option value="profit">{{ locale.t('tradeProfit') }}</option>
+                </select>
+              </label>
+              <label>{{ locale.t('tradeState') }}
+                <select required name="state" [(ngModel)]="p.state">
+                  <option value="active">{{ locale.t('tradeActive') }}</option>
+                  <option value="seasonal">{{ locale.t('tradeSeasonal') }}</option>
+                  <option value="suspended">{{ locale.t('tradeSuspended') }}</option>
+                  <option value="closed">{{ locale.t('tradeClosed') }}</option>
+                </select>
+              </label>
+              <label>{{ locale.t('tradeInsuranceLabel') }}
+                <select required name="insurance" [(ngModel)]="p.insurance">
+                  <option value="">{{ locale.t('unknown') }}</option>
+                  <option value="mainActivity">{{ locale.t('contributionMain') }}</option>
+                  <option value="otherActivity">{{ locale.t('contributionOther') }}</option>
+                  <option value="none">{{ locale.t('tradeNone') }}</option>
+                </select>
+              </label>
+              <label>{{ locale.t('vatStatus') }}
+                <select required name="vatStatus" [(ngModel)]="p.vatStatus">
+                  <option value="">{{ locale.t('unknown') }}</option>
+                  <option value="outsideRegister">{{ locale.t('outsideRegister') }}</option>
+                  <option value="registered">{{ locale.t('registered') }}</option>
+                </select>
+              </label>
+              <label>{{ locale.t('supplierVatIdentifier') }}<input name="vatIdentifier" maxlength="13" [(ngModel)]="p.vatIdentifier"></label>
+              <label>{{ locale.t('posdReliefOption') }}
+                <select name="relief" [(ngModel)]="p.relief">
+                  <option value="none">{{ locale.t('posdNoRelief') }}</option>
+                  <option value="vukovar">{{ locale.t('posdVukovar') }}</option>
+                  <option value="assistedArea">{{ locale.t('posdAssisted') }}</option>
+                  <option value="firstGroupIsland">{{ locale.t('posdIsland') }}</option>
+                </select>
+              </label>
+              <label>{{ locale.t('tradeActivities') }}<input name="activities" required maxlength="500" [(ngModel)]="p.activities"></label>
+              <label>{{ locale.t('tradeUnits') }}<input name="units" required maxlength="500" [(ngModel)]="p.units"></label>
+              <label>{{ locale.t('tradeResidence') }}<input name="residence" required maxlength="500" [(ngModel)]="p.residence"></label>
+              <label>{{ locale.t('tradeEvidence') }}<input name="evidence" required maxlength="500" [(ngModel)]="p.evidence"></label>
+            </div>
+            <label class="check"><input type="checkbox" name="joint" [(ngModel)]="p.joint">{{ locale.t('tradeJoint') }}</label>
+          </section>
+        }
+        <button type="button" mat-stroked-button [disabled]="!periods.at(-1)?.to" (click)="add()">{{ locale.t('tradeAdd') }}</button>
+        <section class="panel">
+          <h2>{{ locale.t('tradePrior') }}</h2>
+          <p class="muted">{{ locale.t('tradePriorHelp') }}</p>
+          <div class="form-grid">
+            <label>{{ locale.t('tradeSource') }}
+              <select name="source" [(ngModel)]="prior.source">
+                <option value="archive">{{ locale.t('tradeArchive') }}</option>
+                <option value="external">{{ locale.t('tradeExternal') }}</option>
+                <option value="notRetrieved">{{ locale.t('tradeNotRetrieved') }}</option>
+                <option value="assessment">{{ locale.t('tradeAssessment') }}</option>
+              </select>
+            </label>
+            @if (prior.source === 'external') {
+              <label>{{ locale.t('tradeReceipts') }}<input name="priorAmount" required inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" [(ngModel)]="prior.receiptsEur"></label>
+            }
+            @if (prior.source !== 'archive') {
+              <label>{{ locale.t('tradeEvidence') }}<input name="priorEvidence" required maxlength="250" [(ngModel)]="prior.evidence"></label>
+            }
+          </div>
+        </section>
+      </div>
+      @if (dashboard(); as current) {
+        <section class="panel">
+          <h2>{{ locale.t('outstanding') }}</h2>
+          @for (balance of current.balances; track balance.currency) {
+            <p>{{ locale.money(balance.outstanding, balance.currency) }}</p>
+          } @empty { <p class="muted">{{ locale.t('noOutstanding') }}</p> }
+          <div class="actions">
+            <a routerLink="/invoices" target="_blank" rel="noopener">{{ locale.t('invoices') }}</a>
+            <a routerLink="/receipts" target="_blank" rel="noopener">{{ locale.t('receipts') }}</a>
+          </div>
+        </section>
+      }
+      <label class="check"><input type="checkbox" name="reviewed" required [(ngModel)]="reviewed">{{ locale.t('tradeReview') }}</label>
+      @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+      <div class="actions">
+        <button type="submit" mat-flat-button [disabled]="form.invalid || !reviewed || state.busy()">{{ locale.t('save') }}</button>
+        @if (saved()) { <span role="status">{{ locale.t('saved') }}</span><a routerLink="/taxes">{{ locale.t('taxes') }}</a> }
+      </div>
+    </fieldset>
+  </form>
+  @if (history().length) {
+    <section class="panel history">
+      <h2>{{ locale.t('tradeHistory') }}</h2>
+      @for (r of history(); track r.version) {
+        <details>
+          <summary>#{{ r.version }} · {{ locale.date(r.savedAt.slice(0, 10)) }} · {{ r.actor }}</summary>
+          @for (p of r.timeline.periods; track p) {
+            <p>{{ locale.date(p.from) }} – {{ locale.date(p.to) }} · {{ locale.t(regimes[p.regime]) }} · {{ p.activities }} · {{ p.units }} · {{ p.residence }} · {{ p.evidence }}</p>
+          }
+          @if (r.timeline.prior2026; as prior) { <p>{{ prior.evidence }} {{ prior.receiptsEur }}</p> }
+        </details>
+      }
+    </section>
+  }
+}

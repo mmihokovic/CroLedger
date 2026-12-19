@@ -3,6 +3,8 @@
   <a mat-stroked-button routerLink="/receipts">{{ locale.t('receipts') }}</a>
 </div>
 
+@if (loadedYear(); as year) { <app-limits [year]="year" [revision]="rows()" [compact]="true" /> }
+
 <section class="panel">
   <h2>{{ locale.t('revolutImport') }}</h2>
   <p class="muted">{{ locale.t('revolutImportHelp') }}</p>

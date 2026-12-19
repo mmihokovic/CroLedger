@@ -1,0 +1,172 @@
+@if (error(); as code) {
+  @if (code !== 'profileRequired') {
+    <p class="notice">{{ locale.t('limitsNotAvailable') }} {{ locale.error(code) }}
+      <button type="button" mat-button (click)="refresh()">{{ locale.t('retry') }}</button>
+    </p>
+  }
+}
+@if (data(); as v) {
+  @if (carryOver()) {
+    @if (unresolved(v).length) {
+      <section class="panel">
+        <a routerLink="/receipts" [queryParams]="{year:v.year}">{{ locale.t('casePrevious') }} · {{ v.year }}</a>
+        <app-transition [view]="v.transition" [locked]="v.locked" [today]="v.checkedAt.slice(0,10)"
+          [compact]="true" [complete]="v.complete" />
+      </section>
+    }
+  } @else if (show(v)) {
+    <section class="panel" aria-labelledby="limits-title">
+      <div class="heading">
+        <h2 id="limits-title">{{ locale.t('limitsTitle') }} · {{ v.year }}</h2>
+        <small>{{ locale.t('limitsTime') }} · {{ locale.date(v.checkedAt.slice(0,10)) }} {{ v.checkedAt.slice(11,16) }} {{ locale.t('limitsClock') }}</small>
+      </div>
+      @if (v.scope === 'unknown') {
+        <p class="notice">{{ locale.t('limitsSetup') }} <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a></p>
+      }
+      @if (v.scope === 'other') { <p>{{ locale.t('limitsOther') }}</p> }
+      @let r = v.receipts;
+      @let vat = v.vat;
+      <div class="columns">
+        @if (v.scope !== 'other') {
+          <div class="reading" [class]="r.status">
+            <h3>{{ locale.t('limitsReceipt') }}</h3>
+            <small>{{ locale.t('limitsAsOf') }} {{ locale.date(v.asOf) }}</small>
+            <p class="amount"><strong>{{ amount(r.totalEur) }}</strong> <small>/ {{ amount(r.limitEur) }}</small></p>
+            <progress [attr.aria-label]="locale.t('limitsReceipt')" [attr.max]="r.limitEur" [attr.value]="r.totalEur"></progress>
+            <p class="label" aria-live="polite">{{ locale.t(labels[r.status]) }} ·
+              {{ locale.t(r.exceededOn ? 'limitsOver' : 'limitsLeft') }} {{ amount(r.exceededOn ? r.excessEur : r.remainingEur) }}</p>
+            @if (r.exceededOn) {
+              <p>{{ locale.t('limitsDay') }} · <strong>{{ locale.date(r.exceededOn) }}</strong></p>
+              <p>{{ locale.t('limitsReceiptHelp') }}</p>
+              <details>
+                <summary>{{ locale.t('limitsSource') }}</summary>
+                <p>{{ locale.t('limitsBefore') }} · {{ amount(r.beforeEur!) }}<br>{{ locale.t('limitsOn') }} · {{ amount(r.dayEur!) }}</p>
+                @for (row of v.crossingDay; track row.id) {
+                  <p>
+                    @if (row.invoiceId) { <a [routerLink]="['/invoices',row.invoiceId]">{{ row.number }}</a> }
+                    @else { <strong>{{ row.number }}</strong> }
+                    · {{ row.reference }} · {{ locale.money(row.amount,row.currency) }}
+                    @if (row.currency !== 'EUR') { × {{ row.euroPerUnit }} = {{ amount(row.euroAmount) }} · {{ locale.date(row.rateDate) }} }
+                  </p>
+                }
+              </details>
+            }
+            <small>{{ locale.t('limitsCount') }} · {{ v.receiptCount }}
+              @if (v.lastReceipt) { · {{ locale.t('limitsLast') }} {{ locale.date(v.lastReceipt) }} }
+            </small>
+          </div>
+        }
+        <div class="reading" [class]="vat.exceededOn || above(v.annualEstimate,vat.limitEur) ? 'exceeded' : vatRisk(v) && vat.status === 'below' ? 'near' : vat.status">
+          <h3>{{ locale.t('limitsVat') }}</h3>
+          @if (v.complete) { <small>{{ locale.t('limitsConfirmed') }} · {{ locale.date(v.asOf) }}</small> }
+          @if (!v.complete && v.version) { <small>{{ locale.t('limitsTotals') }}</small> }
+          <p class="amount"><strong>{{ v.version || v.complete ? amount(vat.totalEur) : '—' }}</strong> <small>/ {{ amount(vat.limitEur) }}</small></p>
+          @if (v.complete) {
+            <progress [attr.aria-label]="locale.t('limitsVat')" [attr.max]="vat.limitEur" [attr.value]="vat.totalEur"></progress>
+            <p class="label">{{ locale.t(labels[vat.status]) }} ·
+              {{ locale.t(vat.status === 'exceeded' ? 'limitsOver' : 'limitsLeft') }}
+              {{ amount(vat.status === 'exceeded' ? vat.excessEur : vat.remainingEur) }}</p>
+            @if (vat.exceededOn) { <p>{{ locale.t('limitsDay') }} · <strong>{{ locale.date(vat.exceededOn) }}</strong></p> }
+          } @else {
+            <p class="label">{{ locale.t('limitsUnknown') }}</p>
+            @if (v.through) { <p>{{ locale.t('limitsOld') }}</p> }
+            @if (pending(v)) {
+              <p>{{ locale.t('limitsUnreviewed') }} · {{ pending(v) }}<br>{{ locale.t('limitsPossible') }} · {{ amount(v.provisionalEur) }}</p>
+            }
+            @if (v.version) { <small>{{ locale.t('limitsPartial') }}</small> }
+            @else { <small>{{ locale.t('limitsNoReview') }}</small> }
+          }
+          @if (v.annualEstimate !== null && (!v.complete || differs(v.annualEstimate,vat.totalEur))) {
+            <p>{{ locale.t('limitsAnnual') }} · {{ amount(v.annualEstimate) }}<br><small>{{ locale.t('limitsAggregate') }}</small></p>
+          }
+          @if (vatRisk(v) && !vat.exceededOn) {
+            <p class="label">{{ locale.t('limitsPossibleRisk') }}</p>
+          }
+          @if (vat.exceededOn || above(v.annualEstimate,vat.limitEur) || above(v.provisionalEur,vat.limitEur)) {
+            <p class="label" aria-live="polite">{{ locale.t('limitsVatHelp') }}</p>
+            @if (vat.exceededOn && vat.status !== 'exceeded') { <p>{{ locale.t('limitsVatLater') }}</p> }
+          }
+          @if (v.through) { <p><small>{{ locale.t('limitsThrough') }} {{ locale.date(v.through) }} · {{ locale.t('limitsVersion') }} {{ v.version }}</small></p> }
+          @if (!v.locked && !editing() && !compact()) {
+            <button type="button" mat-stroked-button (click)="edit(v)">{{ locale.t('limitsReview') }}</button>
+          }
+        </div>
+      </div>
+      @if (!editing()) {
+        <app-transition [view]="v.transition" [locked]="v.locked" [today]="v.checkedAt.slice(0,10)"
+          [compact]="compact()" [complete]="v.complete" (updated)="refresh()" />
+      }
+      @if (compact()) {
+        <p class="links"><a routerLink="/receipts" [queryParams]="{year:v.year}">{{ locale.t('limitsGo') }}</a></p>
+      } @else {
+        @if (v.outstanding.length) {
+          <div class="notice">
+            <strong>{{ locale.t('limitsForecast') }}</strong>
+            @for (balance of v.outstanding; track balance.currency) {
+              <span> · {{ locale.money(balance.amount,balance.currency) }}</span>
+            }
+            @if (v.projectedEur !== null) {
+              <p>{{ locale.t('limitsProjected') }} · <strong>{{ amount(v.projectedEur) }}</strong></p>
+              @if (above(v.projectedEur,r.limitEur) && !r.exceededOn) { <p class="label">{{ locale.t('limitsForecastWarn') }}</p> }
+              <small>{{ locale.t('limitsFx') }}</small>
+            } @else { <p>{{ locale.t('limitsMissingRate') }}</p> }
+          </div>
+        }
+        <details>
+          <summary>{{ locale.t('limitsSource') }}</summary>
+          <p>{{ locale.t('limitsCoverage') }} {{ locale.t('limitsAlert90') }}</p>
+          <p>{{ locale.t('limitsPlace') }}</p>
+          <div class="links">
+            <a href="https://porezna-uprava.gov.hr/Propisi/Propis/pravilnik-o-pausalnom-oporezivanju-samostalnih-djelatnosti-redakcijski-procisceni-tekst/5" target="_blank" rel="noopener noreferrer">{{ locale.t('limitsLaw') }}</a>
+            <a href="https://narodne-novine.nn.hr/clanci/sluzbeni/full/2024_12_152_2508.html" target="_blank" rel="noopener noreferrer">{{ locale.t('limitsVatLaw') }}</a>
+          </div>
+          @if (v.evidence) { <p>{{ v.evidence }}</p> }
+          @for (row of v.lines; track row.source) {
+            <p>{{ locale.date(row.date) }} · {{ row.number }} · {{ amount(row.amountEur) }} ·
+              {{ locale.t(row.treatment === 'include' ? 'limitsInclude' : row.treatment === 'exclude' ? 'limitsExclude' : row.treatment === 'adjustment' ? 'limitsAdjust' : 'limitsUnknown') }} {{ row.note }}</p>
+          }
+        </details>
+      }
+      @if (saved()) { <p role="status" class="success">{{ locale.t('limitsSaved') }}</p> }
+      @if (editing()) {
+        <form class="editor" #editor="ngForm" (ngSubmit)="save(v)">
+          <h3>{{ locale.t('limitsReview') }} · {{ locale.date(v.asOf) }}</h3>
+          <p>{{ locale.t('limitsPrompt') }} {{ locale.t('limitsPlace') }}</p>
+          @for (l of lines; track l; let i = $index) {
+            <div class="form-grid">
+              <label>{{ locale.t('limitsNumber') }} · {{ manual(l) ? locale.t('limitsManual') : l.source.startsWith('ubl-') ? 'UBL' : 'PDF' }}
+                <input required maxlength="100" [name]="'ref'+i" [readonly]="!manual(l)" [(ngModel)]="l.number" (ngModelChange)="checked=false">
+              </label>
+              <label>{{ locale.t('limitsDate') }}
+                <input required type="date" [min]="v.year+'-01-01'" [max]="v.asOf" [name]="'date'+i" [(ngModel)]="l.date" (ngModelChange)="checked=false">
+              </label>
+              <label>{{ locale.t('limitsAmount') }}
+                <input required inputmode="decimal" pattern="-?[0-9]+([.,][0-9]{1,2})?" [name]="'amount'+i" [(ngModel)]="l.amountEur" (ngModelChange)="checked=false">
+              </label>
+              <label>{{ locale.t('limitsTreatment') }}
+                <select required [name]="'treat'+i" [(ngModel)]="l.treatment" (ngModelChange)="checked=false">
+                  <option value="pending" disabled>{{ locale.t('limitsPending') }}</option>
+                  <option value="include">{{ locale.t('limitsInclude') }}</option>
+                  <option value="exclude">{{ locale.t('limitsExclude') }}</option>
+                  <option value="adjustment">{{ locale.t('limitsAdjust') }}</option>
+                </select>
+              </label>
+              <label>{{ locale.t('limitsReason') }}
+                <input maxlength="250" [required]="l.treatment==='exclude' || l.treatment==='adjustment'" [name]="'note'+i" [(ngModel)]="l.note" (ngModelChange)="checked=false">
+              </label>
+              @if (manual(l)) { <button mat-button type="button" (click)="lines.splice(i,1); checked=false">{{ locale.t('limitsRemove') }}</button> }
+            </div>
+          }
+          <button type="button" mat-stroked-button (click)="add(v)">{{ locale.t('limitsAdd') }}</button>
+          <label>{{ locale.t('limitsProof') }}<input required maxlength="500" name="evidence" [(ngModel)]="evidence" (ngModelChange)="checked=false"></label>
+          <label class="check"><input type="checkbox" name="reviewed" [(ngModel)]="checked">{{ locale.t(lines.length ? 'limitsAll' : 'limitsNone') }}</label>
+          @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+          <div class="actions">
+            <button type="submit" mat-flat-button [disabled]="editor.invalid || !checked || !classified() || state.busy()">{{ locale.t('limitsSave') }}</button>
+            <button type="button" mat-button [disabled]="state.busy()" (click)="editing.set(false); refresh()">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+}

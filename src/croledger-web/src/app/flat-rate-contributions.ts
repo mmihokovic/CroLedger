@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, decimalInput, RequestState } from './api';
+import type { TradeYear } from './trade-profile';
 import { Locale, Message } from './locale';
 
 type Pension = 'firstOnly' | 'firstAndSecond';
@@ -32,7 +33,11 @@ interface Period {
   balance: Amounts | null;
   recordedAt: string;
 }
-interface Year { year: number; fullMonthBasisEur: string | null; periods: Period[] }
+interface Year {
+  year: number; fullMonthBasisEur: string | null; periods: Period[]; profile: TradeYear;
+  basis: { source: string; receiptsEur: string | null; evidence: string | null; averageEur: string | null; coefficient: string | null };
+  expected: { month: number | null; days: number | null; basisEur: string | null; recorded: boolean }[];
+}
 interface Editor { id: string; expectedVersion: number; facts: Facts }
 
 const blankAmounts = (): Amounts => ({ pensionFirst: '', pensionSecond: '0', health: '' });
@@ -61,6 +66,10 @@ export class FlatRateContributionsPage {
   readonly editor = signal<Editor | null>(null);
   readonly estimate = signal<Estimate | null>(null);
   readonly years = [2027, 2026, 2025];
+  readonly sources: Record<string, Message> = {
+    archive: 'tradeArchive', unknown: 'tradeMissing', external: 'tradeExternal',
+    assessment: 'tradeAssessment', review: 'tradeReviewFilings', notRetrieved: 'tradeNotRetrieved',
+  };
   readonly months = Array.from({ length: 12 }, (_, index) => index + 1);
   readonly today = this.api.session()?.today ?? '';
   readonly components: { key: keyof Amounts; label: Message }[] = [
@@ -94,7 +103,8 @@ export class FlatRateContributionsPage {
     const facts: Facts = current ? structuredClone(current.facts) : {
       calculation: {
         month, insurance: month === null ? 'otherActivity' : 'mainActivity',
-        pension: '', basisEur: month !== null ? view.fullMonthBasisEur ?? '' : '',
+        pension: '', basisEur: view.expected.find(row => row.month === month)?.basisEur ??
+          (month !== null && view.profile.demoDefault ? view.fullMonthBasisEur ?? '' : ''),
       },
       dueOn: '', evidence: '', assessed: blankAmounts(), settlement: null,
     };

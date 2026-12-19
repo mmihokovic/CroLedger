@@ -23,6 +23,7 @@ export class App {
     this.api.session()?.form === 'jdoo' ? { label: 'companyBooks', path: '/company' } : { label: 'receipts', path: '/receipts' },
     ...(this.api.session()?.form === 'obrt' && this.api.session()?.isAdmin
       ? [{ label: 'taxes' as const, path: '/taxes' }] : []),
+    ...(this.api.session()?.isAdmin ? [{ label: 'clifMenu' as const, path: '/imports' }] : []),
     { label: 'settings', path: '/settings' },
   ]);
 

@@ -9,7 +9,7 @@ using PdfSharp.Fonts;
 
 namespace CroLedger.Infrastructure;
 
-public sealed class InvoicePdf : IInvoicePdf
+public sealed partial class InvoicePdf : IInvoicePdf
 {
     static InvoicePdf()
     {

@@ -1,16 +1,24 @@
 <div class="page-head">
   <h1>{{ locale.t('taxes') }}</h1>
   <div class="actions">
+    @if (data()?.year === 2026) {
+      <a mat-stroked-button routerLink="/taxes/close">{{ locale.t('closeTitle') }}</a>
+    }
+    <a mat-stroked-button routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
     <a mat-flat-button routerLink="/taxes/calendar" [queryParams]="{ year: data()?.year ?? year }">{{ locale.t('calendar') }}</a>
-    <a mat-stroked-button routerLink="/taxes/settlement" [queryParams]="{ year: data()?.year ?? year }">{{ locale.t('posdSettlement') }}</a>
-    <a mat-stroked-button routerLink="/taxes/advances">{{ locale.t('advances') }}</a>
-    <a mat-stroked-button routerLink="/taxes/contributions">{{ locale.t('contributions') }}</a>
+    @if (data()?.profile?.hasFlatRate && data()?.year !== 2027) {
+      <a mat-stroked-button routerLink="/taxes/settlement" [queryParams]="{ year: data()?.year ?? year }">{{ locale.t('posdSettlement') }}</a>
+    }
+    @if (data()?.profile?.hasFlatRate) {
+      <a mat-stroked-button routerLink="/taxes/advances" [queryParams]="{ year: data()?.year }">{{ locale.t('advances') }}</a>
+      <a mat-stroked-button routerLink="/taxes/contributions" [queryParams]="{ year: data()?.year }">{{ locale.t('contributions') }}</a>
+    }
     <a mat-stroked-button href="https://e-porezna.porezna-uprava.hr/" target="_blank" rel="noopener noreferrer">ePorezna</a>
   </div>
 </div>
 
 <section class="panel">
-  <h2>{{ locale.t('posdTitle') }}</h2>
+  <h2>{{ locale.t(data()?.profile?.hasFlatRate ? 'posdTitle' : 'tradeTitle') }}</h2>
   <form class="filters" (ngSubmit)="load()">
     <label>{{ locale.t('year') }}
       <select name="year" [(ngModel)]="year">
@@ -21,6 +29,17 @@
   </form>
   @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
   @if (data(); as view) {
+    @if (view.profile.demoDefault) { <p class="muted">{{ locale.t('tradeDefault') }}</p> }
+    @for (period of view.profile.periods; track period.from) {
+      <p><strong>{{ locale.t(regimes[period.regime]) }}</strong> · {{ locale.date(period.from) }} – {{ locale.date(period.to) }}</p>
+    }
+    @if (!view.profile.demoDefault && !view.annualPeriod) {
+      <p class="notice">{{ locale.t(view.profile.hasFlatRate ? 'tradeAnnual' : 'tradeUnavailable') }}
+        @if (view.profile.periods.length && !view.profile.hasFlatRate) { {{ locale.t('tradeOther') }} }
+        <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+      </p>
+    } @else {
+    @if (view.year === 2027) { <p class="notice">{{ locale.t('tradeEstimateOnly') }}</p> }
     <p class="actions">
       <a routerLink="/receipts">{{ locale.t('receipts') }} · {{ view.year }}</a>
       <span>{{ locale.t('kprCash') }} <strong>{{ locale.money(view.recordedCashEur, 'EUR') }}</strong></span>
@@ -29,6 +48,10 @@
     </p>
     <p class="muted">{{ locale.t('posdReconcileHelp') }}</p>
 
+    @if (correctsId) {
+      <p class="notice">{{ locale.t('closeOriginal') }} · {{ correctsId }}
+        <button mat-stroked-button type="button" (click)="load()">{{ locale.t('cancel') }}</button></p>
+    }
     <form #factsForm="ngForm" (ngSubmit)="calculate(view.year)" (input)="invalidate()" (change)="invalidate()">
       <fieldset [disabled]="state.busy()">
         <legend>{{ locale.t('posdFacts') }} · {{ view.year }}</legend>
@@ -48,6 +71,15 @@
           <label>{{ locale.t('posdKprEvidence') }}
             <input name="kprEvidence" type="text" required maxlength="250" [(ngModel)]="facts.kprEvidence">
           </label>
+          @if (view.annualPeriod?.joint) {
+            <p class="notice">{{ locale.t('closeJoint') }} <a routerLink="/taxes/close">PO-SD-Z</a></p>
+            <label>{{ locale.t('holderIncome') }}
+              <input name="holderIncomeEur" inputmode="decimal" required [(ngModel)]="facts.holderIncomeEur">
+            </label>
+            <label>{{ locale.t('jointRuling') }}
+              <input name="decisionEvidence" required maxlength="250" [(ngModel)]="facts.decisionEvidence">
+            </label>
+          }
           <label>{{ locale.t('posdPaid') }}
             <input name="paidTaxEur" type="text" inputmode="decimal" required pattern="[0-9]+([.,][0-9]{1,2})?"
               [readOnly]="facts.advancePaymentsVersion !== null" [(ngModel)]="facts.paidTaxEur">
@@ -84,6 +116,7 @@
         <button mat-flat-button type="submit" [disabled]="factsForm.invalid || state.busy()">{{ locale.t('posdCalculate') }}</button>
       </fieldset>
     </form>
+    }
   }
 </section>
 
@@ -125,7 +158,7 @@
           </fieldset>
         </form>
       } @else {
-        <p>{{ locale.t('posdPeriodOpen') }}</p>
+        <p>{{ locale.t(view.year === 2027 ? 'tradeEstimateOnly' : 'posdPeriodOpen') }}</p>
       }
     </section>
   }
@@ -157,7 +190,9 @@
                 </td>
                 <td><a mat-stroked-button [href]="'/api' + reportPath(report) + '/xml'">{{ locale.t('posdDownload') }}</a></td>
                 <td>
+                  @if (report.correctsId) { <small>{{ locale.t('closeOriginal') }} · {{ report.correctsId }}</small> }
                   @if (report.filing; as filing) {
+                    <button mat-stroked-button type="button" (click)="correct(report)">{{ locale.t('closeCorrect') }}</button>
                     <a mat-stroked-button [href]="'/api' + reportPath(report) + '/filing'">
                       {{ locale.date(filing.filedOn) }} · {{ filing.reference }}
                     </a>

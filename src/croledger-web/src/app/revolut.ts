@@ -1,3 +1,4 @@
+import { LimitsPanel } from './limits';
 import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -33,7 +34,7 @@ interface Match {
 }
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink],
+  imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink],
   templateUrl: './revolut.html',
 })
 export class RevolutPage {

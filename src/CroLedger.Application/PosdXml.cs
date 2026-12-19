@@ -22,6 +22,7 @@ public static class PosdXml
     {
         var facts = preview.Facts;
         var amounts = preview.Amounts;
+        var joint = preview.JointDigest is not null;
         var root = Node("ObrazacPOSD", new XAttribute("verzijaSheme", "1.0"),
             new XElement(Meta + "Metapodaci",
                 Metadata("Naslov", "title", "Izvješće o paušalnom dohotku i uplaćenom paušalnom porezu na dohodak"),
@@ -46,13 +47,14 @@ public static class PosdXml
             Node("Tijelo",
                 Node("PrivremenaObustavaCijeluGodinu", "NE"),
                 Node("PrestanakIzlazakIzObrtaPrijePocetkaSezone", "NE"),
-                Node("RazdobljePojedinacneDjelatnosti", Period(facts.From, facts.To)),
-                Node("PodaciOPrimicima", Amount("PrimiciUGotovini", facts.CashEur),
-                    Amount("PrimiciBezGotovine", facts.NonCashEur), Amount("Ukupno", facts.CashEur + facts.NonCashEur)),
-                Node("GodisnjiDohodakOdPojedinacneDjelatnosti", Amount("GodisnjiDohodak", amounts.TaxBaseEur),
-                    Node("BrojMjeseciObavljanjaDjelatnosti", amounts.ActiveMonths)),
-                Node("GodisnjiDohodakOdZajednickeDjelatnosti", Amount("GodisnjiDohodak", 0m),
-                    Node("BrojMjeseciObavljanjaDjelatnosti", 0)),
+                Node(joint ? "RazdobljeZajednickeDjelatnosti" : "RazdobljePojedinacneDjelatnosti", (preview.Periods is { Length: > 0 } ranges ? ranges :
+                    new ActivityRange[] { new(facts.From, facts.To) }).Select(p => Period(p.From, p.To))),
+                Node("PodaciOPrimicima", Amount("PrimiciUGotovini", joint ? 0m : facts.CashEur),
+                    Amount("PrimiciBezGotovine", joint ? 0m : facts.NonCashEur), Amount("Ukupno", joint ? 0m : facts.CashEur + facts.NonCashEur)),
+                Node("GodisnjiDohodakOdPojedinacneDjelatnosti", Amount("GodisnjiDohodak", joint ? 0m : amounts.TaxBaseEur),
+                    Node("BrojMjeseciObavljanjaDjelatnosti", joint ? 0 : amounts.ActiveMonths)),
+                Node("GodisnjiDohodakOdZajednickeDjelatnosti", Amount("GodisnjiDohodak", joint ? amounts.TaxBaseEur : 0m),
+                    Node("BrojMjeseciObavljanjaDjelatnosti", joint ? amounts.ActiveMonths : 0)),
                 Amount("UkupniGodisnjiDohodak", amounts.TaxBaseEur),
                 Node("ObracunPorezaIPrireza",
                     Amount("ObvezaPoreza", amounts.GrossTaxEur), Node("ProsjecnaStopa", "0.000"), Amount("Prirez", 0m),

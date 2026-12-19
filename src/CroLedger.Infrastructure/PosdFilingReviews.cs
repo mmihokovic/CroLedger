@@ -52,6 +52,7 @@ public sealed partial class FlatRateTaxPayments
             RecordedAt = clock.Now, RecordedBy = actor
         };
         db.PosdFilingReviews.Add(record);
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return FilingReview(record);
@@ -73,7 +74,7 @@ public sealed partial class FlatRateTaxPayments
     private IQueryable<PosdFilingReviewRecord> FilingReviews(int year) =>
         db.PosdFilingReviews.AsNoTracking().Where(row => row.Year == year).OrderByDescending(row => row.Version);
 
-    private static PosdFilingReviewRecord? ActiveFilingReview(IReadOnlyList<PosdReport> filings, PosdFilingReviewRecord? latest) =>
+    internal static PosdFilingReviewRecord? ActiveFilingReview(IReadOnlyList<PosdReport> filings, PosdFilingReviewRecord? latest) =>
         latest is not null && MatchesFilings(filings, latest.ReviewedReportIds) ? latest : null;
 
     private static bool MatchesFilings(IReadOnlyList<PosdReport> filings, IReadOnlyList<Guid> reviewed) =>

@@ -12,7 +12,8 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
     {
         FlatRateTax.ValidateYear(year);
         await directory.RequireObrt(ct);
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        await using var tx = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct) : null;
         var filings = await FlatRateTaxReports.FiledForYear(db, year, ct);
         if (filings.Count == 0)
             return new(year, [], null, []);
@@ -35,7 +36,7 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
             return new PosdSettlement(report.Id, report.Filing!.FiledOn, report.Filing.Reference, due, paid, outstanding, entries,
                 report.Preview.Amounts.OverpaidEur, credit);
         }).ToArray();
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         var active = ActiveFilingReview(filings, reviews.FirstOrDefault());
         return new(year, settlements, active is null ? null : FilingReview(active), reviews.Select(FilingReview).ToArray());
     }
@@ -70,6 +71,7 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await directory.RequireObrtProfile(ct);
+        if (quarter is { } q) await directory.RequireQuarter(year, q, ct);
         var existing = await db.TaxPayments.AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.Id, ct);
         if (existing is not null)
         {
@@ -95,6 +97,7 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
             BankReference = bankReference, RecordedAt = clock.Now, RecordedBy = actor
         };
         db.TaxPayments.Add(record);
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return View(record);
@@ -129,6 +132,7 @@ public sealed partial class FlatRateTaxPayments(CroLedgerDb db, BusinessDirector
         }
 
         record.CorrectionJson = JsonSerializer.Serialize(new FlatRateTaxPaymentCorrection(input.Id, reason, clock.Now, actor));
+        await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return record;

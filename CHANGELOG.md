@@ -1,0 +1,33 @@
+# CroLedger changelog
+
+This log starts with the current development cycle. See the [implementation status](docs/implementation-status.md) for verification details and the [roadmap](docs/roadmap.md) for planned work.
+
+## Unreleased
+
+### Added
+
+- **Trade conversion (O03A.4).** Compare schedules, track provisional payments and carry forward reviewed balances on the same OIB. Explicit confirmation creates a protected profile revision and separates KPR from the working income register. Mixed-year final reporting remains blocked. [Usage](docs/obrti.md#prijelaz-i-knjige)
+
+- **Trade profiles and annual review.** Record dated activity periods, reconcile the 2026 books and retain the evidence for closing or reopening a year.
+- **Domestic invoices for trades.** Review domestic invoice routes, prepare and archive UBL documents and record evidence of externally fiscalised consumer sales.
+- **Historical import (O05.1–2).** Validate CLIF 1.0 files, inspect duplicate candidates and save import proposals separately from the books. See the [file specification](docs/requirements/clif.md).
+- **Threshold monitoring (O03A.1).** The dashboard, KPR and tax calendar distinguish collected receipts, projected collections and reviewed domestic VAT turnover. Alerts start at 90% and distinguish reaching the limit from exceeding it.
+- **Transition cases (O03A.2).** Review crossing-day amounts, exchange rates and sources, record VAT registration and track separate RPO and P-PDV deadlines. The case retains evidence of each filing stage and flags corrections after the underlying data changes. Open prior-year obligations remain visible on the dashboard and calendar. [Croatian instructions](docs/obrti.md#o03a-izlazak-iz-paušala)
+- **Accountant handover (O03A.3).** Prepare a draft or reviewed ZIP from the transition case. It includes Croatian PDF worksheets, separate outstanding receivables and payables, KPR evidence and a checksum manifest. [Usage](docs/obrti.md#paket-za-prijelaz)
+
+### Changed
+
+- The personal annual reminder no longer shares a label with the statutory threshold. The annual closing review checks a conflicting full-year domestic supply assessment.
+- Acknowledging a transition alert leaves the filing task open. Recording a filing or decision only updates local evidence. It does not submit a form or change the tax regime.
+
+- The handover schedules include a `Primljeno` column between issue and due dates. Supplier invoices require a receipt date before the transition for a reviewed export. Older archived ZIP files keep their original layout.
+
+### Fixed
+
+- A later VAT registration no longer reopens an earlier RPO decision based on receipts. A change to the original trigger still prompts a correction review.
+- Current and historical case details now link directly to the relevant domestic UBL and F1 records.
+
+### Upgrade notes
+
+- Back up PostgreSQL before upgrading. The development branch includes the EF Core migrations `TradeProfiles`, `TradeYearClose`, `TradeFiscalisation`, `ImportProposals`, `TradeSupplyReviews`, `TradeTransitionEvents` and `TradeHandovers`. The last three guard against downgrades that would discard saved reviews, case history or archived ZIP files.
+- After upgrading, review the selected year in KPR. Existing receipts can produce a proposed case on first read. Historical operator actions require manual evidence.

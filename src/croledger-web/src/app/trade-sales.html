@@ -1,0 +1,60 @@
+<div class="page-head">
+  <h1>{{ locale.t('tradeSaleTitle') }}</h1>
+  <div class="actions">
+    <a mat-stroked-button routerLink="/domestic">{{ locale.t('salesCompliance') }}</a>
+    <a mat-stroked-button routerLink="/receipts">{{ locale.t('receipts') }}</a>
+  </div>
+</div>
+@if (supplyAdded(); as added) {
+  <app-limits [year]="added.year" [revision]="added" [compact]="true" />
+}
+<p class="notice">{{ locale.t('tradeSaleInfo') }}</p>
+<p>{{ locale.t('tradeSaleHelp') }} {{ locale.t('tradeQrHint') }}</p>
+<section class="panel">
+  <form #entry="ngForm" (ngSubmit)="save(fileInput)">
+    <app-company-fields [fields]="fields" [values]="form" />
+    <div class="form-grid">
+      <label>{{ locale.t('tradeReturn') }}
+        <select name="refundOf" [(ngModel)]="form['refundOf']">
+          <option value="">—</option>
+          @for (row of rows(); track row.sale.id) {
+            @if (!row.sale.refundOf) { <option [value]="row.sale.id">{{ row.number }} · {{ locale.date(row.sale.issuedOn) }} · {{ row.sale.amount }} EUR</option> }
+          }
+        </select>
+      </label>
+      <label>PDF<input #fileInput type="file" accept=".pdf" (change)="upload($event)"></label>
+    </div>
+    <button mat-flat-button type="submit" [disabled]="!file || entry.invalid || state.busy()">{{ locale.t('save') }}</button>
+  </form>
+</section>
+@if (state.error(); as code) { <p role="alert" class="error">{{ locale.error(code) }}</p> }
+<section class="panel">
+  <h2>{{ locale.t('closeHistory') }}</h2>
+  @for (row of rows(); track row.sale.id) {
+    <details [open]="requested === row.sale.id">
+      <summary>{{ row.number }} · {{ locale.date(row.sale.issuedOn) }} · {{ locale.money(row.sale.amount,'EUR') }}
+        @if (row.retryBy && !row.confirmation) { · {{ locale.t('tradeRetryBy') }} {{ locale.date(row.retryBy) }} }
+      </summary>
+      <p>{{ row.sale.operatorCode }} · {{ row.sale.reference }} · {{ row.sale.id.slice(0,8) }}
+        <a [href]="'/api'+path+'/'+row.sale.id+'/pdf'">PDF</a></p>
+      @if (row.sale.zki) {
+        <p>ZKI · {{ row.sale.zki }} · JIR · {{ row.sale.jir || row.confirmation?.jir || '—' }}</p>
+        <p>QR · {{ row.sale.qr }}</p>
+      }
+      @if (row.confirmation; as c) { <p>{{ locale.t('tradeAfter') }} · {{ locale.date(c.confirmedOn) }} · {{ c.reference }}</p> }
+      @if (row.retryBy && !row.confirmation) {
+        @if (selected()?.sale?.id === row.sale.id) {
+          <form #proof="ngForm" (ngSubmit)="confirm(row)">
+            <div class="form-grid">
+              <label>JIR<input name="jir" required [(ngModel)]="confirmation.jir"></label>
+              <label>{{ locale.t('eventDate') }}<input type="date" name="date" required [(ngModel)]="confirmation.confirmedOn"></label>
+              <label>{{ locale.t('tradeProof') }}<input name="proof" required [(ngModel)]="confirmation.reference"></label>
+            </div>
+            <button mat-flat-button type="submit" [disabled]="proof.invalid || state.busy()">{{ locale.t('save') }}</button>
+          </form>
+        } @else { <button mat-stroked-button type="button" (click)="selected.set(row)">{{ locale.t('tradeAfter') }}</button> }
+      }
+      <small>SHA-256 · {{ row.digest }}</small>
+    </details>
+  }
+</section>

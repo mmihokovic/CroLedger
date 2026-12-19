@@ -45,6 +45,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
 
         if (invoice.Status != InvoiceStatus.Issued)
             throw new RuleViolation("paymentUnavailable", 409);
+        await db.RequireOpenYear(input.ReceivedOn.Year, ct);
         if (input.ReceivedOn < invoice.IssueDate || input.ReceivedOn > clock.Today)
             throw new RuleViolation("receivedOn");
         if (await db.Payments.AnyAsync(row => row.BankReference == reference && row.ReversalId == null &&
@@ -66,6 +67,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
             RevolutTransactionId = revolutTransactionId
         });
         await db.SaveChangesAsync(ct);
+        await new TurnoverMonitor(db, directory, this, clock).Observe(input.ReceivedOn.Year, "system", ct);
         await tx.CommitAsync(ct);
         return await Views(db, db.Payments.Where(row => row.Id == input.Id)).SingleAsync(ct);
     }
@@ -85,6 +87,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await directory.RequireObrt(ct);
+        await db.RequireOpenYear(year, ct);
         var threshold = await db.Thresholds.SingleOrDefaultAsync(row => row.Year == year, ct);
         if (threshold is null)
             db.Thresholds.Add(new() { Year = year, ThresholdEur = input.ThresholdEur });

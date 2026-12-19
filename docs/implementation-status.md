@@ -1,5 +1,77 @@
 # CroLedger implementation status
 
+## Confirmed profile change and working register
+
+O03A.4, checked locally on 19 December 2026. [Usage](obrti.md#prijelaz-i-knjige) · [Conversion](../src/CroLedger.Infrastructure/TradeConversions.cs) · [Boundary tests](../tests/CroLedger.UnitTests/ConversionTests.cs)
+
+- The handover scenario carries GBP 1,000 into the register. EUR 240 remains in the flat-rate assessment and EUR 1,200 belongs to the income period. A provisional EUR 120 payment reduces the EUR 300 payable to EUR 180. Replaying a request leaves both totals unchanged. An overpayment fails and a separate reversal restores the balance.
+- Edge at 390 px opened the page from the handover, recorded an expense and required a separate checkbox and decision reference before confirmation. The test used an isolated synthetic database. No external filing or account connection was involved.
+- The profile and opening snapshot are protected. A changed source requires reconciliation. An amended conversion, joint trade conversion, final mixed-year returns and full TO/KPI remain outside this release.
+
+## Accountant handover
+
+O03A.3, checked locally on 18 December 2026. [Usage](obrti.md#paket-za-prijelaz) · [API tests](../tests/CroLedger.IntegrationTests/HandoverTests.cs) · [Export](../src/CroLedger.Infrastructure/HandoverArchive.cs)
+
+- The PostgreSQL test issued a GBP 1,200 invoice, collected GBP 200 before the cutoff, GBP 100 on the day and GBP 900 afterwards. The opening receivable remained GBP 1,000. The same test checked supplier credit and partial payment, formula escaping, missing evidence, duplicate and stale requests, archive checksums and byte-identical download.
+- In Edge, the case opened the package editor, accepted a manual payable and produced two reviewed versions. The mobile view fit 390 px. Croatian and English download controls worked. The ZIP contained the conditional VAT draft. A subsequent GBP-only December crossing exported a draft with the boundary day separate and without a P-PDV worksheet. Earlier archived bytes were unchanged.
+- Inspected all three PDF layouts using the Windows PDF renderer and checked extracted text and file hashes. Release builds, TypeScript, 86 unit tests and 15 integration tests passed. EF found no pending changes after TradeHandovers. Tests used fictitious data only. Actual filing acceptance and the accounting treatment of the boundary day remain for operator verification.
+
+## Transition cases and deadlines
+
+O03A.2, checked locally on 18 December 2026. [Usage](obrti.md#o03a-izlazak-iz-paušala) · [Schedule tests](../tests/CroLedger.UnitTests/TransitionScheduleTests.cs) · [Workflow tests](../tests/CroLedger.IntegrationTests/TransitionCaseTests.cs)
+
+- In Edge, two supply reviews moved the domestic crossing from an F1 sale to a UBL invoice. Both links opened the corresponding archived document and the earlier F1 link remained in the history. The dashboard and calendar also linked back to an unresolved 2025 case.
+- The Edge check used a synthetic GBP receipt dated 14 October, followed by acknowledgement, review, filing, receipt and decision. The proposed RPO deadline was 22 October and the proposed start of bookkeeping was 1 November. Reversing the receipt left the earlier decision available for correction. The check covered the calendar, both languages and a 390 px viewport.
+- A separate registration dated 18 December proposed books from 18 December and advances from 1 January. The eighth day was 26 December with an office-day proposal of 28 December. The check also reopened a review and withdrew an incorrect registration entry.
+- Release builds, TypeScript, 86 unit tests and 14 PostgreSQL integration tests passed. EF reported no pending model changes after TradeTransitionEvents. No live documents were submitted. The package is available in O03A.3. Profile transfer remains planned.
+
+## In-year trade limits
+
+O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and usage](obrti.md#o03a-izlazak-iz-paušala) · [Rules](../src/CroLedger.Domain/TradeLimits.cs) · [Boundary tests](../tests/CroLedger.UnitTests/TradeLimitsTests.cs) · [API tests](../tests/CroLedger.IntegrationTests/TurnoverMonitorTests.cs)
+
+- The dashboard, KPR and calendar show effective receipts, a separate estimate for outstanding foreign invoices and the status of domestic VAT turnover. Review dated UBL, F1 and manual supplies explicitly. A change in the source documents or the covered date requires renewed confirmation. The panel does not submit forms or change the tax profile.
+- Edge exercised KPR posting at EUR 54,000, 60,000 and 60,000.01, the dashboard, KPR and calendar in both languages at 390 px, the domestic supply editor and selection of 2025. Reversals restored the starting receipt total. Adding one manual supply to reviewed F1 and UBL documents took VAT turnover to EUR 60,000.01 while receipts stayed at EUR 390.96.
+- PostgreSQL tests covered a backdated posting, reversals, excluded transfers, duplicate GBP posting, repeated Revolut matching, outstanding GBP, stale revisions, changed source documents, refunds and a change of day in Zagreb. The unit suite passed 84 cases and the integration suite passed 13. Release builds and TypeScript checks passed. EF found no pending changes after the TradeSupplyReviews migration.
+- O03A.4 supports a confirmed profile revision and provisional settlement register. Synthetic HTTP coverage checks split receipts, replay, stale requests, overpayment, reversal and archive integrity. Final mixed-year filing and closing are blocked. CLIF proposals do not create KPR entries. No live accounts or portal submissions were used.
+
+## CLIF import review
+
+O05.1 and O05.2, checked locally on 18 December 2026 with synthetic documents. [Specification and usage](requirements/clif.md) · [Reader tests](../tests/CroLedger.UnitTests/ClifTests.cs) · [API tests](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
+
+- The application embeds a versioned JSON schema and a two-record example. Ajv validated the schema and both examples independently. The embedded reader also checks document arithmetic, uncertain fields and proposed allocations against matching rows in the file.
+- Edge exercised the administrator's Import link, schema and example downloads, a one-penny error, explicit confirmation, byte-identical download, duplicate replay, changed transfer amount, filtering, English labels and the 390 px layout. The year-close fingerprint stayed unchanged. Previewing all nine sections after the small example showed seven new records and two duplicates. Increasing the proposed GBP 3,999 allocation to GBP 4,000 blocked confirmation. A 51-transfer example exercised pagination and kept identical amounts with distinct IDs separate.
+- Release builds passed for .NET and Angular, along with TypeScript checking, 78 unit tests and 12 PostgreSQL integration tests. EF found no pending model changes after the ImportProposals migration.
+- Database checks cover CSRF, taxpayer mismatch, stale preview, concurrent confirmations, conflicts, overlapping files and comparison with previously imported Revolut GBP transactions. Confirmation stores the uploaded JSON and proposal identities. Existing invoices, Revolut transactions and KPR stay unchanged.
+- O05.3 still needs the operator-approved transfer into historical records and preservation of original evidence. PDF and spreadsheet conversion, payment reconciliation and AI assistance are separate phases. The schema recognises d.o.o. for interchange. Current installations support trade and j.d.o.o. profiles. The browser test used the demo trade.
+
+## Domestic trade invoices
+
+Verified on 18 December 2026 with synthetic identities, local PostgreSQL and Edge. [O04 scope](obrti.md#o04-domaći-računi-i-fiskalizacija-za-oba-obrta) · [Workflow](requirements/tax.md#domestic-invoices-for-trades)
+
+- Edge exercised the year boundary outside the VAT register, intermediary XML intake, failure and retry, rejection, outbound preparation in a VAT-registered test period, XML download, separate exchange and issue evidence, and later JIR entry after a simulated connection outage. The close screen opened the invoice associated with a December KPR receipt. A failed collection report kept the 20 January 2027 deadline visible. A successful retry cleared the outstanding item.
+- [API tests](../tests/CroLedger.IntegrationTests/TradeFiscalTests.cs) cover access control, route selection, evidence retries, duplicate prevention, KPR linking, numbering gaps and excess refunds. [Unit tests](../tests/CroLedger.UnitTests/CompanyOperationsTests.cs) cover the issue-year KPD edition, document references and inconsistent prices, quantities and VAT.
+- Five synthetic documents passed UBL XSD and Croatian Schematron checks. CEN reported five warnings per document with no blocking errors. Four fiscalisation request bodies passed schema checks with a structural signature fixture in temporary copies. See [offline checks](compliance/fiscal-artifacts.md). The web application performs local checks on its supported subset. It does not run the full release validator on each upload.
+- Release checks passed all 65 unit and 11 PostgreSQL integration tests. Angular type checking and production build passed. EF reported no pending model changes. The test close was repeated with two UBL originals and one F1 test attachment. The ZIP checksum, internal CRC checks and all three archived SHA-256 digests matched. The test year was reopened.
+- External channel, intermediary and own access point are recorded choices. Exchange, signing, production receipts, conformity, direct F1 issuance and device failure recovery still require further work. The tests used no taxpayer credentials or live submissions.
+
+## 2026 year close
+
+Verified locally on 17 December 2026 using isolated synthetic data. [O03](obrti.md#o03-kpr-i-zatvaranje-2026) · [User workflow and limitations](requirements/tax.md#2026-closing)
+
+- Edge exercised the Taxes link, review, lock, ZIP download and reasoned reopen. At 390 px the page fit the viewport. An independent total short by EUR 0.01 and domestic turnover of EUR 60,000.01 produced distinct bank and VAT checks. Both pages of a 26-entry KPR PDF were inspected after rendering with Poppler. Cash and noncash each totalled EUR 130.13, combined EUR 260.26.
+- With June and July suspended, the test had ten activity months and a EUR 1,412.50 base. The 50% holder's confirmed EUR 706.25 yielded EUR 84.75 before advances. The interrupted PO-SD and holder PO-SD passed local XSD v3-0 checks. The PO-SD-Z passed v1-0 from the same official schema package. The joint review locked and reopened.
+- Release checks passed 61 unit tests and 10 PostgreSQL integration tests. Angular type checking and production build passed. EF reported no pending model changes. The [Revolut integration scenario](../tests/CroLedger.IntegrationTests/FlatRateTaxReportTests.cs) verifies exact bank and advance differences, the original filing and correction link, stale and concurrent close requests, refusal of reversals and new imports after locking, safe duplicate import, unchanged historical ZIP bytes and a January receipt against a December invoice. Both synthetic archives passed ZIP integrity checks. Archived invoice PDFs and PO-SD XMLs matched their recorded SHA-256 digests.
+- Actual statement and PKK reconciliation, portal import and validation, any submission and assessment decisions remain taxpayer actions. Original bank and PKK files are kept outside the annual archive.
+
+## Trade profiles and 2027 estimates
+
+Verified 17 December 2026 on synthetic data. [O01 and O02](obrti.md#o01-porezni-profil-obrta) · [Tax sources and limitations](requirements/tax.md#trade-profiles-and-the-2027-calculation)
+
+- The dated profile is available in Settings and Taxes. The new migration adds a revision table without rewriting old documents. The local profile requires explicit confirmation. An unconfigured demo retains the synthetic flat-rate flow. The income and profit profiles do not implement their separate books.
+- The mobile-width Edge check switched between income and flat-rate treatment, verified that income hid the PO-SD form and checked the 2027 tax of EUR 3,240 on EUR 55,000 of synthetic receipts. It showed twelve expected months and proposed EUR 1,083 per complete month from a separately evidenced preceding return. Croatian and English labels were exercised. An issued PDF and a 2026 PO-SD XML remained byte-identical after changing the 2027 regime.
+- Release checks passed 59 unit tests and 10 PostgreSQL integration tests. Coverage includes cent boundaries, overlapping dates, concurrent retries, stale revisions, unknown and non-flat regimes, prior-return selection, no-return evidence, partial insurance and a change to secondary activity. Angular type checking and production build passed. Compose started an isolated healthy demo. EF reported no pending model changes.
+- The current schema bundle still contains PO-SD v3-0. The 2027 calculation is an estimate. Official export for that year, the annual contribution order and the transitional deadline for 2026 require verification. No live filing or private taxpayer data was used.
+
 ## Repository assessment
 
 The workspace contained the implementation brief and no application code or Git metadata. The first milestone is an ordinary-invoicing vertical slice with a synthetic UK software-services customer, PostgreSQL persistence and a self-hosted web/API container.

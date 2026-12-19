@@ -4,6 +4,12 @@ CroLedger se razvija kao cjelovito računovodstveno rješenje otvorenog koda za 
 
 CroLedger is an open-source accounting project for Croatian flat-rate and other small sole traders, as well as small limited liability companies including j.d.o.o. and d.o.o. The current build covers general-rule cross-border B2B services, receipts in EUR, GBP and USD, and a j.d.o.o. ledger with domestic eInvoice preparation and intake. Foreign-currency invoices show the recorded EUR equivalent. VAT, payroll and annual close workpapers support review. [Product and compliance requirements](docs/compliance/requirements.md) · [Implementation status](docs/implementation-status.md)
 
+[Dnevnik promjena / Changelog](CHANGELOG.md) · [Pragovi i prijelaz na dohodaša](docs/obrti.md#o03a-izlazak-iz-paušala)
+
+**Uvoz podataka** · U izborniku **Uvoz** preuzmite [primjer CLIF 1.0](src/CroLedger.Application/Imports/example.json), pregledajte JSON i provjerite duplikate. Potvrda sprema prijedloge odvojeno od poslovnih knjiga.
+
+**Import** · Preview historical data, check duplicates and store proposals for later review. [File specification](docs/requirements/clif.md) · [JSON Schema](src/CroLedger.Application/Imports/clif-1.0.schema.json)
+
 ## CroLedger Community and CroLedger Cloud · Načini korištenja
 
 **CroLedger Community** runs on your own infrastructure with one taxpayer per installation, free of subscription and licence-key requirements. You manage deployment, upgrades and backups. Deploying Community in your own Azure subscription is a planned Bring Your Own Cloud option.

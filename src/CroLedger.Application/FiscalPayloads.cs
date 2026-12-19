@@ -13,6 +13,7 @@ public static partial class CroatianUbl
     {
         var root = Load(xml);
         var document = Read(root);
+        var credit = document.Kind == ElectronicKind.Credit;
         var seller = Require(root, Aggregate + "AccountingSupplierParty");
         var operatorId = Oib(Get(Require(seller, Aggregate + "SellerContact"), "ID"));
         var payment = root.Element(Aggregate + "PaymentMeans")?.Element(Aggregate + "PayeeFinancialAccount")?.Element(Basic + "ID")?.Value;
@@ -24,12 +25,15 @@ public static partial class CroatianUbl
 
         XElement F(string name, params object?[] values) => new(EFisk + name, values);
         var amounts = F("DokumentUkupanIznos", F("neto", linesTotal), F("iznosBezPdv", document.Net), F("pdv", document.Tax),
-            F("iznosSPdv", document.Payable), F("iznosKojiDospijevaZaPlacanje", document.Payable));
+            F("iznosSPdv", document.Net + document.Tax), document.Prepaid > 0 ? F("placeniIznos", document.Prepaid) : null,
+            F("iznosKojiDospijevaZaPlacanje", document.Payable));
         var payload = F("EvidentirajERacunZahtjev", new XAttribute(EFisk + "id", "req-" + request.ToString("N")),
             F("Zaglavlje", F("datumVrijemeSlanja", Time(timestamp)), F("vrstaERacuna", direction == OpenItemKind.Receivable ? "I" : "U")),
-            F("ERacun", F("brojDokumenta", document.Number), F("datumIzdavanja", Date(document.IssueDate)), F("vrstaDokumenta", "380"),
-                F("valutaERacuna", "EUR"), F("datumDospijecaPlacanja", Date(document.DueDate)), F("vrstaPoslovnogProcesa", Get(root, "ProfileID")),
-                contract is null ? null : F("referencaNaUgovor", contract), F("datumIsporuke", Date(document.SupplyDate)),
+            F("ERacun", F("brojDokumenta", document.Number), F("datumIzdavanja", Date(document.IssueDate)), F("vrstaDokumenta", credit ? "381" : document.Kind == ElectronicKind.Advance ? "386" : "380"),
+                F("valutaERacuna", "EUR"), credit ? null : F("datumDospijecaPlacanja", Date(document.DueDate)), F("vrstaPoslovnogProcesa", Get(root, "ProfileID")),
+                contract is null ? null : F("referencaNaUgovor", contract), root.Element(Aggregate + "Delivery") is null ? null : F("datumIsporuke", Date(document.SupplyDate)),
+                document.OriginalNumber is null ? null : F("PrethodniERacun", F("brojDokumenta", document.OriginalNumber),
+                    F("datumIzdavanja", Date(document.OriginalDate!.Value))),
                 F("Izdavatelj", F("ime", document.SupplierName), F("oibPorezniBroj", document.SupplierOib),
                     F("oibOperatera", operatorId)),
                 F("Primatelj", F("ime", document.BuyerName), F("oibPorezniBroj", document.BuyerOib)),
@@ -37,13 +41,14 @@ public static partial class CroatianUbl
                 amounts, document.Vat.Select(vat => F("RaspodjelaPdv", F("kategorijaPdv", vat.Category),
                     F("oporeziviIznos", vat.Net), F("iznosPoreza", vat.Tax), F("stopa", vat.Rate),
                     vat.Reason is null ? null : F("tekstRazlogaOslobodenja", vat.Reason))),
-                root.Elements(Aggregate + "InvoiceLine").Select(line =>
+                root.Elements(Aggregate + (credit ? "CreditNoteLine" : "InvoiceLine")).Select(line =>
                 {
-                    var quantity = Require(line, Basic + "InvoicedQuantity");
+                    var quantity = Require(line, Basic + (credit ? "CreditedQuantity" : "InvoicedQuantity"));
                     var price = Require(line, Aggregate + "Price");
                     var item = Require(line, Aggregate + "Item");
                     var subtotal = Require(item, Aggregate + "ClassifiedTaxCategory");
-                    var kpd = Require(Require(item, Aggregate + "CommodityClassification"), Basic + "ItemClassificationCode");
+                    var kpd = item.Elements(Aggregate + "CommodityClassification").SelectMany(c => c.Elements(Basic + "ItemClassificationCode"))
+                        .FirstOrDefault(c => (string?)c.Attribute("listID") == "CG");
                     var baseQuantity = price.Element(Basic + "BaseQuantity");
                     var category = subtotal.Element(Basic + "Name");
                     return F("StavkaERacuna", F("kolicina", quantity.Value), F("jedinicaMjere", quantity.Attribute("unitCode")?.Value),
@@ -53,7 +58,7 @@ public static partial class CroatianUbl
                         F("artiklKategorijaPdv", Get(subtotal, "ID")),
                         F("artiklStopaPdv", Get(subtotal, "Percent")), F("artiklNaziv", Get(item, "Name")),
                         category is null ? null : F("artiklHrOznakaKategorijaPdv", category.Value),
-                        F("ArtiklIdentifikatorKlasifikacija", F("identifikatorKlasifikacije", kpd.Value),
+                        kpd is null ? null : F("ArtiklIdentifikatorKlasifikacija", F("identifikatorKlasifikacije", kpd.Value),
                             F("identifikatorSheme", kpd.Attribute("listID")?.Value)));
                 }), F("indikatorKopije", "false")));
         return XmlBytes(payload);

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using CroLedger.Domain;
@@ -21,7 +20,7 @@ public static partial class CroatianUbl
         if (input.Lines.Count is < 1 or > 100 || input.IssueDate.Year < 2026 ||
             input.DueDate < input.IssueDate || input.SupplyDate > input.IssueDate || input.SupplyDate.Year < 2000)
             throw new RuleViolation("electronicInvoiceFields");
-        if (supplier.Company is null || supplier.VatStatus == VatStatus.Unknown)
+        if ((supplier.Form == TaxpayerForm.Jdoo && supplier.Company is null) || supplier.VatStatus == VatStatus.Unknown)
             throw new RuleViolation("companyProfileRequired");
         var buyer = Validate(input.Buyer);
         if (buyer.VatId is null)
@@ -42,7 +41,16 @@ public static partial class CroatianUbl
         var registered = supplier.VatStatus == VatStatus.Registered;
         if (registered && supplier.VatIdentifier != "HR" + supplier.Oib)
             throw new RuleViolation("supplierVatIdRequired");
-        var positions = input.Lines.Select(line => Price(line, registered)).ToArray();
+        var credit = input.Kind == ElectronicKind.Credit;
+        var advance = input.Kind == ElectronicKind.Advance;
+        var final = input.Kind == ElectronicKind.Final;
+        var previous = Validation.Optional(input.OriginalNumber, 100, "electronicInvoiceFields");
+        if (!Enum.IsDefined(input.Kind) || !Enum.IsDefined(input.Channel) ||
+            ((credit || final) ? previous is null || input.OriginalDate is null || input.OriginalDate > input.IssueDate
+                : previous != null || input.OriginalDate != null) ||
+            (final ? input.Prepaid <= 0m || !DoubleEntry.IsMoney(input.Prepaid) : input.Prepaid != 0m))
+            throw new RuleViolation("electronicInvoiceFields");
+        var positions = input.Lines.Select(line => Price(line, registered, input.IssueDate.Year, !advance && !credit)).ToArray();
         var vat = positions.GroupBy(line => line.Line.VatRate).OrderBy(group => group.Key)
             .Select(group =>
             {
@@ -56,29 +64,34 @@ public static partial class CroatianUbl
         if (total <= 0m || !DoubleEntry.IsMoney(total))
             throw new RuleViolation("bookAmounts");
         var company = supplier.Company;
-        var legalText = FormattableString.Invariant(
+        var prepaid = advance ? total : input.Prepaid;
+        if (prepaid > total) throw new RuleViolation("electronicInvoiceTotals");
+        var legalText = company is null ? null : FormattableString.Invariant(
             $"{company.RegistryCourt}, MBS {company.RegistryNumber}, {company.RegisteredSeat}. Temeljni kapital {company.ShareCapital:0.00} EUR, uplaćeno {company.PaidCapital:0.00} EUR. Uprava {company.Directors}. {company.BankName}, {company.BankSeat}, {supplier.Iban}.");
         var issuer = new ElectronicParty(supplier.Name, supplier.Oib, address, registered ? supplier.VatIdentifier : null);
-        var root = new XElement(Invoice + "Invoice", new XAttribute(XNamespace.Xmlns + "cbc", Basic),
+        var root = new XElement(credit ? CreditNote + "CreditNote" : Invoice + "Invoice", new XAttribute(XNamespace.Xmlns + "cbc", Basic),
             new XAttribute(XNamespace.Xmlns + "cac", Aggregate), new XAttribute(XNamespace.Xmlns + "ext", Extension),
             new XAttribute(XNamespace.Xmlns + "hrextac", Hr),
             registered ? null : ExemptExtension(vat[0]),
-            B("CustomizationID", Specification), B("ProfileID", "P1"), B("ID", issueNumber),
+            B("CustomizationID", Specification), B("ProfileID", credit ? "P10" : advance ? "P4" : final ? "P11" : "P1"), B("ID", issueNumber),
             B("IssueDate", Date(input.IssueDate)), B("IssueTime", input.IssueTime.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
-            B("DueDate", Date(input.DueDate)), B("InvoiceTypeCode", "380"),
+            credit ? null : B("DueDate", Date(input.DueDate)),
+            B(credit ? "CreditNoteTypeCode" : "InvoiceTypeCode", credit ? "381" : advance ? "386" : "380"),
             demo ? B("Note", "DEMO · Izmišljeni podaci · Bez uplate") : null,
             B("DocumentCurrencyCode", "EUR"), buyerReference is null ? null : B("BuyerReference", buyerReference),
             order is null ? null : A("OrderReference", B("ID", order)),
+            previous is null ? null : A("BillingReference", A("InvoiceDocumentReference", B("ID", previous),
+                B("IssueDate", Date(input.OriginalDate!.Value)))),
             A("AccountingSupplierParty", Party(issuer, legalText, issuerTaxId: true),
                 A("SellerContact", B("ID", operatorOib), B("Name", operatorName))),
             A("AccountingCustomerParty", Party(buyer, null)),
-            A("Delivery", B("ActualDeliveryDate", Date(input.SupplyDate))),
+            advance || credit ? null : A("Delivery", B("ActualDeliveryDate", Date(input.SupplyDate))),
             A("PaymentMeans", B("PaymentMeansCode", "30"), A("PayeeFinancialAccount", B("ID", supplier.Iban))),
             A("TaxTotal", Amount("TaxAmount", tax), vat.Select(row => A("TaxSubtotal", Amount("TaxableAmount", row.Net),
                 Amount("TaxAmount", row.Tax), TaxCategory(row, "TaxCategory")))),
             A("LegalMonetaryTotal", Amount("LineExtensionAmount", net), Amount("TaxExclusiveAmount", net),
-                Amount("TaxInclusiveAmount", total), Amount("PayableAmount", total)),
-            positions.Select((line, index) => InvoiceLine(line.Line, line.Net, index + 1, vat.Single(row => row.Rate == line.Line.VatRate))));
+                Amount("TaxInclusiveAmount", total), prepaid > 0 ? Amount("PrepaidAmount", prepaid) : null, Amount("PayableAmount", total - prepaid)),
+            positions.Select((line, index) => InvoiceLine(line.Line, line.Net, index + 1, vat.Single(row => row.Rate == line.Line.VatRate), credit)));
         using var buffer = new MemoryStream();
         new XDocument(root).Save(buffer);
         return buffer.ToArray();
@@ -105,15 +118,27 @@ public static partial class CroatianUbl
 
     private static ElectronicDocument Read(XElement root)
     {
-        if (root.Name != Invoice + "Invoice" || Get(root, "CustomizationID") != Specification ||
-            Get(root, "DocumentCurrencyCode") != "EUR" || Get(root, "InvoiceTypeCode") != "380")
+        var credit = root.Name == CreditNote + "CreditNote";
+        if ((!credit && root.Name != Invoice + "Invoice") || Get(root, "CustomizationID") != Specification ||
+            Get(root, "DocumentCurrencyCode") != "EUR" ||
+            (credit ? Get(root, "CreditNoteTypeCode") != "381" : Get(root, "InvoiceTypeCode") is not ("380" or "386")))
             throw new RuleViolation("electronicInvoiceType");
         var supplier = Require(root, Aggregate + "AccountingSupplierParty").Element(Aggregate + "Party");
         var buyer = Require(root, Aggregate + "AccountingCustomerParty").Element(Aggregate + "Party");
         var money = Require(root, Aggregate + "LegalMonetaryTotal");
         var totals = Require(root, Aggregate + "TaxTotal");
         var issued = ReadDate(Get(root, "IssueDate"));
-        var due = ReadDate(Get(root, "DueDate"));
+        var due = credit ? issued : ReadDate(Get(root, "DueDate"));
+        var prepaid = money.Element(Basic + "PrepaidAmount") is null ? 0m : Number(money, "PrepaidAmount");
+        var kind = credit ? ElectronicKind.Credit : Get(root, "InvoiceTypeCode") == "386" ? ElectronicKind.Advance :
+            prepaid > 0m || Get(root, "ProfileID") == "P11" ? ElectronicKind.Final : ElectronicKind.Invoice;
+        var reference = root.Element(Aggregate + "BillingReference")?.Element(Aggregate + "InvoiceDocumentReference");
+        var previous = reference is null ? null : Get(reference, "ID");
+        DateOnly? previousDate = reference is null ? null : ReadDate(Get(reference, "IssueDate"));
+        if ((kind is ElectronicKind.Final or ElectronicKind.Credit && (previous is null || previousDate > issued)) ||
+            root.Elements(Aggregate + "BillingReference").Skip(1).Any() || prepaid < 0 ||
+            (kind == ElectronicKind.Advance && Number(money, "PayableAmount") != 0m))
+            throw new RuleViolation("electronicInvoiceType");
         var supplied = (string?)root.Element(Aggregate + "Delivery")?.Element(Basic + "ActualDeliveryDate") is { } supply
             ? ReadDate(supply) : issued;
         var net = Number(money, "TaxExclusiveAmount");
@@ -125,19 +150,56 @@ public static partial class CroatianUbl
             return new VatBreakdown(Get(category, "ID"), Number(category, "Percent"), Number(row, "TaxableAmount"),
                 Number(row, "TaxAmount"), (string?)category.Element(Basic + "TaxExemptionReason"));
         }).ToArray();
-        if (net <= 0m || tax < 0m || payable != net + tax || due < issued || supplied > issued ||
-            root.Elements(Aggregate + "InvoiceLine").Count() is < 1 or > 100 || breaks.Length == 0 ||
-            breaks.Sum(row => row.Net) != net || breaks.Sum(row => row.Tax) != tax || Number(money, "TaxInclusiveAmount") != payable)
+        var lines = root.Elements(Aggregate + (credit ? "CreditNoteLine" : "InvoiceLine")).ToArray();
+        if (lines.Length is < 1 or > 100 || lines.Sum(l => Number(l, "LineExtensionAmount")) != net ||
+            Number(money, "LineExtensionAmount") != net || root.Elements(Aggregate + "AllowanceCharge").Any() ||
+            root.Descendants().Attributes("currencyID").Any(a => a.Value != "EUR") ||
+            net <= 0m || tax < 0m || payable < 0m || payable + prepaid != net + tax || due < issued || supplied > issued ||
+            breaks.Length == 0 ||
+            breaks.Sum(row => row.Net) != net || breaks.Sum(row => row.Tax) != tax || Number(money, "TaxInclusiveAmount") != payable + prepaid)
             throw new RuleViolation("electronicInvoiceTotals");
+        var bases = new Dictionary<(string Category, decimal Rate), decimal>();
+        foreach (var line in lines)
+        {
+            var item = Require(line, Aggregate + "Item");
+            var price = Require(line, Aggregate + "Price");
+            var quantity = Positive(line, credit ? "CreditedQuantity" : "InvoicedQuantity");
+            var unitPrice = Positive(price, "PriceAmount");
+            var basis = price.Element(Basic + "BaseQuantity") is null ? 1m : Positive(price, "BaseQuantity");
+            var lineNet = Number(line, "LineExtensionAmount");
+            if (line.Elements(Aggregate + "AllowanceCharge").Any() || Money.Round(quantity * unitPrice / basis) != lineNet)
+                throw new RuleViolation("electronicInvoiceTotals");
+            var category = Require(item, Aggregate + "ClassifiedTaxCategory");
+            var key = (Get(category, "ID"), Number(category, "Percent"));
+            bases[key] = bases.GetValueOrDefault(key) + lineNet;
+            var code = item.Elements(Aggregate + "CommodityClassification")
+                .SelectMany(c => c.Elements(Basic + "ItemClassificationCode")).FirstOrDefault(c => (string?)c.Attribute("listID") == "CG");
+            if (code is null && (credit || kind == ElectronicKind.Advance)) continue;
+            if (code is null || !Kpd.Valid(code.Value, issued.Year)) throw new RuleViolation("electronicInvoiceLine");
+        }
+        foreach (var part in breaks)
+        {
+            if (!bases.Remove((part.Category, part.Rate), out var taxable) || taxable != part.Net ||
+                part.Rate is < 0 or > 100 || part.Category == "E" && part.Rate != 0 ||
+                Money.Round(part.Net * part.Rate / 100m) != part.Tax)
+                throw new RuleViolation("electronicInvoiceTotals");
+        }
+        if (bases.Count != 0) throw new RuleViolation("electronicInvoiceTotals");
+        var buyerOib = ReadOib(buyer);
+        var vatScheme = buyer?.Elements(Aggregate + "PartyTaxScheme").FirstOrDefault(s =>
+            (string?)s.Element(Aggregate + "TaxScheme")?.Element(Basic + "ID") == "VAT");
+        var buyerVat = (string?)vatScheme?.Element(Basic + "CompanyID");
+        if ((buyerVat != null || breaks.Any(b => b.Category == "E")) && buyerVat != "HR" + buyerOib)
+            throw new RuleViolation("electronicBuyerVatId");
         var number = Validation.Require(Get(root, "ID"), 100, "electronicInvoiceFields");
-        return new(number, issued, supplied, due, ReadOib(supplier), ReadName(supplier), ReadOib(buyer),
-            ReadName(buyer), (string?)buyer?.Element(Aggregate + "PartyTaxScheme")?.Element(Basic + "CompanyID"), net, tax, payable, breaks);
+        return new(number, issued, supplied, due, ReadOib(supplier), ReadName(supplier), buyerOib,
+            ReadName(buyer), buyerVat, net, tax, payable, breaks, kind, previous, previousDate, prepaid);
     }
 
-    private static XElement InvoiceLine(ElectronicLine line, decimal net, int number, VatBreakdown vat) => A("InvoiceLine",
-        B("ID", number), new XElement(Basic + "InvoicedQuantity", new XAttribute("unitCode", line.Unit), line.Quantity),
+    private static XElement InvoiceLine(ElectronicLine line, decimal net, int number, VatBreakdown vat, bool credit) => A(credit ? "CreditNoteLine" : "InvoiceLine",
+        B("ID", number), new XElement(Basic + (credit ? "CreditedQuantity" : "InvoicedQuantity"), new XAttribute("unitCode", line.Unit), line.Quantity),
         Amount("LineExtensionAmount", net), A("Item", B("Name", line.Name),
-            A("CommodityClassification", new XElement(Basic + "ItemClassificationCode", new XAttribute("listID", "CG"), line.Kpd)),
+            string.IsNullOrEmpty(line.Kpd) ? null : A("CommodityClassification", new XElement(Basic + "ItemClassificationCode", new XAttribute("listID", "CG"), line.Kpd)),
             TaxCategory(vat, "ClassifiedTaxCategory")),
         A("Price", new XElement(Basic + "PriceAmount", new XAttribute("currencyID", "EUR"), line.UnitPrice),
             new XElement(Basic + "BaseQuantity", new XAttribute("unitCode", line.Unit), 1)));
@@ -163,12 +225,12 @@ public static partial class CroatianUbl
         A("PartyLegalEntity", B("RegistrationName", party.Name), B("CompanyID", party.Oib),
             legal is null ? null : B("CompanyLegalForm", legal)));
 
-    private static (ElectronicLine Line, decimal Net) Price(ElectronicLine line, bool registered)
+    private static (ElectronicLine Line, decimal Net) Price(ElectronicLine line, bool registered, int year, bool requireCode)
     {
         if (line is null || line.Quantity is <= 0m or > 1_000_000m || decimal.Round(line.Quantity, 4) != line.Quantity ||
             line.UnitPrice is <= 0m or > 1_000_000m || decimal.Round(line.UnitPrice, 6) != line.UnitPrice ||
             (registered ? line.VatRate is not (5m or 13m or 25m) : line.VatRate != 0m) ||
-            line.Unit is not ("HUR" or "H87" or "DAY" or "C62" or "MON") || line.Kpd is null || !KpdCode().IsMatch(line.Kpd))
+            line.Unit is not ("HUR" or "H87" or "DAY" or "C62" or "MON") || (requireCode || !string.IsNullOrEmpty(line.Kpd)) && !Kpd.Valid(line.Kpd, year))
             throw new RuleViolation("electronicInvoiceLine");
         return (line with { Name = Validation.Require(line.Name, 200, "electronicInvoiceLine") }, Money.Round(line.Quantity * line.UnitPrice));
     }
@@ -199,7 +261,12 @@ public static partial class CroatianUbl
     private static string Date(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     private static DateOnly ReadDate(string value) => DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture,
         DateTimeStyles.None, out var date) ? date : throw new RuleViolation("electronicInvoiceFields");
-    private static XElement Require(XElement? parent, XName name) => parent?.Element(name) ?? throw new RuleViolation("electronicInvoiceXml");
+    private static XElement Require(XElement? parent, XName name) =>
+        parent?.Elements(name).Take(2).ToArray() is [var element] ? element : throw new RuleViolation("electronicInvoiceXml");
+
+    private static decimal Positive(XElement parent, string name) =>
+        decimal.TryParse(Get(parent, name), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) &&
+            value is >= 0.000001m and <= 1_000_000m ? value : throw new RuleViolation("electronicInvoiceLine");
     private static string Get(XElement parent, string name) => Validation.Require(Require(parent, Basic + name).Value, 250, "electronicInvoiceXml");
     private static decimal Number(XElement parent, string name) =>
         decimal.TryParse(Get(parent, name), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
@@ -209,6 +276,5 @@ public static partial class CroatianUbl
     private static XElement Amount(string name, decimal amount) => new(Basic + name,
         new XAttribute("currencyID", "EUR"), amount.ToString("0.00", CultureInfo.InvariantCulture));
 
-    [GeneratedRegex(@"\A[0-9]{2}\.[0-9]{2}\.[0-9]{2}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex KpdCode();
+    private static readonly XNamespace CreditNote = "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2";
 }

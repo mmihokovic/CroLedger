@@ -48,7 +48,7 @@ public sealed class InvoicingService(
         {
             var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
             var customer = await directory.GetCustomer(invoice.CustomerId, ct);
-            var taxpayer = await directory.GetTaxpayer(ct);
+            var taxpayer = await directory.InvoiceSupplier(clock.Today, ct);
             var totals = Money.Price(draft.Lines);
             return new(Summarize(invoice) with { CustomerName = customer.Details.Name }, invoice.Version,
                 draft, totals, Classify(draft, customer.Details, taxpayer), null, null, [], EuroTotal(draft, totals.Total));
@@ -153,6 +153,7 @@ public sealed class InvoicingService(
 
         var now = clock.Now;
         var today = BusinessClock.DateOn(now);
+        await db.RequireOpenYear(today.Year, ct);
         if (draft.ServiceDate > today)
             throw new RuleViolation("serviceDate");
         var totals = Money.Price(draft.Lines);
@@ -185,6 +186,7 @@ public sealed class InvoicingService(
             .Where(row => row.InvoiceId == id).Select(row => row.SnapshotJson).SingleAsync(ct));
         var now = clock.Now;
         var today = BusinessClock.DateOn(now);
+        await db.RequireOpenYear(today.Year, ct);
         var draft = originalDocument.Draft;
         if (draft.Currency != "EUR" && originalDocument.EuroTotal is null)
             draft = draft with { ExchangeRate = Validation.ExchangeRate(input.ExchangeRate) };
@@ -290,7 +292,7 @@ public sealed class InvoicingService(
     }
 
     private async Task<TaxpayerDetails> RequireTaxpayer(CancellationToken ct) =>
-        await directory.GetTaxpayer(ct) ?? throw new RuleViolation("taxpayerRequired", 409);
+        await directory.InvoiceSupplier(clock.Today, ct) ?? throw new RuleViolation("taxpayerRequired", 409);
 
     private async Task<InvoiceRecord> FindInvoice(Guid id, CancellationToken ct) =>
         await db.Invoices.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct)

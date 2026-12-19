@@ -39,6 +39,8 @@
   }
 </section>
 
+@if (data(); as view) { <app-limits [year]="view.year" [revision]="view" /> }
+
 @if (receipt(); as row) {
   <section class="panel">
     <h2>{{ locale.t('kprAdd') }}</h2>

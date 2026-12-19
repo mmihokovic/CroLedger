@@ -2,8 +2,91 @@
 
 Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Plan razvoja](roadmap.md) · [Stanje implementacije](implementation-status.md)
 
-## Upute za uplatu na Revolut GBP
+[Paušalni obrt i obrt dohodaš](obrti.md) · Pregled postojećih funkcija, otvoreni zadaci O01–O14 i kriteriji završetka.
 
+## Izlazak iz paušala i prijelaz na dohodaša
+
+**O03A.1–4 dostupni lokalno · 19. prosinca 2026. · [O03A](obrti.md#o03a-izlazak-iz-paušala)**
+
+Kao vlasnik obrta želim odmah vidjeti koja je naplata ili isporuka promijenila moj porezni položaj, koliko imam vremena za prijavu i koje dokumente trebam pripremiti. Obrt nastavlja raditi pod istim OIB-om.
+
+> **Primjer nakon dovršetka svih faza**
+>
+> Evidentirani primici iznose 60.100,00 EUR. Prag paušala premašen je za 100,00 EUR. Prije naplate bilo je 59.800,00 EUR. Dana 14. 10. 2026. evidentirana je naplata od 250 GBP po oglednom tečaju 1,20 EUR za GBP. Provjerite prijavu promjene u roku od osam dana. Predloženi početak vođenja knjiga je 1. 11. 2026. Status PDV-a provjerite zasebno.
+>
+> **Prikaži naplatu** · **Provjeri prag PDV-a** · **Pripremi prijelaz**
+
+- Pregled, KPR i porezni kalendar upozoravaju od 90 % praga. Razlikuju dosegnut prag i prekoračenje. Zasebno prikazuju naplate, procjenu otvorenih inozemnih računa i pregled domaćih isporuka za PDV.
+- Predmet povezuje uzroke promjene, izračun i izvore. Prikazuje zasebne rokove prijave promjene i P-PDV-a kada postoji osnova. Moguće je evidentirati stvarni upis u PDV, potvrđeni rok, predaju, zaprimanje, rješenje i naknadni ispravak.
+- Iz predmeta se priprema verzionirani ZIP za knjigovođu. Uključuje nacrt promjene RPO-a, uvjetni nacrt P-PDV-a, dva popisa otvorenih računa i radne evidencije. Moguće je dopuniti iznose uz dokaz i spremiti nepotpuni nacrt.
+- U [Prijelazu i knjigama](obrti.md#prijelaz-i-knjige) moguće je privremeno pratiti naplate i izdatke, usporediti rasporede i zasebno potvrditi prijenos salda. Konačni obračun mješovite godine ostaje otvoren.
+
+**Kriterij završetka.** Korisnik iz upozorenja može doći do izvorne stavke, preuzeti provjeren paket i potvrditi prijelaz. Ispravak izvornika pokreće novi pregled. Aplikacija samostalno ne šalje prijave niti mijenja porezni režim. [Scenariji i izvori](obrti.md#o03a-izlazak-iz-paušala) · [Tehnički zahtjevi](requirements/tax.md#leaving-flat-rate-taxation)
+
+## Domaći računi i fiskalizacija obrta
+
+**[O04](obrti.md#o04-domaći-računi-i-fiskalizacija-za-oba-obrta) · 18. prosinca 2026.**
+
+- Za paušalni obrt i dohodaša provjeri domaću i UK uslugu, smjer, PDV status na datum događaja i prijelaz iz 2026. u 2027. Sačuvaj postojeće inozemno izdavanje.
+- Omogući pripremu i prihvat domaćeg UBL-a, račune za predujam, odobrenja, KPD, poveznice među dokumentima, dokaze razmjene i fiskalizacije te eIzvještavanje o odbijanju i naplati.
+- Razlikuj vanjski kanal, posrednika i vlastitu pristupnu točku. Testiraj neuspjeh i ponovljeni pokušaj bez udvostručavanja dokumenta ili naplate.
+- Za F1 evidentiraj prostor, uređaj, operatera, numeraciju, izvornik, način plaćanja, JIR, ZKI, QR, povrat i naknadnu potvrdu nakon prekida veze. Samo stvarni odgovor ovlaštenog kanala dokazuje fiskalizaciju.
+
+**Lokalna provjera 18. prosinca 2026.** U izborniku **Računi → Domaći računi i fiskalizacija** obrt može pripremiti XML, pohraniti zaprimljeni dokument i pratiti rokove i potvrde. Za F1 koristi PDF iz vanjskog sustava. Otvorene stavke vode iz završne kontrole do dokumenta. [Rezultati i ograničenja](implementation-status.md#domestic-trade-invoices) · [Testovi](../tests/CroLedger.IntegrationTests/TradeFiscalTests.cs)
+
+## KPR i zatvaranje godine
+
+**[O03](obrti.md#o03-kpr-i-zatvaranje-2026) · 17. prosinca 2026.**
+
+- Poveži godišnji pregled i knjige po jedinici s naplatama, stornima, izuzećima, tečajevima, računima i uvezenim prometom. Naplata u sljedećoj godini ne mijenja zaključeni KPR.
+- Zasebno provjeri primitke za paušal i dokumentirani domaći promet za PDV. Prikaži razliku banke i gotovine prema KPR-u, KPR-a prema PO-SD-u i predujmova prema PKK-u u cent.
+- Obradi prekide i zajedničku djelatnost. Razdvoji provjere uvoza i valjanosti u ePoreznoj od predaje. Zadrži vezu ispravka s izvornikom.
+- Spriječi zaključavanje zastarjelog pregleda i nerazjašnjenih razlika. Provjeri da ponovno otvaranje traži razlog, a prethodni ZIP ostaje identičan i nakon ispravka.
+
+**Provjera 17. prosinca 2026.** [Rezultati O03](implementation-status.md#2026-year-close). U probnom zatvaranju potvrđeni su razlika od jednog centa, upozorenje za PDV, arhiviranje te ponovno otvaranje s razlogom. Uvoz i provjera stvarnih obrazaca u ePoreznoj ostaju na poreznom obvezniku.
+
+## Porezni profil obrta
+
+**Implementirano i provjereno 17. prosinca 2026. · [O01](obrti.md#o01-porezni-profil-obrta)**
+
+Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige i obveze. Promjena režima čuva povijest prethodnih razdoblja.
+
+**Kriteriji završetka**
+
+- Pri nadogradnji sačuvaj postojeće račune, KPR i predaje. Ako nedostaje potvrda režima, prikaži što korisnik treba potvrditi prije obračuna.
+- Za isti probni OIB evidentiraj paušal do 31. prosinca i dohodak od 1. siječnja. Odbij preklapanje razdoblja. Promjena PDV ID-a ne smije sama promijeniti način oporezivanja ni upis u registar PDV-a.
+- U sučelju i API-ju provjeri dostupnost funkcija prema razdoblju. Za razdoblje dohodaša spriječi obračun PO-SD-a. Raniji KPR, PDF, XML i potvrda predaje ostaju dostupni i neizmijenjeni.
+
+## Porez i doprinosi za 2027.
+
+**Izračun i plan doprinosa provjereni 17. prosinca 2026. · [O02](obrti.md#o02-paušalni-porez-i-doprinosi-za-2027)**
+
+- Izračunaj porez prema godini primitaka. Provjeri cent ispod granice, na granici i cent iznad nje. Za istih 55.000 EUR bez olakšice godišnji porez iznosi 1.080 EUR za 2026. i 3.240 EUR za 2027. Omogući pregled bez izvoza nepotvrđenog obrasca za 2027.
+- Prikaži očekivane mjesece doprinosa prema potvrđenom osiguranju. Za nepotpuni mjesec računaj dane osiguranja, za drugu djelatnost vodi zasebnu godišnju obvezu. Označi iznose koji čekaju potvrdu.
+- Za 2027. koristi stvarne primitke iz primjenjivog predanog PO-SD-a za 2026. Razlikuj potvrđeno nepreuzimanje obrasca, nedostupne podatke, procjenu Porezne i više predaja bez odabira. Sačuvaj izvor prijedloga. [Izvori](requirements/tax.md#changes-published-on-9-december-2026)
+
+## Standardni format i pregled uvoza
+
+**O05.1 i O05.2 · 18. prosinca 2026.**
+
+- Objaviti verzionirani CroLedger Import Format (CLIF) s JSON shemom, dokumentacijom i sintetskim primjerima. Predvidjeti paušalni obrt, dohodaša, j.d.o.o. i mali d.o.o. Podatke o izvoru zadržati uz svaki zapis.
+- U aplikaciji omogućiti preuzimanje sheme i primjera te pregled JSON-a prije spremanja. Prikazati iznose po valuti, izvorne oznake dokumenata, otvorena pitanja, pogreške i duplikate. Pregled ništa ne zapisuje u poslovne knjige.
+- Prvu obradu provjeriti na GBP računima i Revolut transakcijama. Odbiti pogrešan format, nelogične izračune, nepodudarne podatke istog identiteta i uvoz pogrešnog obveznika. Spremiti samo potvrđene prijedloge u zasebnu evidenciju. Ponovljena datoteka ili preklapanje ne smiju udvostručiti podatke.
+- Provjeriti da ni pregled ni potvrda ne izdaju račune, ne knjiže primitke i ne mijenjaju KPR ili porezne obrasce. Prijenos u knjige slijedi u idućim koracima O05.
+
+**Provjera 18. prosinca 2026.** [CLIF 1.0](requirements/clif.md) dostupan je u izborniku **Uvoz**. [Kraći primjer](../src/CroLedger.Application/Imports/example.json) sadrži račun na 4.000 GBP i uplatu od 3.999 GBP. [Prošireni primjer](examples/clif-complete.json) uključuje svih devet skupina i prijedlog djelomične naplate. Ponovni uvoz i dvije istodobne potvrde ne stvaraju duplikate. [Rezultati](implementation-status.md#clif-import-review)
+
+## Uvoz postojećeg poslovanja
+
+**U tijeku · [O05](obrti.md#o05-bankovni-izvodi-naplate-i-povrati)**
+
+Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
+
+- U sintetskoj provjeri poveži uplatu drugog platitelja tek nakon potvrde. Zadrži zasebne istovjetne transakcije, prepoznaj preklapanje izvoda, uskladi saldo i upari konverzije bez dodatnog primitka.
+- Provjeri račun iz prosinca naplaćen u siječnju, preračun prema primjenjivom tečaju i prijenos otvorene stavke. Djelomična uplata ostavlja otvorenu razliku do zasebne odluke. Ponovljeni uvoz ne mijenja knjige.
+- U repozitoriju koristi samo sintetske podatke. [Provjera formata](obrti.md#uzorak-za-provjeru-formata)
+
+## Upute za uplatu na Revolut GBP
 **Redoslijed.** Prvo upute za uplatu na GBP računu i provjera s izvodom.
 
 Paušalni obrtnik može spremiti podatke za lokalni prijenos u GBP na britanski račun, podatke za međunarodni GBP prijenos ili oba skupa. Na nacrtu bira upute koje odgovaraju prijenosu kupca. Izdani PDF sadrži podatke o primatelju, odabrane bankovne podatke i broj računa kao referencu. Podaci za lokalnu uplatu čuvaju početne nule u sort codeu i broju računa. [Revolut Business](https://help.revolut.com/business/help/receiving-payments/with-a-bank-transfer/transferring-money-into-my-account/)

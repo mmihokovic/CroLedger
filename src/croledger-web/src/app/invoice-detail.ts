@@ -1,3 +1,4 @@
+import { LimitsPanel } from './limits';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -9,7 +10,7 @@ import { Locale, Message } from './locale';
 import { PaymentTable } from './payment-table';
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink, PaymentTable, InvoiceExchangeRateFields],
+  imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink, PaymentTable, InvoiceExchangeRateFields],
   templateUrl: './invoice-detail.html',
 })
 export class InvoiceDetail {
@@ -18,6 +19,7 @@ export class InvoiceDetail {
   readonly locale = inject(Locale);
   readonly state = new RequestState();
   readonly data = signal<InvoiceView | null>(null);
+  readonly postedYear = signal<number | null>(null);
   readonly receipt = signal<PaymentInput | null>(null);
   readonly showCredit = signal(false);
   readonly today = this.api.session()?.today ?? '';
@@ -30,6 +32,7 @@ export class InvoiceDetail {
       const id = params.get('id');
       if (id && id !== this.data()?.summary.id) {
         this.data.set(null);
+        this.postedYear.set(null);
         this.receipt.set(null);
         this.showCredit.set(false);
         void this.state.run(async () => this.data.set(await this.api.get<InvoiceView>('/invoices/' + id)));
@@ -64,6 +67,7 @@ export class InvoiceDetail {
       });
       this.showCredit.set(false);
       this.reason = '';
+      this.postedYear.set(null);
       this.data.set(credit);
       await this.router.navigate(['/invoices', credit.summary.id]);
     });
@@ -84,6 +88,7 @@ export class InvoiceDetail {
         ...input, amount: decimalInput(input.amount),
         euroPerUnit: input.euroPerUnit ? decimalInput(input.euroPerUnit) : null,
       });
+      this.postedYear.set(Number(input.receivedOn.slice(0, 4)));
       this.data.set(await this.api.get<InvoiceView>(path));
       this.receipt.set(null);
     });

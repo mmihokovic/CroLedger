@@ -1,12 +1,22 @@
 <div class="page-head">
-  <h1>{{ locale.t('salesCompliance') }}</h1>
+  <h1>{{ locale.t(trade ? 'domesticTitle' : 'salesCompliance') }}</h1>
   <div class="actions">
     <button mat-stroked-button type="button" (click)="start('route')">{{ locale.t('classifyRoute') }}</button>
     <button mat-flat-button type="button" (click)="start('outbound')">{{ locale.t('prepareElectronic') }}</button>
     <button mat-stroked-button type="button" (click)="start('inbound')">{{ locale.t('receiveElectronic') }}</button>
-    <a mat-button routerLink="/company/items" [queryParams]="{ receipt: true }">{{ locale.t('fiscalReceipt') }}</a>
+    @if (trade) {
+      <a mat-stroked-button routerLink="/domestic/sales">{{ locale.t('tradeSaleTitle') }}</a>
+    } @else { <a mat-button routerLink="/company/items" [queryParams]="{ receipt: true }">{{ locale.t('fiscalReceipt') }}</a> }
   </div>
 </div>
+@if (supplyAdded(); as added) {
+  <app-limits [year]="added.year" [revision]="added" [compact]="true" />
+}
+@if (trade) {
+  <p>{{ locale.t('domesticInfo') }} <a routerLink="/invoices">{{ locale.t('invoices') }}</a> ·
+    <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a></p>
+  <p class="notice">{{ locale.t('domesticOffline') }} @if (demo) { {{ locale.t('domesticDemo') }} }</p>
+}
 @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
 @if (mode() === 'route') {
   <section class="panel">
@@ -16,6 +26,7 @@
     </form>
     @if (result(); as route) {
       <p class="book-fields" role="status">{{ locale.t(routeLabel(route.route)) }}
+        · {{ locale.t(route.vatStatus==='registered' ? 'registered' : 'outsideRegister') }}
         @if (route.fiscalDeadline) { · {{ locale.date(route.fiscalDeadline) }} }
       </p>
     }
@@ -25,6 +36,19 @@
   <section class="panel">
     <form #createForm="ngForm" (ngSubmit)="prepare()">
       <app-company-fields [fields]="outgoingFields" [values]="input" />
+      @if (trade) {
+        @if (input['kind']==='credit' || input['kind']==='final') {
+          <p>{{ locale.t('domesticOriginalHint') }}</p>
+          <div class="form-grid">
+            <label>{{ locale.t('domesticOriginalNumber') }}<input required name="originalNumber" [(ngModel)]="input['originalNumber']"></label>
+            <label>{{ locale.t('domesticOriginalDate') }}<input required type="date" name="originalDate" [(ngModel)]="input['originalDate']"></label>
+            @if (input['kind']==='final') {
+              <label>{{ locale.t('domesticPrepaid') }}<input inputmode="decimal" required name="prepaid" [(ngModel)]="input['prepaid']"></label>
+            }
+          </div>
+        }
+        <p>{{ locale.t('domesticKpd') }}</p>
+      }
       @for (line of positions; track line; let index = $index) {
         <div class="book-fields">
           <app-company-fields [fields]="lineFields" [values]="line" [prefix]="'line' + index" />
@@ -54,12 +78,28 @@
 @if (selected(); as row) {
   <section class="panel">
     <div class="items-head"><h2>{{ row.document.number }}</h2><a mat-stroked-button [href]="'/api' + path(row) + '/xml'">{{ locale.t('downloadXml') }}</a></div>
-    @for (task of row.outstanding; track task.action) {
+    @if (trade) {
+      <p>{{ locale.t(kinds[row.document.kind]) }} · {{ locale.t(channels[row.channel]) }} · {{ locale.t(status(row)) }}
+        @if (row.document.originalNumber) { · {{ locale.t('domesticOriginalNumber') }} {{ row.document.originalNumber }} }
+      </p>
+      <small style="overflow-wrap:anywhere">SHA-256 · {{ row.sha256 }}</small>
+    }
+    @for (task of row.outstanding; track $index) {
       <p>{{ locale.t(task.action) }} @if (task.dueOn) { · {{ locale.date(task.dueOn) }} }</p>
     }
     @for (item of row.evidence; track item.id) {
-      <p>{{ locale.t(item.action) }} · {{ locale.date(item.eventOn) }} · {{ item.reference }}</p>
+      <p>@if (item.failed) { <strong>{{ locale.t('domesticFailed') }} · </strong> }
+        {{ locale.t(item.action) }} · {{ locale.date(item.eventOn) }} · {{ item.reference }} {{ item.reason }}
+        @if (item.dueOn) { · {{ locale.t('due') }} {{ locale.date(item.dueOn) }} }
+      </p>
     }
+    @if (trade) {
+      <p class="muted">{{ locale.t('domesticFailedHelp') }}</p>
+      @if (row.direction === 'receivable' && row.document.kind !== 'advance' && row.document.kind !== 'credit') {
+        <p>{{ locale.t('domesticCollection') }} <a routerLink="/receipts">{{ locale.t('receipts') }}</a></p>
+      }
+    }
+    @if (evidenceFields()[0].choices?.length) {
     @let missingCollection = evidence['action'] === 'collection' && !evidence['bankLineId'];
     <form #proof="ngForm" class="book-fields" (ngSubmit)="record(row)">
       <app-company-fields [fields]="evidenceFields()" [values]="evidence" />
@@ -70,6 +110,7 @@
         }
       </div>
     </form>
+    }
     @if (mayPost(row)) {
       <form class="book-fields" #bookForm="ngForm" (ngSubmit)="book(row)">
         <app-company-fields [fields]="postingFields()" [values]="posting" />
@@ -88,7 +129,7 @@
           <tr><td><button mat-button type="button" (click)="select(row)">{{ row.document.number }}</button></td>
             <td>{{ row.direction === 'receivable' ? row.document.buyerName : row.document.supplierName }}</td>
             <td>{{ locale.t(routeLabel(row.route)) }}</td><td class="numeric">{{ locale.money(row.document.payable, 'EUR') }}</td>
-            <td>{{ locale.t(row.posted ? 'posted' : 'unposted') }}</td></tr>
+            <td>{{ locale.t(status(row)) }}</td></tr>
         }
       </tbody>
     </table></div>

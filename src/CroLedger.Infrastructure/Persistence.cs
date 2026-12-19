@@ -86,11 +86,28 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
             entity.ToTable("invoice_events");
             entity.HasOne<InvoiceRecord>().WithMany().HasForeignKey(row => row.InvoiceId).OnDelete(DeleteBehavior.Restrict);
         });
+        ConfigureSupplyReviews(builder);
+        ConfigureTransitionEvents(builder);
+        ConfigureHandovers(builder);
+        ConfigureConversions(builder);
+        ConfigureImports(builder);
         ConfigureCompany(builder);
         ConfigureFiscalisation(builder);
         ConfigurePayroll(builder);
         ConfigureAssets(builder);
         ConfigureClosing(builder);
+        builder.Entity<YearRevision>(entity =>
+        {
+            entity.ToTable("trade_year_revisions");
+            entity.Property(row => row.Id).ValueGeneratedNever();
+            entity.HasIndex(row => new { row.Year, row.Version }).IsUnique();
+        });
+        builder.Entity<TradeRevision>(entity =>
+        {
+            entity.ToTable("trade_profile_revisions");
+            entity.Property(row => row.Id).ValueGeneratedNever();
+            entity.HasIndex(row => row.Version).IsUnique();
+        });
         ConfigureFlatRateTax(builder);
         ConfigureFlatRateAdvances(builder);
         ConfigureContributions(builder);
