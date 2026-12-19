@@ -3,7 +3,8 @@ import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewC
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { Api, ApiError, decimalInput, RequestState } from './api';
+import { Api, decimalInput, RequestState } from './api';
+import { attachment } from './company-fields';
 import { Locale } from './locale';
 
 interface Transaction {
@@ -21,7 +22,13 @@ interface Transaction {
 }
 
 interface Invoice { id: string; number: string; customer: string; issueDate: string; outstandingGbp: string; matchesReference: boolean }
-interface ImportResult { imported: number; duplicates: number; skipped: number; latestReceiptDate: string | null }
+interface StatementArchive { id:string; account:string; name:string; digest:string; actor:string; savedAt:string }
+interface StatementPreview {
+  digest:string; account:string; format:string; review:string; skipped:number; duplicates:number; linked:number; added:number;
+  balances:{currency:string; opening:string|null; closing:string|null; in:string; out:string}[];
+  rows:{status:string; line:{page:number; date:string; type:string; description:string; currency:string; net:string;
+    amount:string|null; fee:string|null; bankId:string|null; reference:string|null; balance:string|null}}[];
+}
 
 interface Match {
   transaction: Transaction;
@@ -36,6 +43,13 @@ interface Match {
 @Component({
   imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink],
   templateUrl: './revolut.html',
+  styles: [`
+    article { border-top: 1px solid var(--line); padding-block: .7rem; }
+    section,article,small { overflow-wrap: anywhere; min-width: 0; }
+    small { display:block; margin-block:.3rem; }
+    .check { margin-block:1rem; }
+    label,input { min-width:0; max-width:100%; }
+  `],
 })
 export class RevolutPage {
   private readonly api = inject(Api);
@@ -45,28 +59,70 @@ export class RevolutPage {
   readonly state = new RequestState();
   readonly rows = signal<Transaction[]>([]);
   readonly loadedYear = signal<number | null>(null);
-  readonly result = signal<ImportResult | null>(null);
   readonly match = signal<Match | null>(null);
   year = Number(this.api.session()?.today.slice(0, 4));
   file: File | null = null;
+  account = 'Main';
+  reviewed = false;
+  readonly root = '/receipts/revolut';
+  readonly report = signal<StatementPreview|null>(null);
+  readonly archives = signal<StatementArchive[]>([]);
+  private input?:{account:string; file:{name:string; content:string}};
+  archived = false;
+  archivePage = 1;
+  offset = 0;
+  filter = '';
 
-  constructor() { void this.load(); }
+  constructor() {
+    void this.state.run(async () => { await this.fetch(this.year); await this.history(1); });
+  }
 
   load(): Promise<void> { return this.state.run(() => this.fetch(this.year)); }
 
-  chooseFile(event: Event): void {
-    this.file = (event.target as HTMLInputElement).files?.item(0) ?? null;
-    this.result.set(null);
+  reset() {
+    this.report.set(null);
+    this.input = undefined;
+    this.archived = this.reviewed = false;
+    this.offset = 0;
+    this.filter = '';
+    this.state.error.set(null);
   }
 
-  importStatement(): Promise<void> {
+  private async history(page:number) {
+    this.archives.set(await this.api.get<StatementArchive[]>(this.root+'/archive?page='+page));
+    this.archivePage = page;
+  }
+  more(page:number) { return this.state.run(() => this.history(page)); }
+
+  show(id:string) {
+    this.reset();
     return this.state.run(async () => {
-      if (!this.file || this.file.size > 250_000) throw new ApiError('revolutCsv', 400);
-      this.result.set(null);
-      const result = await this.api.post<ImportResult>('/receipts/revolut/import', { csv: await this.file.text() });
-      this.result.set(result);
-      if (result.latestReceiptDate) this.year = Number(result.latestReceiptDate.slice(0, 4));
-      await this.fetch(this.year);
+      this.report.set(await this.api.get<StatementPreview>(this.root+'/archive/'+id));
+      this.archived = true;
+    });
+  }
+
+  preview() {
+    this.reset();
+    return this.state.run(async () => {
+      this.input = {account:this.account.trim(), file:await attachment(this.file,'statementFile')};
+      this.report.set(await this.api.post<StatementPreview>(this.root+'/preview',this.input));
+    });
+  }
+
+  filtered(v:StatementPreview) { return v.rows.filter(r => !this.filter || r.status === this.filter); }
+
+  importStatement() {
+    return this.state.run(async () => {
+      const v = this.report();
+      if (!this.input || !this.reviewed || !v || this.archived) return;
+      await this.api.post(this.root+'/confirm',{input:this.input, review:v.review, confirmed:true});
+      this.archived = true;
+      this.input = undefined;
+      const last = v.rows.filter(r => r.line.currency === 'GBP' && r.line.bankId)
+        .map(r => r.line.date).sort().at(-1);
+      await this.fetch(last ? Number(last.slice(0,4)) : this.year);
+      await this.history(1);
     });
   }
 

@@ -115,6 +115,7 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
         ConfigureTaxCalendar(builder);
         ConfigureKpr(builder);
         ConfigureRevolut(builder);
+        ConfigureStatements(builder);
     }
 
     internal Task<Installation> LockInstallation(CancellationToken ct) =>

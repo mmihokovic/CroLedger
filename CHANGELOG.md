@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.4.** Preview and archive Croatian Revolut Business PDF and extended CSV statements. Check currency balances and duplicates before confirmation. [Usage](docs/feature-book.md#revolut-izvodi)
+
 - **O05.3.6.** Protect historical transfers with reasoned reversals and dependency checks.
 
 - **O05.3.5.** Apply reviewed CLIF invoices and opening balances atomically from the import history.

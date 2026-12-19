@@ -3,6 +3,7 @@
     <ProjectReference Include="../CroLedger.Application/CroLedger.Application.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="PDFsharp-MigraDoc" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" />
     <EmbeddedResource Include="Fonts/*.ttf" />

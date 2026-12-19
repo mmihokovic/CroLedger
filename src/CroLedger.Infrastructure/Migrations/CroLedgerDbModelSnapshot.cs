@@ -1770,6 +1770,98 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("standalone_receipts", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.StatementArchive", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Oib")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("Original")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Oib", "Digest")
+                        .IsUnique();
+
+                    b.ToTable("statement_archives", (string)null);
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.StatementEntry", b =>
+                {
+                    b.Property<string>("Identity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ArchiveId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Balance")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Net")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date");
+
+                    b.HasKey("Identity");
+
+                    b.HasIndex("ArchiveId");
+
+                    b.HasIndex("Account", "Currency", "On");
+
+                    b.ToTable("statement_entries", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.StockItemRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2367,6 +2459,15 @@ namespace CroLedger.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Reversal");
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.StatementEntry", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.StatementArchive", null)
+                        .WithMany()
+                        .HasForeignKey("ArchiveId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.StockMovementRecord", b =>

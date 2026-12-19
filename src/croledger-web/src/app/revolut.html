@@ -8,21 +8,94 @@
 <section class="panel">
   <h2>{{ locale.t('revolutImport') }}</h2>
   <p class="muted">{{ locale.t('revolutImportHelp') }}</p>
-  <form class="filters" (ngSubmit)="importStatement()">
-    <label>{{ locale.t('revolutFile') }}
-      <input type="file" accept=".csv,text/csv" (change)="chooseFile($event)" [disabled]="state.busy()">
+  <form class="filters" (ngSubmit)="preview()">
+    <label>{{ locale.t('statementAccount') }}
+      <input name="account" maxlength="80" [(ngModel)]="account" (ngModelChange)="reset()" [disabled]="state.busy()">
     </label>
-    <button mat-flat-button type="submit" [disabled]="!file || state.busy() || !!match()">{{ locale.t('revolutImport') }}</button>
+    <label>{{ locale.t('revolutFile') }}
+      <input #upload type="file" accept=".csv,text/csv,.pdf,application/pdf" (change)="reset(); file=upload.files?.item(0) ?? null" [disabled]="state.busy()">
+    </label>
+    <button mat-flat-button type="submit" [disabled]="!account.trim() || !file || state.busy() || !!match()">{{ locale.t('stPreview') }}</button>
   </form>
   @if (!match() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
-  @if (result(); as tally) {
-    <p class="actions" role="status">
-      <span>{{ locale.t('revolutAdded') }} <strong>{{ tally.imported }}</strong></span>
-      <span>{{ locale.t('revolutDuplicates') }} <strong>{{ tally.duplicates }}</strong></span>
-      <span>{{ locale.t('revolutSkipped') }} <strong>{{ tally.skipped }}</strong></span>
+  @if (report(); as v) {
+    <h3 role="status">{{ locale.t(archived ? 'stSaved' : 'stPreview') }} · {{ v.account }} · {{ v.format.toUpperCase() }}</h3>
+    <small>SHA-256 · {{ v.digest }}</small>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>{{ locale.t('currency') }}</th><th>{{ locale.t('stBegin') }}</th>
+          <th>{{ locale.t('stIn') }}</th><th>{{ locale.t('stOut') }}</th><th>{{ locale.t('stEnd') }}</th>
+        </tr></thead>
+        <tbody>
+          @for (b of v.balances; track b.currency) {
+            <tr><td>{{ b.currency }}</td><td>{{ b.opening ?? '—' }}</td><td>{{ b.in }}</td><td>{{ b.out }}</td><td>{{ b.closing ?? '—' }}</td></tr>
+            @if (b.closing === null) { <tr><td colspan="5">{{ locale.t('stUnknown') }}</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>{{ locale.t('stGuide') }}</p>
+    <p class="actions">
+      <span>{{ locale.t('revolutAdded') }} <strong>{{ v.added }}</strong></span>
+      <span>{{ locale.t('revolutDuplicates') }} <strong>{{ v.duplicates }}</strong></span>
+      <span>{{ locale.t('revolutSkipped') }} <strong>{{ v.skipped }}</strong></span>
+      <span>{{ locale.t('stOverlap') }} <strong>{{ v.rows.length - v.added - v.duplicates }}</strong></span>
+      <span>{{ locale.t('stLinked') }} <strong>{{ v.linked }}</strong></span>
     </p>
+    <select [attr.aria-label]="locale.t('status')" [(ngModel)]="filter" (ngModelChange)="offset=0">
+      <option value="">{{ locale.t('stAll') }}</option>
+      <option value="new">{{ locale.t('revolutAdded') }}</option>
+      <option value="duplicate">{{ locale.t('revolutDuplicates') }}</option>
+      <option value="overlap">{{ locale.t('stOverlap') }}</option>
+    </select>
+    @let selected = filtered(v);
+    @for (entry of selected.slice(offset,offset+20); track $index) {
+      @let r = entry.line;
+      <article>
+        <strong>{{ locale.date(r.date) }} · {{ r.type }} · {{ r.net }} {{ r.currency }}</strong>
+        <small>{{ locale.t(entry.status === 'new' ? 'revolutAdded' : entry.status === 'duplicate' ? 'revolutDuplicates' : 'stOverlap') }}
+          · {{ locale.t(v.format === 'pdf' ? 'stPage' : 'stRow') }} {{ r.page }}</small>
+        {{ r.description }} {{ r.reference }}
+        @if (r.bankId) { <small>{{ r.bankId }}</small> }
+        <small>
+          @if (r.amount !== null) { {{ locale.t('revolutAmount') }} {{ r.amount }} · }
+          @if (r.fee !== null) { {{ locale.t('revolutFee') }} {{ r.fee }} · }
+          {{ locale.t('stNet') }} {{ r.net }} · {{ locale.t('stBalance') }} {{ r.balance ?? '—' }} {{ r.currency }}
+        </small>
+      </article>
+    }
+    @if (selected.length > 20) {
+      <div class="pagination">
+        <button mat-button [disabled]="offset===0" (click)="offset=offset-20">{{ locale.t('previous') }}</button>
+        {{ offset+1 }} / {{ selected.length }}
+        <button mat-button [disabled]="offset+20>=selected.length" (click)="offset=offset+20">{{ locale.t('next') }}</button>
+      </div>
+    }
+    @if (!archived) {
+      <label class="check"><input type="checkbox" [(ngModel)]="reviewed">{{ locale.t('statementConfirm') }}</label>
+      <button mat-flat-button [disabled]="!reviewed || state.busy() || !!match()" (click)="importStatement()">{{ locale.t('revolutImport') }}</button>
+    }
   }
 </section>
+@if (archives().length || archivePage > 1) {
+  <section class="panel">
+    <h2>{{ locale.t('stArchive') }}</h2>
+    @for (a of archives(); track a.id) {
+      <article>
+        <strong>{{ a.account }} · {{ a.name }}</strong>
+        <small>{{ a.actor }} · {{ a.savedAt }}</small>
+        <small>SHA-256 · {{ a.digest }}</small>
+        <button mat-button [disabled]="state.busy() || !!match()" (click)="show(a.id)">{{ locale.t('stPreview') }}</button>
+        <a mat-stroked-button [href]="'/api'+root+'/archive/'+a.id+'/original'">{{ locale.t('stSource') }}</a>
+      </article>
+    }
+    @if (archivePage > 1 || archives().length===20) {
+      <button mat-button [disabled]="archivePage===1 || state.busy()" (click)="more(archivePage-1)">{{ locale.t('previous') }}</button>
+      <button mat-button [disabled]="archives().length<20 || state.busy()" (click)="more(archivePage+1)">{{ locale.t('next') }}</button>
+    }
+  </section>
+}
 
 <section class="panel">
   <h2>{{ locale.t('revolutRows') }} @if (loadedYear(); as shown) { · {{ shown }} }</h2>

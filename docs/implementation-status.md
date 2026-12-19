@@ -34,6 +34,13 @@ O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and u
 - PostgreSQL tests covered a backdated posting, reversals, excluded transfers, duplicate GBP posting, repeated Revolut matching, outstanding GBP, stale revisions, changed source documents, refunds and a change of day in Zagreb. The unit suite passed 84 cases and the integration suite passed 13. Release builds and TypeScript checks passed. EF found no pending changes after the TradeSupplyReviews migration.
 - O03A.4 supports a confirmed profile revision and provisional settlement register. Synthetic HTTP coverage checks split receipts, replay, stale requests, overpayment, reversal and archive integrity. Final mixed-year filing and closing are blocked. CLIF proposals do not create KPR entries. No live accounts or portal submissions were used.
 
+## Revolut statement archive
+
+O05.4 adds local review, confirmation and verified downloads. [Format and boundaries](requirements/tax.md#revolut-gbp-statement) · [Synthetic integration scenario](../tests/CroLedger.IntegrationTests/RevolutArchiveTests.cs)
+
+- The synthetic multi-currency PDF test covers equal payments, overlapping periods, an inconsistent running balance, idempotency and byte-exact archive downloads. CSV coverage includes quoted delimiters, fees, pending transactions, stable IDs, conflicts and possible overlap with PDF rows.
+- Edge at 390 px exercised Croatian PDF review, a repeated upload and English CSV confirmation. KPR remained unchanged. A real CSV sample is still needed for provider-specific export compatibility. O05.5 will address manual confirmation of PDF identities and historical invoice allocation.
+
 ## Historical transfer
 
 O05.3, checked locally on 19 December 2026 with synthetic records. [Workflow and limits](requirements/o05-3-historical-import.md) · [Integration tests](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)

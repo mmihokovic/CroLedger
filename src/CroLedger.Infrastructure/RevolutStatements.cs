@@ -8,7 +8,7 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace CroLedger.Infrastructure;
 
-public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory directory, BusinessClock clock, ReceiptService receipts)
+public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory directory, BusinessClock clock, ReceiptService receipts)
 {
     private static readonly string[] UtcDateFormats =
         ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ssK", "yyyy-MM-dd HH:mm:ss.FFFFFFFK",
@@ -117,8 +117,23 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
         if (Encoding.UTF8.GetByteCount(csv) > 250_000 || csv.Contains('\0'))
             throw new RuleViolation("revolutCsv");
         var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(csv)));
+        var statement = ParseCsv(csv, now, true);
+        return (statement.Lines.Select(r => GbpRow(r, digest, actor, now)).ToList(), statement.Skipped);
+    }
+
+    private static RevolutTransaction GbpRow(StatementLine row, string digest, string actor, DateTimeOffset now) => new()
+    {
+        Id = Guid.CreateVersion7(), TransactionId = row.BankId!, CompletedAt = row.Completed!.Value,
+        ReceivedOn = row.Date, Type = row.Type, Description = row.Description == "" ? null : row.Description,
+        Reference = row.Reference, OriginalCurrency = row.OriginalCurrency, AmountGbp = row.Amount!.Value,
+        FeeGbp = row.Fee!.Value, TotalGbp = row.Total, StatementSha256 = digest, ImportedBy = actor, ImportedAt = now
+    };
+
+    internal static ParsedStatement ParseCsv(string csv, DateTimeOffset now, bool legacy = false)
+    {
+        if (csv.Contains('\0')) throw new RuleViolation("revolutCsv");
         using var parser = new TextFieldParser(new StringReader(csv.TrimStart('\uFEFF'))) { TrimWhiteSpace = false };
-        parser.SetDelimiters(",");
+        parser.SetDelimiters(csv.Split('\n', 2)[0].Contains(';') ? ";" : ",");
 
         try
         {
@@ -128,10 +143,10 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
                 if (!columns.TryAdd(header[index].Trim(), index))
                     throw new RuleViolation("revolutCsv");
 
-            var timestamp = RequiredColumn("Date completed (UTC)");
-            var transaction = RequiredColumn("ID");
+            var timestamp = OptionalColumn("Date completed (UTC)") ?? RequiredColumn("Completed Date (UTC)");
+            var transaction = OptionalColumn("ID") ?? RequiredColumn("Transaction ID");
             var type = RequiredColumn("Type");
-            var currency = RequiredColumn("Payment currency");
+            var currency = OptionalColumn("Payment currency") ?? RequiredColumn("Currency");
             var amount = RequiredColumn("Amount");
             var fee = RequiredColumn("Fee");
             int? state = OptionalColumn("State");
@@ -141,11 +156,15 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
             int? description = OptionalColumn("Description");
             int? reference = OptionalColumn("Reference");
 
-            var rows = new List<RevolutTransaction>();
+            var balance = OptionalColumn("Balance") ?? OptionalColumn("Running balance");
+            var account = OptionalColumn("Account");
+            var accounts = new Dictionary<string, string>();
+            var rows = new List<StatementLine>();
+            var seen = new Dictionary<string, StatementLine>();
             var skipped = 0;
             while (!parser.EndOfData)
             {
-                if (rows.Count + skipped == 1000 || parser.ReadFields() is not { } fields || fields.Length != header.Length)
+                if (rows.Count + skipped == (legacy ? 1000 : 3000) || parser.ReadFields() is not { } fields || fields.Length != header.Length)
                     throw new RuleViolation("revolutCsv");
                 var completed = Cell(fields, timestamp);
                 if (state is { } status
@@ -156,7 +175,8 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
                     continue;
                 }
 
-                if (!string.Equals(Cell(fields, currency), "GBP", StringComparison.OrdinalIgnoreCase))
+                var code = Cell(fields, currency).ToUpperInvariant();
+                if (code is not ("GBP" or "EUR" or "USD") || legacy && code != "GBP")
                     throw new RuleViolation("revolutGbp");
                 if (!DateTimeOffset.TryParseExact(completed, UtcDateFormats, CultureInfo.InvariantCulture,
                         DateTimeStyles.AssumeUniversal, out var utc) || utc.Offset != TimeSpan.Zero ||
@@ -167,28 +187,37 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
                 utc = utc.AddTicks(-(utc.Ticks % TimeSpan.TicksPerMicrosecond));
                 var feeAmount = Amount(Cell(fields, fee));
                 if (feeAmount != 0m && feeCurrency is { } feeCode &&
-                    !string.Equals(Cell(fields, feeCode), "GBP", StringComparison.OrdinalIgnoreCase))
+                    !string.Equals(Cell(fields, feeCode), code, StringComparison.OrdinalIgnoreCase))
                     throw new RuleViolation("revolutGbp");
 
                 var key = Validation.Require(Cell(fields, transaction), 100, "revolutCsv");
-                rows.Add(new()
+                var wallet = Cell(fields, account);
+                if (!legacy && !accounts.TryAdd(code, wallet) && accounts[code] != wallet)
+                    throw new RuleViolation("statementAccount");
+                var gross = Amount(Cell(fields, amount));
+                var net = Cell(fields, total) is { Length: > 0 } totalValue ? Amount(totalValue) : (decimal?)null;
+                if (!legacy && net.HasValue && net != gross - Math.Abs(feeAmount))
+                    throw new RuleViolation("statementBalance");
+                var after = Cell(fields, balance) is { Length: > 0 } value ? Amount(value) : (decimal?)null;
+                var bankId = Guid.TryParse(key, out var uuid) ? uuid.ToString() : key;
+                var line = new StatementLine(rows.Count + skipped + 2, BusinessClock.DateOn(utc), code,
+                    Validation.Require(Cell(fields, type), 50, "revolutCsv").ToUpperInvariant(),
+                    Validation.Optional(Cell(fields, description), 250, "revolutCsv") ?? "",
+                    net ?? gross - Math.Abs(feeAmount), after, bankId, gross, feeAmount,
+                    Validation.Optional(Cell(fields, reference), 250, "revolutCsv"), utc,
+                    Validation.Optional(Cell(fields, original), 3, "revolutCsv")?.ToUpperInvariant(), net);
+                if (!legacy && !seen.TryAdd(bankId, line))
                 {
-                    Id = Guid.CreateVersion7(),
-                    TransactionId = Guid.TryParse(key, out var uuid) ? uuid.ToString() : key,
-                    CompletedAt = utc,
-                    ReceivedOn = BusinessClock.DateOn(utc),
-                    Type = Validation.Require(Cell(fields, type), 50, "revolutCsv").ToUpperInvariant(),
-                    Description = Validation.Optional(Cell(fields, description), 250, "revolutCsv"),
-                    Reference = Validation.Optional(Cell(fields, reference), 250, "revolutCsv"),
-                    OriginalCurrency = Validation.Optional(Cell(fields, original), 3, "revolutCsv")?.ToUpperInvariant(),
-                    AmountGbp = Amount(Cell(fields, amount)),
-                    FeeGbp = feeAmount,
-                    TotalGbp = Cell(fields, total) is { Length: > 0 } totalValue ? Amount(totalValue) : null,
-                    StatementSha256 = digest, ImportedBy = actor, ImportedAt = now
-                });
+                    if (seen[bankId] != (line with { Page = seen[bankId].Page }))
+                        throw new RuleViolation("revolutTransactionConflict", 409);
+                    skipped++;
+                    continue;
+                }
+                rows.Add(line);
             }
 
-            return rows.Count + skipped > 0 ? (rows, skipped) : throw new RuleViolation("revolutCsv");
+            if (rows.Count + skipped == 0) throw new RuleViolation("revolutCsv");
+            return new(rows, legacy ? [] : CsvBalances(rows), skipped);
 
             int RequiredColumn(string name) => OptionalColumn(name) ?? throw new RuleViolation("revolutCsv");
             int? OptionalColumn(string name) => columns.TryGetValue(name, out var index) ? index : null;
@@ -197,6 +226,29 @@ public sealed class RevolutStatements(CroLedgerDb db, BusinessDirectory director
         {
             throw new RuleViolation("revolutCsv");
         }
+    }
+
+    private static List<StatementBalance> CsvBalances(List<StatementLine> rows)
+    {
+        var balances = new List<StatementBalance>();
+        foreach (var group in rows.GroupBy(r => r.Currency))
+        {
+            var list = group.ToList();
+            var incoming = list.Sum(r => Math.Max(0, r.Net));
+            var outgoing = list.Sum(r => Math.Max(0, -r.Net));
+            if (list.All(r => r.Balance == null))
+            {
+                balances.Add(new(group.Key, null, incoming, outgoing, null));
+                continue;
+            }
+            bool Consistent() => list.All(r => r.Balance != null) && list.Zip(list.Skip(1))
+                .All(pair => pair.First.Completed <= pair.Second.Completed &&
+                    pair.First.Balance + pair.Second.Net == pair.Second.Balance);
+            if (!Consistent()) list.Reverse();
+            if (!Consistent()) throw new RuleViolation("statementBalance");
+            balances.Add(new(group.Key, list[0].Balance - list[0].Net, incoming, outgoing, list[^1].Balance));
+        }
+        return balances;
     }
 
     private static string Cell(string[] row, int? index) => index is { } position ? row[position].Trim() : "";

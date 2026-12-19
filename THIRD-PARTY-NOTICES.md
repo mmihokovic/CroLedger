@@ -6,6 +6,7 @@ CroLedger depends on the following third-party projects. The package lockfiles i
 | --- | --- |
 | [ASP.NET Core and .NET](https://github.com/dotnet/aspnetcore) and [Entity Framework Core](https://github.com/dotnet/efcore) | MIT |
 | [Npgsql EF Core provider and PostgreSQL driver](https://www.npgsql.org/) | PostgreSQL License |
+| [PdfPig](https://github.com/UglyToad/PdfPig), UglyToad | Apache-2.0 |
 | [PDFsharp and MigraDoc](https://docs.pdfsharp.net/General/License/License.html), © empira Software GmbH | AGPL-3.0-only option |
 | [Angular](https://github.com/angular/angular) and [Angular Material and CDK](https://github.com/angular/components) | MIT |
 | [RxJS](https://github.com/ReactiveX/rxjs) and [TypeScript](https://github.com/microsoft/TypeScript) | Apache-2.0 |

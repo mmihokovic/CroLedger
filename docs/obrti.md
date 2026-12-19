@@ -4,7 +4,7 @@
 
 **Polazište od 17. prosinca 2026.** Pregled lokalne verzije `409a8d0`. Za paušalni obrt radi osnovni put od inozemnog računa do pripreme PO-SD-a. Dohodaš može koristiti dio funkcija za račune i naplate. Još nema svojih knjiga ni obračuna dohotka.
 
-**Stanje 19. prosinca 2026.** O01 je implementiran. O02 omogućuje procjenu poreza i doprinosa. Otvorene službene provjere navedene su uz O02. O03 ima završnu kontrolu 2026. i arhivu. O04 podržava lokalnu pripremu i evidenciju. Rad s ovlaštenim kanalom čeka provjeru. O05.1 i O05.2 omogućuju pregled i spremanje prijedloga uvoza. O05.3 omogućuje [prijenos povijesnih računa i početnih stanja](feature-book.md#uvoz-postojećeg-poslovanja). Slijedi O05.4 za Revolut PDF i prošireni CSV.
+**Stanje 19. prosinca 2026.** O01 je implementiran. O02 omogućuje procjenu poreza i doprinosa. Otvorene službene provjere navedene su uz O02. O03 ima završnu kontrolu 2026. i arhivu. O04 podržava lokalnu pripremu i evidenciju. Rad s ovlaštenim kanalom čeka provjeru. O05.1 i O05.2 omogućuju pregled i spremanje prijedloga uvoza. O05.3 omogućuje [prijenos povijesnih računa i početnih stanja](feature-book.md#uvoz-postojećeg-poslovanja). O05.4 omogućuje pregled i arhivu Revolut PDF i CSV izvoda. Slijedi O05.5 za povezivanje uplata.
 
 **Upozorenja, predmet i rokovi su dostupni.** [O03A · Izlazak iz paušala](#o03a-izlazak-iz-paušala) povezuje O01, O03 i knjige dohodaša. Dokumentacija je dostupna u O03A.3. O03A.4 omogućuje zasebnu potvrdu prijenosa i radnu evidenciju. Prijenos stavki treba koristiti isti postupak kao povijesni uvoz.
 
@@ -179,11 +179,13 @@ U KPR-u, na pregledu ili u poreznom kalendaru otvorite **Prijelaz na poslovne kn
 - [x] O05.1 · Definirati [CLIF 1.0](requirements/clif.md), verzioniranu JSON shemu i primjere svih devet skupina podataka. [Provjera formata 18. prosinca 2026.](../tests/CroLedger.UnitTests/ClifTests.cs)
 - [x] O05.2 · Omogućiti pregled i potvrdu prijedloga, provjere iznosa, preklapanja i duplikata te preuzimanje spremljenog JSON-a bez knjiženja. [Integracijska provjera 18. prosinca 2026.](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
 - [x] O05.3 · Prenijeti pregledane povijesne račune i početna stanja u odgovarajuće evidencije uz izvornike i zasebnu potvrdu. Zadržati izvorni broj i datum bez novog izdavanja.
-- [ ] O05.4–O05.8 · Dodati Revolut PDF i prošireni CSV, povezivanje uplata, upute za konverziju uz ChatGPT, usklađenje KPR-a i PO-SD-a te opcionalnu AI obradu.
+- [x] O05.4 · Pregled i arhiva hrvatskog Revolut Business PDF-a i proširenog engleskog CSV-a. Provjeriti salda kad su dostupna, ponovni uvoz i preklapanja. [Upute](feature-book.md#revolut-izvodi)
+- [ ] O05.5–O05.8 · Dodati povezivanje uplata s povijesnim računima i PDF stavkama, upute za konverziju uz ChatGPT, usklađenje KPR-a i PO-SD-a te opcionalnu AI obradu.
 
 - [ ] [Uvoz postojećeg poslovanja](feature-book.md#uvoz-postojećeg-poslovanja) iz ranijih računa i višegodišnjih izvoda uz potvrdu predloženih knjiženja.
 - [ ] Usporediti anonimizirani uzorak s [formatom uvoza](requirements/tax.md#revolut-gbp-statement). Zabilježiti razlike u stupcima, datumima, valutama, predznacima i naknadama. Napraviti potpuno sintetski test istog formata.
-- [ ] Arhivirati izvorni izvod unutar korisnikove instalacije uz kontrolni zbroj. Provjeriti početno i završno stanje po računu i valuti, uključujući više banaka.
+- [x] Arhivirati Revolut izvod uz kontrolni zbroj i provjeriti salda po računu i valuti gdje ih izvod sadrži.
+- [ ] Uskladiti početna stanja s O05.3, povezati susjedne izvode i proširiti podršku na druge banke.
 - [ ] Razdvojiti bruto uplatu, naknadu, neto iznos, konverziju GBP u EUR i prijenose između vlastitih računa. Evidentirati tečaj, datum i izvor te ponuditi dohvat primjenjivog tečaja HNB-a.
 - [ ] Rasporediti jednu uplatu na više računa, prikazati nepovezane stavke i spriječiti dvostruko knjiženje ručno evidentirane naplate.
 - [ ] Podržati djelomična odobrenja, odobrenja naplaćenih računa, stvarne povrate s vlastitim datumom, predujmove i konačne račune.

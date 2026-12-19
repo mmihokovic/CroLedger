@@ -8,6 +8,18 @@ internal static class RevolutEndpoints
     internal static void MapRevolut(this RouteGroupBuilder api)
     {
         var statements = api.MapGroup("/receipts/revolut").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        statements.MapPost("/preview", (RevolutFileInput input, RevolutStatements service, CancellationToken ct) =>
+            service.Preview(input, ct));
+        statements.MapPost("/confirm", (ConfirmStatement input, RevolutStatements service, HttpContext http, CancellationToken ct) =>
+            service.Confirm(input, http.User.Identity!.Name!, ct));
+        statements.MapGet("/archive", (int page, RevolutStatements service, CancellationToken ct) => service.Archives(page, ct));
+        statements.MapGet("/archive/{id:guid}", async (Guid id, RevolutStatements service, CancellationToken ct) =>
+            (await service.Archive(id, ct)).View);
+        statements.MapGet("/archive/{id:guid}/original", async (Guid id, RevolutStatements service, CancellationToken ct) =>
+        {
+            var file = (await service.Archive(id, ct)).File;
+            return Results.File(file.Content, "application/octet-stream", file.Name);
+        });
         statements.MapPost("/import", (RevolutStatementInput input, RevolutStatements service, HttpContext http, CancellationToken ct) =>
             service.Import(input, http.User.Identity!.Name!, ct));
         statements.MapGet("/{year:int}", (int year, RevolutStatements service, CancellationToken ct) => service.Year(year, ct));
