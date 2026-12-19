@@ -76,6 +76,20 @@ public sealed partial class TradeHandovers(CroLedgerDb db, BusinessDirectory dir
 
     private async Task Documents(DateOnly until, List<HandoverItem> rows, List<string> warnings, CancellationToken ct)
     {
+        var imported = await (from h in db.HistoricalInvoices.AsNoTracking()
+                              join a in db.AppliedImports on h.ApplicationId equals a.Id
+                              where h.Issued < until && a.Cutover <= until
+                              select new { h.Identity, h.Data, h.Paid, h.Issued, h.Customer, h.Number, a.BatchId }).ToListAsync(ct);
+        foreach (var h in imported)
+        {
+            var data = JsonSerializer.Deserialize<JsonElement>(h.Data);
+            var total = decimal.Parse(data.GetProperty("total").GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+            if (total == h.Paid) continue;
+            rows.Add(new("history-" + h.Identity, "in", h.Number, h.Customer, h.Issued,
+                data.TryGetProperty("dueDate", out var due) ? DateOnly.ParseExact(due.GetString()!, "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture) : null,
+                data.GetProperty("currency").GetString()!, total, h.Paid, 0, $"CLIF {h.BatchId} / {h.Identity}"));
+        }
         var invoices = await (from i in db.Invoices.AsNoTracking() join d in db.Documents on i.Id equals d.InvoiceId
             where i.IssueDate < until && i.Status != InvoiceStatus.Draft
             select new { i.Id, i.Number, i.CustomerName, i.IssueDate, i.Currency, i.Total, i.OriginalInvoiceId,

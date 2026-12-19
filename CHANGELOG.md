@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.3.3.** Validate prior settlements and carry outstanding invoices into trade handovers.
+
 - **O05.3.2.** Archive and deduplicate historical invoice evidence with verified downloads.
 
 - **O05.3.1.** Add historical invoice storage and read-only trade invoice history.
