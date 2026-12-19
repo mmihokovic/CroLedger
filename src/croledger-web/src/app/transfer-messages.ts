@@ -1,4 +1,10 @@
 export const transferHr = {
+  hiReverse: 'Poništi prijenos',
+  hiWhy: 'Razlog poništenja',
+  hiReverseNote: 'Poništenje uklanja prenesene stavke iz aktivne evidencije. Povijest i dokumenti ostaju sačuvani.',
+  hiReverseCheck: 'Potvrđujem poništenje cijelog prijenosa.',
+  transferDependent: 'Postoje povezani dokumenti ili knjiženja. Potreban je kontrolirani ispravak.',
+  transferSeries: 'Odaberite nastavak postojeće serije i zasebno ga potvrdite.',
   hiTransfer: 'Prijenos u evidenciju',
   hiInfo: 'Prenose se samo novi računi i početna stanja. Uplate iz CLIF-a ostaju prijedlozi. KPR i PO-SD ostaju nepromijenjeni.',
   hiDate: 'Početak korištenja CroLedgera',
@@ -35,6 +41,12 @@ export const transferHr = {
   hiOpen: 'Otvoreno',
 };
 export const transferEn = {
+  hiReverse: 'Reverse transfer',
+  hiWhy: 'Reason for reversal',
+  hiReverseNote: 'Reversal removes transferred items from active records. History and documents are retained.',
+  hiReverseCheck: 'I confirm reversal of the entire transfer.',
+  transferDependent: 'Linked documents or entries require a reviewed correction.',
+  transferSeries: 'Choose the continuation of the existing series and confirm it separately.',
   hiTransfer: 'Transfer to register',
   hiInfo: 'Only new invoices and opening balances transfer. CLIF payments remain proposals. KPR and PO-SD stay unchanged.',
   hiDate: 'Cutover date',

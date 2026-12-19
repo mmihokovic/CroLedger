@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.3.6.** Protect historical transfers with reasoned reversals and dependency checks.
+
 - **O05.3.5.** Apply reviewed CLIF invoices and opening balances atomically from the import history.
 
 - **O05.3.4.** Continue a reviewed historical invoice series and guard number collisions.

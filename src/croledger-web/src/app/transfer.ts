@@ -14,7 +14,7 @@ interface Receipt { id:string; cutover:string; actor:string; savedAt:string; adj
   next:string|null; reversedAt:string|null; reversedBy:string|null; reversalReason:string|null }
 interface View { batchId:string; source:string; today:string; rows:Row[]; blockers:string[]; results:Receipt[];
   links:{identity:string; id:string; name:string; size:number; digest:string}[];
-  numbering:{year:number; series:string; previous:number; choices:{suffix:string; last:number; next:string}[]} }
+  numbering:{mapped:string|null; year:number; series:string; previous:number; choices:{suffix:string; last:number; next:string}[]} }
 
 @Component({
   imports:[RouterLink,FormsModule,MatButtonModule],
@@ -44,6 +44,15 @@ export class TransferPage {
   confirmed = false;
   reviewing = false;
   active?:Receipt;
+  reason = '';
+  confirmReverse = false;
+  reverse() {
+    return this.state.run(async () => {
+      await this.api.post(this.path + '/reverse',{id:this.id, applicationId:this.active?.id,
+        reason:this.reason, confirmed:this.confirmReverse});
+      await this.fetch();
+    });
+  }
 
   constructor() { this.load(); }
   load() { return this.state.run(() => this.fetch()); }
@@ -58,6 +67,8 @@ export class TransferPage {
     }
     this.selected = v.rows.map(() => false);
     this.file = null;
+    this.reason = '';
+    this.confirmReverse = false;
     this.id = crypto.randomUUID();
     this.edit();
     this.view.set(v);
@@ -80,8 +91,12 @@ export class TransferPage {
   remaining(row:Row,a:Adjustment) {
     return this.cents(row.data.total ?? '0') - a.settlements.reduce((n,s) => n + this.cents(s.amount),0);
   }
+  needsSeries(v:View) {
+    const n = v.numbering;
+    return this.suffix === null && n.choices.some(c => c.suffix === (n.mapped ?? '') && c.last > n.previous);
+  }
   ready(v:View) {
-    return !v.blockers.length && this.cutover >= '2000-01-01' && this.cutover <= v.today &&
+    return !v.blockers.length && !this.needsSeries(v) && this.cutover >= '2000-01-01' && this.cutover <= v.today &&
       v.rows.every((row,i) => {
         const a = this.edits[i];
         if (!this.links(v,row).length && !a.missingReason.trim()) return false;

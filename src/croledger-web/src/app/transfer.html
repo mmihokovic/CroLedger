@@ -74,6 +74,17 @@
       }
     </section>
   }
+  @if (active) {
+    <section class="panel">
+      <details>
+        <summary>{{ locale.t('hiReverse') }}</summary>
+        <p>{{ locale.t('hiReverseNote') }}</p>
+        <label>{{ locale.t('hiWhy') }}<input maxlength="500" [(ngModel)]="reason"></label>
+        <label class="check"><input type="checkbox" [(ngModel)]="confirmReverse">{{ locale.t('hiReverseCheck') }}</label>
+        <button mat-stroked-button [disabled]="state.busy() || !reason.trim() || !confirmReverse" (click)="reverse()">{{ locale.t('hiReverse') }}</button>
+      </details>
+    </section>
+  }
   @if (!v.blockers.length) {
     <section class="panel">
       @let n = v.numbering;
@@ -84,7 +95,8 @@
         @for (c of n.choices; track c.suffix) { <option [ngValue]="c.suffix">{{ c.last }} → {{ c.next }}</option> }
       </select>
       @if (!reviewing) {
-        @if (!ready(v)) { <p role="status">{{ locale.t('transferInvalid') }}</p> }
+        @if (needsSeries(v)) { <p role="status">{{ locale.t('transferSeries') }}</p> }
+        @else if (!ready(v)) { <p role="status">{{ locale.t('transferInvalid') }}</p> }
         <button mat-flat-button [disabled]="!editable || !ready(v)" (click)="reviewing=true">{{ locale.t('hiReview') }}</button>
       } @else {
         @if (suffix !== null) {

@@ -124,6 +124,17 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(before, await http.GetStringAsync("/api/receipts/2026/kpr", ct));
             Assert.Single((await Transfer(root)).GetProperty("results").EnumerateArray());
 
+            var undo = new { id = Guid.NewGuid(), applicationId = apply.id, reason = "Synthetic correction", confirmed = true };
+            await PostForJson(http, root + "/reverse", undo, ct);
+            await PostForJson(http, root + "/reverse", undo, ct);
+            Assert.Empty((await http.GetFromJsonAsync<JsonElement>(path + "/invoices?page=1", ct)).EnumerateArray());
+            using var oldReview = await Post(http, root + "/apply", apply with { id = Guid.NewGuid() }, ct);
+            await CheckProblem(oldReview, HttpStatusCode.Conflict, "transferConflict", ct);
+            var revised = apply with { id = Guid.NewGuid(), source = (await Transfer(root)).GetProperty("source").GetString() };
+            var attempts = await Task.WhenAll(PostForJson(http, root + "/apply", revised, ct),
+                PostForJson(http, root + "/apply", revised, ct));
+            Assert.All(attempts, result => Assert.Equal(revised.id, result.GetGuid()));
+            Assert.Equal(2, (await Transfer(root)).GetProperty("results").GetArrayLength());
             var seriesFile = JsonNode.Parse(sample)!;
             seriesFile.AsObject().Remove("transactions");
             var row = seriesFile["invoices"]![0]!;
@@ -142,6 +153,15 @@ public sealed partial class FlatRateTaxReportTests
                 cutover = "2026-12-01", adjustments = seriesView.GetProperty("rows").EnumerateArray()
                     .Select(r => new { identity = r.GetProperty("identity").GetString(), missingReason = "Synthetic evidence", settlements = Array.Empty<object>() }).ToArray(),
                 suffix = "-1-1", confirmSeries = true, confirmed = true };
+            var both = new LinkEvidence(evidence, seriesApply.adjustments.Select(a => a.identity!).ToArray());
+            var shared = await PostForJson(http, seriesRoot + "/documents", both, ct);
+            Assert.Equal(2, shared.GetArrayLength());
+            Assert.All(shared.EnumerateArray(), l => Assert.Equal(document, l.GetProperty("id").GetGuid()));
+            using var outdated = await Post(http, seriesRoot + "/apply", seriesApply, ct);
+            await CheckProblem(outdated, HttpStatusCode.Conflict, "transferConflict", ct);
+            seriesApply = seriesApply with { source = (await Transfer(seriesRoot)).GetProperty("source").GetString() };
+            using var unconfirmed = await Post(http, seriesRoot + "/apply", seriesApply with { confirmSeries = false }, ct);
+            await CheckProblem(unconfirmed, HttpStatusCode.BadRequest, "transferInvalid", ct);
             using var wrongDate = await Post(http, seriesRoot + "/apply", seriesApply with { cutover = "2026-12-02" }, ct);
             await CheckProblem(wrongDate, HttpStatusCode.BadRequest, "transferInvalid", ct);
             Assert.Empty((await Transfer(seriesRoot)).GetProperty("results").EnumerateArray());
@@ -154,6 +174,22 @@ public sealed partial class FlatRateTaxReportTests
                 await service.Issue(draft.Summary.Id, new(draft.Version), "admin", ct);
                 Assert.Equal("24-1-1", (await service.Get(draft.Summary.Id, ct)).Summary.Number);
             }
+            using var dependent = await Post(http, seriesRoot + "/reverse",
+                undo with { id = Guid.NewGuid(), applicationId = seriesApply.id }, ct);
+            await CheckProblem(dependent, HttpStatusCode.Conflict, "transferDependent", ct);
+            Assert.Equal(evidence.Content, await http.GetByteArrayAsync($"{path}/documents/{document}?batch={batch}", ct));
+            await PostForJson(http, "/api/tax/profile", new { id = Guid.NewGuid(), expectedVersion = 0,
+                timeline = new { periods = new[] { SyntheticPeriod() }, prior2026 = (object?)null }, reviewed = true }, ct);
+            const string limit = "/api/tax/limits/2026";
+            var monitor = await http.GetFromJsonAsync<JsonElement>(limit, ct);
+            await PostForJson(http, limit + "/supplies", new { id = Guid.NewGuid(), expectedVersion = 0,
+                source = monitor.GetProperty("source").GetString(), through = "2026-12-18", evidence = "Synthetic",
+                lines = new[] { new { source = "manual-V", number = "V", date = "2026-10-14", treatment = "include",
+                    amountEur = "60000.01", note = "" } }, reviewed = true }, ct);
+            var handover = await http.GetFromJsonAsync<JsonElement>(limit + "/handover", ct);
+            var item = Assert.Single(handover.GetProperty("items").EnumerateArray());
+            Assert.Equal("history-" + identity, item.GetProperty("key").GetString());
+            Assert.Equal(1, Amount(item, "open"));
         }
         finally { Directory.Delete(statePath, recursive: true); }
     }

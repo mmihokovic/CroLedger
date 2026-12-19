@@ -78,7 +78,15 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 
 ## Uvoz postojećeg poslovanja
 
-**U tijeku · [O05](obrti.md#o05-bankovni-izvodi-naplate-i-povrati)**
+**O05.3 dostupno za obrte · [O05](obrti.md#o05-bankovni-izvodi-naplate-i-povrati)**
+
+1. U **Uvoz → Povijest uvoza** otvorite **Prijenos u evidenciju** uz spremljeni CLIF prijedlog. Prijedlog mora sadržavati nove račune ili početna stanja. Za uvoz koristite zasebnu skupinu za svaki datum početnog stanja.
+2. Postavite prvi dan rada u CroLedgeru. Ranije izdani računi i naplate moraju imati datum prije tog dana. Početno stanje banke mora biti na taj dan. Označite stavke i priložite zajednički Excel ili pojedinačne PDF-ove do 1 MB. Ako izvornik nedostaje, unesite obrazloženje.
+3. Unesite ranije naplate s iznosom u valuti računa, datumom i dokazom. Na računu od 4.000 GBP naplata od 3.999 GBP ostavlja otvoren 1 GBP. Za naplatu nakon početka rada nemojte unositi raniji datum. Uparivanje banke i rekonstrukcija KPR-a slijede u O05.5–7.
+4. Provjerite seriju za tekuću godinu. Nastavak vanjskog niza poput 23-1-1 → 24-1-1 moguć je prije prvog izdavanja u toj seriji. Provjerite slijed prema internom aktu i potvrdite ga odvojeno od prijenosa.
+5. Odaberite **Provjeri prijenos**, provjerite podatke i potvrdite **Primijeni prijenos**. Račune možete pregledati u **Računi → Povijesni računi**. Povijest prijenosa čuva izvornike i početne iznose. Poništenje traži razlog i dostupno je dok nema povezanih dokumenata ili iskorištene numeracije.
+
+**Nastavak O05.4–8**
 
 Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
 

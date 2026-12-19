@@ -6,7 +6,7 @@ CroLedger is an open-source accounting project for Croatian flat-rate and other 
 
 [Dnevnik promjena / Changelog](CHANGELOG.md) · [Pragovi i prijelaz na dohodaša](docs/obrti.md#o03a-izlazak-iz-paušala)
 
-**Uvoz podataka** · U izborniku **Uvoz** preuzmite [primjer CLIF 1.0](src/CroLedger.Application/Imports/example.json), pregledajte JSON i provjerite duplikate. Potvrda sprema prijedloge odvojeno od poslovnih knjiga.
+**Uvoz podataka** · U izborniku **Uvoz** preuzmite [primjer CLIF 1.0](src/CroLedger.Application/Imports/example.json), pregledajte JSON i provjerite duplikate. Potvrda sprema prijedloge odvojeno od poslovnih knjiga. Za obrt je u povijesti uvoza dostupan zaseban [prijenos računa i početnih stanja](docs/feature-book.md#uvoz-postojećeg-poslovanja).
 
 **Import** · Preview historical data, check duplicates and store proposals for later review. [File specification](docs/requirements/clif.md) · [JSON Schema](src/CroLedger.Application/Imports/clif-1.0.schema.json)
 

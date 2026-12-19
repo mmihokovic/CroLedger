@@ -73,6 +73,7 @@ interface Historical {
           @let d = row.data;
           <details>
             <summary>{{ d.number }} · {{ locale.date(d.issueDate) }} · {{ d.customer }} · {{ d.total }} {{ d.currency }}
+              · {{ locale.t(+row.open === 0 ? 'paid' : +row.paid > 0 ? 'partiallyPaid' : 'unpaid') }}
               · {{ locale.t('hiOpen') }} {{ row.open }} {{ d.currency }}</summary>
             <p>{{ locale.t('hiRead') }} · {{ d.country }} · {{ locale.t('due') }} {{ locale.date(d.dueDate ?? null) }}</p>
             @for (line of d.lines; track $index) {

@@ -78,9 +78,18 @@ public sealed partial class ImportTransfer
             return old.Request == request && old.BatchId == batch && old.Oib == owner.Oib ? old.Id : throw Conflict();
         var view = await Read(batch, ct);
         if (view.Source != cmd.Source || view.Blockers.Length > 0) throw Conflict();
-        if (await db.Conversions.AnyAsync(c => c.BooksFrom >= cmd.Cutover, ct) &&
-            view.Rows.Any(r => r.Section == "invoices")) throw new RuleViolation("transferConversion", 409);
+        var changes = await db.Conversions.Where(c => c.Oib == owner.Oib).Select(c => new { c.BooksFrom, c.Snapshot }).ToListAsync(ct);
+        foreach (var change in changes)
+        {
+            var opening = BusinessDirectory.FromJson<ConversionSnapshot>(change.Snapshot).Opening;
+            if (view.Rows.Any(r => r.Section == "invoices" && On(r, "issueDate") < change.BooksFrom &&
+                (cmd.Cutover <= change.BooksFrom || opening.Any(o => o.Side == "in" && o.Issued.Year == On(r, "issueDate").Year &&
+                    string.Equals(o.Number, r.Text("number"), StringComparison.OrdinalIgnoreCase)))))
+                throw new RuleViolation("transferConversion", 409);
+        }
         await StageOpenings(cmd.Id, cmd.Cutover, view.Rows, view.Links, cmd.Adjustments, ct);
+        if (cmd.Suffix == null && view.Numbering.Choices.Any(c => c.Suffix == (view.Numbering.Mapped ?? "") &&
+            c.Last > view.Numbering.Previous)) throw new RuleViolation("transferSeries", 409);
         if (cmd.Suffix != null) await MapSeries(cmd.Id, view.Numbering, cmd.Suffix, ct);
         db.ImportApplications.Add(new() { Id = cmd.Id, BatchId = batch, Oib = owner.Oib, Actor = actor, SavedAt = Now,
             Request = request, Cutover = cmd.Cutover, Snapshot = JsonSerializer.Serialize(view.Numbering) });

@@ -21,6 +21,8 @@ internal static class ImportEndpoints
         route.MapGet("/{id:guid}/result", (Guid id, ImportTransfer service, CancellationToken ct) => service.Results(id, ct));
         route.MapPost("/{id:guid}/apply", (Guid id, ApplyImport input, ImportTransfer service, HttpContext http, CancellationToken ct) =>
             service.Apply(id, input, http.User.Identity!.Name!, ct));
+        route.MapPost("/{id:guid}/reverse", (Guid id, ReverseImport input, ImportTransfer service, HttpContext http, CancellationToken ct) =>
+            service.Reverse(id, input, http.User.Identity!.Name!, ct));
         route.MapGet("/schema", () => Results.File(ClifSchema.Schema, "application/schema+json", "clif-1.0.schema.json"));
         route.MapGet("/example", () => Results.File(ClifSchema.Example, "application/json", "croledger-example.json"));
         route.MapPost("/preview", (AttachmentInput file, ImportReview service, CancellationToken ct) => service.Preview(file, ct));

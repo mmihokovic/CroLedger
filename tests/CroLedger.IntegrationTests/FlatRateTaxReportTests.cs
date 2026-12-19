@@ -1283,6 +1283,18 @@ public sealed partial class FlatRateTaxReportTests
         Assert.Equal(2, zip.Entries.Count(e => e.FullName.StartsWith("invoices/") && e.Name.EndsWith(".pdf")));
         using var blocked = await Post(http, tax + "/reports", new { id = Guid.NewGuid(), facts, filer }, ct);
         await CheckProblem(blocked, HttpStatusCode.Conflict, "yearLocked", ct);
+        var historical = new AttachmentInput("cutover.json", ClifSchema.Example);
+        var proposal = await PostForJson(http, "/api/imports/preview", historical, ct);
+        var batch = await PostForJson(http, "/api/imports/confirm",
+            new ImportConfirmation(historical, proposal.GetProperty("review").GetString()!, true), ct);
+        var importPath = "/api/imports/" + batch.GetProperty("batchId").GetGuid();
+        var transfer = await http.GetFromJsonAsync<JsonElement>(importPath + "/transfer", ct);
+        var identity = transfer.GetProperty("rows")[0].GetProperty("identity").GetString()!;
+        using var lockedTransfer = await Post(http, importPath + "/apply",
+            new ApplyImport(Guid.NewGuid(), transfer.GetProperty("source").GetString()!, new(2026, 1, 1),
+                [new(identity, "Synthetic opening", [])], null, false, true), ct);
+        await CheckProblem(lockedTransfer, HttpStatusCode.Conflict, "yearLocked", ct);
+        Assert.Equal(archive, await http.GetByteArrayAsync(path + "/archive/3", ct));
         var reopen = new { id = Guid.NewGuid(), version = 3, source, action = "reopen", reason = "" };
         using var empty = await Post(http, path, reopen, ct);
         await CheckProblem(empty, HttpStatusCode.BadRequest, "reopenReason", ct);

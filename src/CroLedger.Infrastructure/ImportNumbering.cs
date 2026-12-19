@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroLedger.Infrastructure;
 
-public sealed record SeriesPreview(int Year, string Series, int Previous, string? Mapped, SeriesChoice[] Choices);
+public sealed record SeriesPreview(int Year, string Series, int Previous, string? Mapped, bool CreatedSequence, SeriesChoice[] Choices);
 
 public sealed partial class CroLedgerDb
 {
@@ -34,7 +34,7 @@ public sealed partial class ImportTransfer
             .Select(r => r.Text("number")).ToList();
         numbers.AddRange(await db.ActiveHistory.Where(h => h.Issued.Year == year).Select(h => h.Number).ToListAsync(ct));
         var choices = HistoricalNumbering.Choices(year, series, previous, numbers, mapped ?? (current == null ? null : ""));
-        return new(year, series, previous, mapped, choices);
+        return new(year, series, previous, mapped, current == null, choices.Where(c => current == null || c.Last > previous).ToArray());
     }
 
     private async Task MapSeries(Guid id, SeriesPreview state, string suffix, CancellationToken ct)

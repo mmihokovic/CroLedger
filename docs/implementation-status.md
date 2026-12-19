@@ -34,6 +34,14 @@ O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and u
 - PostgreSQL tests covered a backdated posting, reversals, excluded transfers, duplicate GBP posting, repeated Revolut matching, outstanding GBP, stale revisions, changed source documents, refunds and a change of day in Zagreb. The unit suite passed 84 cases and the integration suite passed 13. Release builds and TypeScript checks passed. EF found no pending changes after the TradeSupplyReviews migration.
 - O03A.4 supports a confirmed profile revision and provisional settlement register. Synthetic HTTP coverage checks split receipts, replay, stale requests, overpayment, reversal and archive integrity. Final mixed-year filing and closing are blocked. CLIF proposals do not create KPR entries. No live accounts or portal submissions were used.
 
+## Historical transfer
+
+O05.3, checked locally on 19 December 2026 with synthetic records. [Workflow and limits](requirements/o05-3-historical-import.md) · [Integration tests](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
+
+- The PostgreSQL scenario kept GBP 1 outstanding, carried it into the handover once, stored a GBP 5,000 opening and issued 24-1-1 after a confirmed series change. It verified original bytes, invalid evidence, concurrent retries, stale review, unused and consumed reversals, rollback and unchanged KPR. A separate closing check rejected the transfer and preserved the archived ZIP.
+- Edge at 390 px covered Croatian proposal review, attachment, partial payment, application and the invoice list, then English reversal. Build, TypeScript, 90 unit tests and 15 integration tests passed. EF found no pending model changes. No real data was imported.
+- Historical settlements reflect the opening position only. Full bank matching, post-cutover receipt reconciliation and tax reconstruction remain open.
+
 ## CLIF import review
 
 O05.1 and O05.2, checked locally on 18 December 2026 with synthetic documents. [Specification and usage](requirements/clif.md) · [Reader tests](../tests/CroLedger.UnitTests/ClifTests.cs) · [API tests](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
@@ -42,7 +50,7 @@ O05.1 and O05.2, checked locally on 18 December 2026 with synthetic documents. [
 - Edge exercised the administrator's Import link, schema and example downloads, a one-penny error, explicit confirmation, byte-identical download, duplicate replay, changed transfer amount, filtering, English labels and the 390 px layout. The year-close fingerprint stayed unchanged. Previewing all nine sections after the small example showed seven new records and two duplicates. Increasing the proposed GBP 3,999 allocation to GBP 4,000 blocked confirmation. A 51-transfer example exercised pagination and kept identical amounts with distinct IDs separate.
 - Release builds passed for .NET and Angular, along with TypeScript checking, 78 unit tests and 12 PostgreSQL integration tests. EF found no pending model changes after the ImportProposals migration.
 - Database checks cover CSRF, taxpayer mismatch, stale preview, concurrent confirmations, conflicts, overlapping files and comparison with previously imported Revolut GBP transactions. Confirmation stores the uploaded JSON and proposal identities. Existing invoices, Revolut transactions and KPR stay unchanged.
-- O05.3 still needs the operator-approved transfer into historical records and preservation of original evidence. PDF and spreadsheet conversion, payment reconciliation and AI assistance are separate phases. The schema recognises d.o.o. for interchange. Current installations support trade and j.d.o.o. profiles. The browser test used the demo trade.
+- [O05.3](requirements/o05-3-historical-import.md) now supports separately confirmed historical invoices, archived evidence and bank opening balances for trades. PDF and spreadsheet conversion, payment reconciliation and AI assistance are separate phases. The schema recognises d.o.o. for interchange. Current installations support trade and j.d.o.o. profiles. The browser test used the demo trade.
 
 ## Domestic trade invoices
 

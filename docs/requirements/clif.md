@@ -13,6 +13,10 @@ CLIF is the interchange format for historical records. An exporter or a person c
 
 The example shows a December GBP 4,000 invoice and a January GBP 3,999 incoming transfer. The richer example proposes a partial payment. These are independent records. The review does not write off the difference, decide the tax year, book a receipt or generate a new invoice.
 
+## Transfer after proposal review
+
+In a trade installation open **Import history → Transfer to register**. The [O05.3 workflow](o05-3-historical-import.md) applies only newly accepted invoice and opening balance rows. Attach separate originals or record a missing-source reason. A historical settlement reduces the opening receivable only. Do not treat it as a bank match or a posted cash receipt. The submitted JSON and proposal identities remain immutable.
+
 ## File contract
 
 - One UTF-8 JSON object, optional UTF-8 BOM, up to 1,000,000 bytes, 1,000 top-level records in total and 100 lines per document. No comments, repeated keys, undeclared properties, nulls or empty sections. Omit unknown optional fields. Use exact field names and preserve identifiers, including leading zeroes.
