@@ -10,6 +10,13 @@ internal static class ImportEndpoints
         var route = app.MapGroup("/api/imports").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
         route.MapGet("/invoices", (string? search, int page, ImportTransfer service, CancellationToken ct) =>
             service.Invoices(search, page, ct));
+        route.MapPost("/{id:guid}/documents", (Guid id, LinkEvidence input, ImportTransfer service, HttpContext http, CancellationToken ct) =>
+            service.Attach(id, input, http.User.Identity!.Name!, ct));
+        route.MapGet("/documents/{id:guid}", async (Guid id, Guid batch, ImportTransfer service, CancellationToken ct) =>
+        {
+            var file = await service.Download(id, batch, ct);
+            return Results.File(file.Content, "application/octet-stream", file.Name);
+        });
         route.MapGet("/schema", () => Results.File(ClifSchema.Schema, "application/schema+json", "clif-1.0.schema.json"));
         route.MapGet("/example", () => Results.File(ClifSchema.Example, "application/json", "croledger-example.json"));
         route.MapPost("/preview", (AttachmentInput file, ImportReview service, CancellationToken ct) => service.Preview(file, ct));

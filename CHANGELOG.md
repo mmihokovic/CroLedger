@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.3.2.** Archive and deduplicate historical invoice evidence with verified downloads.
+
 - **O05.3.1.** Add historical invoice storage and read-only trade invoice history.
 
 - **Trade conversion (O03A.4).** Compare schedules, track provisional payments and carry forward reviewed balances on the same OIB. Explicit confirmation creates a protected profile revision and separates KPR from the working income register. Mixed-year final reporting remains blocked. [Usage](docs/obrti.md#prijelaz-i-knjige)

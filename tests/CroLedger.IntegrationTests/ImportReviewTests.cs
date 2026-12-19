@@ -64,6 +64,19 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(file.Content, await http.GetByteArrayAsync($"{path}/{batch}/original", ct));
             Assert.Equal(2, (await Preview(file)).GetProperty("duplicates").GetInt32());
 
+            var identity = ClifReader.Read(file.Content).Rows.Single(r => r.Section == "invoices").Identity;
+            var evidence = new AttachmentInput("receipt.pdf", "%PDF-1.7 synthetic"u8.ToArray());
+            var upload = new LinkEvidence(evidence, [identity]);
+            var root = $"{path}/{batch}";
+            var links = await PostForJson(http, root + "/documents", upload, ct);
+            var document = Assert.Single(links.EnumerateArray()).GetProperty("id").GetGuid();
+            Assert.Single((await PostForJson(http, root + "/documents", upload, ct)).EnumerateArray());
+            Assert.Equal(evidence.Content, await http.GetByteArrayAsync($"{path}/documents/{document}?batch={batch}", ct));
+            using var invalidFile = await Post(http, root + "/documents",
+                upload with { File = new("bad.pdf", "not a pdf"u8.ToArray()) }, ct);
+            await CheckProblem(invalidFile, HttpStatusCode.BadRequest, "transferFile", ct);
+            Assert.Empty((await http.GetFromJsonAsync<JsonElement>(path + "/invoices?page=1", ct)).EnumerateArray());
+
             var changedInvoice = await Preview(Edit(sample.Replace("200.00", "201.00").Replace("4000.00", "4020.00")));
             Assert.Contains(changedInvoice.GetProperty("errors").EnumerateArray(),
                 e => e.GetProperty("code").GetString() == "clifConflict" && e.GetProperty("path").GetString() == "$.invoices[0]");
