@@ -106,6 +106,26 @@
     <button mat-stroked-button type="submit" [disabled]="years.invalid || state.busy() || !!match()">{{ locale.t('apply') }}</button>
   </form>
 
+  @if (credits().length && !match()) {
+    <h3>{{ locale.t('pdfCredits') }}</h3>
+    <p>{{ locale.t('stGuide') }}</p>
+    @for (c of credits(); track c.identity) {
+      <article>
+        <strong>{{ locale.date(c.day) }} UTC · {{ locale.money(c.amount,'GBP') }} · {{ c.description }}</strong>
+        <small>{{ c.account }} · {{ locale.t('stPage') }} {{ c.page }} · {{ locale.t('stBalance') }} {{ locale.money(c.balance,'GBP') }}</small>
+        @if (c.overlap) { <p>{{ locale.t('pdfOverlap') }}</p> }
+        @else {
+          <label>{{ locale.t('receivedOn') }}
+            <input type="date" [min]="c.day" [(ngModel)]="c.receivedOn" (ngModelChange)="c.confirmed=false">
+          </label>
+          <label class="check"><input type="checkbox" [(ngModel)]="c.confirmed">{{ locale.t('pdfChecked') }}</label>
+          <button mat-stroked-button [disabled]="!c.confirmed || !c.receivedOn || state.busy()" (click)="promote(c)">
+            {{ locale.t('pdfPromote') }}
+          </button>
+        }
+      </article>
+    }
+  }
   @if (match(); as entry) {
     <section class="book-fields">
       <h3 #matchHeading tabindex="-1">{{ locale.t('revolutMatch') }} · {{ locale.money(entry.transaction.amountGbp, 'GBP') }}</h3>
@@ -119,12 +139,16 @@
                 <option value="">{{ locale.t('unknown') }}</option>
                 @for (invoice of entry.invoices; track invoice.id) {
                   <option [value]="invoice.id">
-                    {{ invoice.number }} · {{ invoice.customer }} · {{ locale.money(invoice.outstandingGbp, 'GBP') }}
+                    @if (invoice.historical) { {{ locale.t('bankHistory') }} · }
+                    {{ locale.date(invoice.issueDate) }} · {{ invoice.number }} · {{ invoice.customer }} · {{ locale.money(invoice.outstandingGbp, 'GBP') }}
                     @if (invoice.matchesReference) { · {{ locale.t('revolutReferenceMatches') }} }
                   </option>
                 }
               </select>
             </label>
+            @if (entry.invoiceId) {
+              <p>{{ locale.t('bankRemaining') }} {{ locale.money(difference(entry), 'GBP') }}</p>
+            }
             <label>{{ locale.t('rate') }}
               <input name="euroPerUnit" required inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" [(ngModel)]="entry.euroPerUnit">
             </label>
@@ -177,6 +201,8 @@
               <td>
                 @if (row.invoiceId) {
                   <a [routerLink]="['/invoices', row.invoiceId]">{{ locale.t('revolutLinked') }}</a>
+                } @else if (row.historicalInvoiceId) {
+                  <a routerLink="/invoices">{{ locale.t('revolutLinked') }} · {{ locale.t('bankHistory') }}</a>
                 } @else if (row.eligibleForMatch) {
                   <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="startMatch(row)">
                     {{ locale.t('revolutMatch') }}
@@ -191,5 +217,5 @@
       </table>
     </div>
   } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
-  @else { <p class="muted">{{ locale.t('revolutEmpty') }}</p> }
+  @else if (!credits().length) { <p class="muted">{{ locale.t('revolutEmpty') }}</p> }
 </section>

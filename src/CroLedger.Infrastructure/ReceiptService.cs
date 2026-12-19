@@ -43,6 +43,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
             return await Views(db, db.Payments.Where(row => row.Id == existing.Id)).SingleAsync(ct);
         }
 
+        if (revolutTransactionId is { } bankId) await db.CheckBankAllocation(bankId, ct);
         if (invoice.Status != InvoiceStatus.Issued)
             throw new RuleViolation("paymentUnavailable", 409);
         await db.RequireOpenYear(input.ReceivedOn.Year, ct);

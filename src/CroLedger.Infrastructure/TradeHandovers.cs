@@ -59,6 +59,8 @@ public sealed partial class TradeHandovers(CroLedgerDb db, BusinessDirectory dir
             .OrderBy(r => r.ReceivedOn).ThenBy(r => r.Id).Select(r => new BankLine(r.Id, r.TransactionId, r.ReceivedOn,
                 r.Description, r.Reference, r.AmountGbp, r.FeeGbp, r.StatementSha256,
                 db.Payments.Where(p => p.RevolutTransactionId == r.Id && p.ReversalId == null)
+                    .Select(p => (Guid?)p.Id).FirstOrDefault() ??
+                db.StandaloneReceipts.Where(p => p.RevolutTransactionId == r.Id && p.ReversalId == null)
                     .Select(p => (Guid?)p.Id).FirstOrDefault())).ToArrayAsync(ct);
         var items = rows.OrderBy(r => r.Issued).ThenBy(r => r.Key, StringComparer.Ordinal).ToArray();
         var files = db.Handovers.AsNoTracking().Where(h => h.Year == year && h.Oib == owner.Oib).OrderByDescending(h => h.Version);
@@ -79,7 +81,9 @@ public sealed partial class TradeHandovers(CroLedgerDb db, BusinessDirectory dir
         var imported = await (from h in db.HistoricalInvoices.AsNoTracking()
                               join a in db.AppliedImports on h.ApplicationId equals a.Id
                               where h.Issued < until && a.Cutover <= until
-                              select new { h.Identity, h.Data, h.Paid, h.Issued, h.Customer, h.Number, a.BatchId }).ToListAsync(ct);
+                              select new { h.Identity, h.Data, Paid = h.Paid + db.StandaloneReceipts
+                                  .Where(r => r.HistoricalInvoiceId == h.Id && r.ReversalId == null && r.ReceivedOn < until)
+                                  .Sum(r => r.Amount), h.Issued, h.Customer, h.Number, a.BatchId }).ToListAsync(ct);
         foreach (var h in imported)
         {
             var data = JsonSerializer.Deserialize<JsonElement>(h.Data);

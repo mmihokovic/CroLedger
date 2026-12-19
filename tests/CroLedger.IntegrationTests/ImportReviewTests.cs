@@ -125,6 +125,34 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Single((await Transfer(root)).GetProperty("results").EnumerateArray());
 
             var undo = new { id = Guid.NewGuid(), applicationId = apply.id, reason = "Synthetic correction", confirmed = true };
+            const string bank = "/api/receipts/revolut";
+            await PostForJson(http, bank + "/import", new { csv = csv.Split('\n')[0] +
+                ",Reference\n2026-02-01,SYN-PART,TRANSFER,GBP,0.75,0,SYN-23\n2026-02-02,SYN-OVER,TRANSFER,GBP,1,0,SYN-23" }, ct);
+            var movements = (await http.GetFromJsonAsync<JsonElement>(bank + "/2026", ct)).EnumerateArray()
+                .ToDictionary(r => r.GetProperty("transactionId").GetString()!, r => bank + "/" + r.GetProperty("id").GetGuid());
+            Assert.Empty((await http.GetFromJsonAsync<JsonElement>(movements["SYN-T03"] + "/invoices", ct)).EnumerateArray());
+            var part = movements["SYN-PART"];
+            var offer = Assert.Single((await http.GetFromJsonAsync<JsonElement>(part + "/invoices", ct)).EnumerateArray());
+            Assert.True(offer.GetProperty("historical").GetBoolean());
+            Assert.True(offer.GetProperty("matchesReference").GetBoolean());
+            var match = new { invoiceId = historical.GetProperty("id").GetGuid(), euroPerUnit = "1.20",
+                rateDate = "2026-02-01", rateEvidence = "Synthetic", confirmedCustomerPayment = true };
+            var linked = await Task.WhenAll(PostForJson(http, part + "/match", match, ct), PostForJson(http, part + "/match", match, ct));
+            var receipt = linked[0].GetProperty("id").GetGuid();
+            Assert.Equal(receipt, linked[1].GetProperty("id").GetGuid());
+            Assert.Equal(0.90m, Amount(await http.GetFromJsonAsync<JsonElement>("/api/receipts/2026/kpr", ct), "totalEur"));
+            async Task<decimal> Remaining() => Amount(Assert.Single((await http.GetFromJsonAsync<JsonElement>(
+                path + "/invoices?page=1", ct)).EnumerateArray()), "open");
+            Assert.Equal(0.25m, await Remaining());
+            using var over = await Post(http, movements["SYN-OVER"] + "/match", match, ct);
+            await CheckProblem(over, HttpStatusCode.Conflict, "revolutInvoice", ct);
+            using var blocked = await Post(http, root + "/reverse", undo, ct);
+            await CheckProblem(blocked, HttpStatusCode.Conflict, "transferDependent", ct);
+            using var correction = await Post(http, $"/api/receipts/standalone/{receipt}/reverse",
+                new { id = Guid.NewGuid(), reference = "Correction", reason = "Synthetic" }, ct);
+            correction.EnsureSuccessStatusCode();
+            Assert.Equal(1, await Remaining());
+            before = await http.GetStringAsync("/api/receipts/2026/kpr", ct);
             await PostForJson(http, root + "/reverse", undo, ct);
             await PostForJson(http, root + "/reverse", undo, ct);
             Assert.Empty((await http.GetFromJsonAsync<JsonElement>(path + "/invoices?page=1", ct)).EnumerateArray());

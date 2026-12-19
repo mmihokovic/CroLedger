@@ -111,7 +111,7 @@ public sealed partial class RevolutStatements
                 if (format == "pdf" && days[(line.Currency, day, "pdf")].Any())
                     throw new RuleViolation("statementOverlap", 409);
                 // Keep both pieces of evidence when one format has no provider ID.
-                // Only an ID-bearing CSV row can enter the matching register.
+                // PDF admission requires separate confirmation of identity and local date.
                 var other = days[(line.Currency, day, format == "pdf" ? "csv" : "pdf")];
                 if (other.Any(e => e.Net == line.Net) ||
                     line.Currency == "GBP" && existingGbp.Contains((day, line.Net))) status = "overlap";

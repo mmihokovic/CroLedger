@@ -14,12 +14,15 @@ public sealed partial class CroLedgerDb
             entity.Property(row => row.Id).ValueGeneratedNever();
             entity.HasIndex(row => row.TransactionId).IsUnique();
             entity.HasIndex(row => row.ReceivedOn);
+            entity.HasOne<StatementEntry>().WithMany().HasForeignKey(r => r.PdfIdentity).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => r.PdfIdentity).IsUnique();
         });
     }
 }
 
 internal sealed class RevolutTransaction
 {
+    public string? PdfIdentity { get; init; }
     public Guid Id { get; set; }
     public required string TransactionId { get; init; }
     public DateTimeOffset CompletedAt { get; init; }

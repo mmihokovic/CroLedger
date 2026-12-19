@@ -51,6 +51,8 @@ public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, Re
             .OrderBy(t => t.ReceivedOn).ThenBy(t => t.Id)
             .Select(t => new BankLine(t.Id, t.TransactionId, t.ReceivedOn, t.Description, t.Reference, t.AmountGbp,
                 t.FeeGbp, t.StatementSha256, db.Payments.Where(p => p.RevolutTransactionId == t.Id && p.ReversalId == null)
+                    .Select(p => (Guid?)p.Id).FirstOrDefault() ??
+                db.StandaloneReceipts.Where(p => p.RevolutTransactionId == t.Id && p.ReversalId == null)
                     .Select(p => (Guid?)p.Id).FirstOrDefault())).ToArrayAsync(ct);
         var invoices = await db.Invoices.AsNoTracking()
             .Where(i => i.IssueDate < until && (i.IssueDate >= from ||

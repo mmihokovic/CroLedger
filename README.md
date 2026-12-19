@@ -43,7 +43,7 @@ Unesite jednokratni kod i odaberite administratorsku lozinku od najmanje 14 znak
 
 Open **Turnover book (KPR) / Knjiga prometa (KPR)** to review linked bank payments and record standalone cash or non-cash receipts. The book shows daily and annual totals, keeps corrections and exports its entries as CSV. Under **Taxes / Porezi**, the administrator can copy the KPR totals into a PO-SD calculation for 2025 or 2026, review them and enter confirmed tax payments. Save the XML and attach the external acknowledgement after submission. [PO-SD workflow](docs/requirements/tax.md#po-sd-for-2025-and-2026)
 
-U **Knjiga prometa (KPR) → Revolut izvodi** pregledajte hrvatski Revolut Business PDF ili engleski CSV. Potvrdite promet i arhivirajte izvornik. Sam uvoz ne mijenja KPR. Za prihvatljive GBP uplate iz CSV-a zasebno odaberite račun i potvrdite tečaj primitka. [Uvoz i povezivanje Revolut izvoda](docs/requirements/tax.md#revolut-gbp-statement)
+U **Knjiga prometa (KPR) → Revolut izvodi** pregledajte hrvatski Revolut Business PDF ili engleski CSV. Potvrdite promet i arhivirajte izvornik. Sam uvoz ne mijenja KPR. Za GBP uplatu iz PDF-a provjerite datum i odaberite **Dodaj za povezivanje**. Za prihvatljive uplate iz PDF-a ili CSV-a odaberite izdani ili uvezeni račun i potvrdite tečaj primitka. [Uvoz i povezivanje Revolut izvoda](docs/requirements/tax.md#revolut-gbp-statement)
 
 U **Postavke → Upute za uplatu u GBP** unesite podatke za lokalni UK prijenos ili SWIFT. Na GBP nacrtu odaberite način uplate. Pri uvozu izvoda CroLedger ističe otvoreni račun čiji se broj podudara s referencom. [Knjiga značajki](docs/feature-book.md#upute-za-uplatu-na-revolut-gbp)
 

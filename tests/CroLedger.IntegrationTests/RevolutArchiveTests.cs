@@ -61,6 +61,13 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(3, more.GetProperty("duplicates").GetInt32());
             await Confirm(overlapping, more);
             Assert.Empty((await http.GetFromJsonAsync<JsonElement>(path + "/2026", ct)).EnumerateArray());
+            var credits = (await http.GetFromJsonAsync<JsonElement>(path + "/pdf/2026", ct)).EnumerateArray().ToArray();
+            Assert.Equal(2, credits.Length);
+            var promote = new { identity = credits[0].GetProperty("identity").GetString(), receivedOn = "2026-01-03", confirmed = true };
+            using var invalidDate = await Post(http, path + "/pdf", promote with { receivedOn = "2026-01-04" }, ct);
+            await CheckProblem(invalidDate, HttpStatusCode.BadRequest, "receivedOn", ct);
+            var selected = await PostForJson(http, path + "/pdf", promote, ct);
+            Assert.Equal(selected.GetGuid(), (await PostForJson(http, path + "/pdf", promote, ct)).GetGuid());
             const string text = """
                 Date completed (UTC);Transaction ID;Type;Currency;Amount;Fee;Total amount;Balance;State;Description
                 2026-01-02;A;TRANSFER;GBP;100;0;100;100;COMPLETED;"Synthetic; client"
@@ -85,7 +92,11 @@ public sealed partial class FlatRateTaxReportTests
             var saved = await http.GetFromJsonAsync<JsonElement>($"{path}/archive/{csvId}", ct);
             Assert.Equal(4, saved.GetProperty("rows").GetArrayLength());
             var rows = await http.GetFromJsonAsync<JsonElement>(path + "/2026", ct);
-            Assert.Equal(3, rows.GetArrayLength());
+            Assert.Equal(4, rows.GetArrayLength());
+            var remaining = Assert.Single((await http.GetFromJsonAsync<JsonElement>(path + "/pdf/2026", ct)).EnumerateArray());
+            Assert.True(remaining.GetProperty("overlap").GetBoolean());
+            using var overlap = await Post(http, path + "/pdf", promote with { identity = remaining.GetProperty("identity").GetString() }, ct);
+            await CheckProblem(overlap, HttpStatusCode.Conflict, "pdfOverlap", ct);
             Assert.Equal(2, rows.EnumerateArray().Count(r => r.GetProperty("eligibleForMatch").GetBoolean()));
             using var conflict = await Post(http, path + "/preview", Csv(text.Replace("10;1;9;209", "11;1;10;210")), ct);
             await CheckProblem(conflict, HttpStatusCode.Conflict, "revolutTransactionConflict", ct);

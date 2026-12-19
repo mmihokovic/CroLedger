@@ -24,6 +24,9 @@ public sealed partial class ImportTransfer
         if (await db.ImportApplications.AnyAsync(a => a.ReversalId == cmd.Id, ct)) throw Conflict();
         await db.RequireOpenYear(app.Cutover.Year, ct);
 
+        if (await db.StandaloneReceipts.AnyAsync(r => r.ReversalId == null &&
+            db.HistoricalInvoices.Any(h => h.ApplicationId == app.Id && h.Id == r.HistoricalInvoiceId), ct))
+            throw Dependent();
         var keys = (await db.HistoricalInvoices.Where(h => h.ApplicationId == app.Id)
             .Select(h => h.Identity).ToListAsync(ct)).Select(key => "history-" + key).ToHashSet();
         if (keys.Count > 0)

@@ -94,9 +94,16 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 2. Učitajte tekstualni hrvatski Revolut Business PDF s pregledom salda ili engleski UTF-8 CSV s ID-jevima. Odaberite **Pregledaj izvod**. Ograničenja su 1 MB, 100 stranica i 3.000 stavki.
 3. Provjerite početni i završni saldo, prihode i izdatke po valuti. U CSV-u bez stupca salda izračunava se promet, a salda ostaju nepotvrđena. PDF koristi datume iz UTC tablice. CSV s vremenom dovršetka koristi zagrebački datum.
 4. Filtrirajte nove stavke, duplikate i moguća preklapanja. Isti iznos istog dana u PDF-u i CSV-u nije dovoljan dokaz iste uplate. Provjerite izvornike. Neusklađeni PDF promet za isti dan zaustavlja uvoz.
-5. Potvrdite pregled i odaberite **Uvezi izvod**. Arhiva čuva izvorne bajtove, SHA-256 i pregled u trenutku uvoza. Ni jedan redak time automatski ne postaje primitak. Za povezivanje s izdanim računom trenutačno su dostupni samo prihvatljivi GBP transferi iz CSV-a s bankovnim ID-jem.
+5. Potvrdite pregled i odaberite **Uvezi izvod**. Arhiva čuva izvorne bajtove, SHA-256 i pregled u trenutku uvoza. Ni jedan redak time automatski ne postaje primitak.
 
-**Nastavak O05.5–8**
+**O05.5 · povezivanje GBP uplata**
+
+1. U godini UTC datuma izvoda pronađite **GBP uplate iz PDF-a**. Provjerite opis, stranicu, saldo i stvarni datum primitka u Zagrebu. Možete odabrati isti ili sljedeći dan. Potvrdite da je riječ o uplati kupca i odaberite **Dodaj za povezivanje**. Uplate iz CSV-a s bankovnim ID-jem već su u popisu.
+2. Odaberite **Poveži s računom**. Prvo se prikazuju podudarne reference, zatim točan otvoreni iznos i noviji računi. Provjerite kupca i datum. Uvezeni račun mora biti aktivan na dan primitka. Naplate prije početka evidencije provjerite u prijenosu.
+3. Provjerite preostali iznos, unesite tečaj, datum i dokaz te potvrdite uplatu. Za 3.999 GBP na računu od 4.000 GBP ostaje otvoren 1 GBP. Veći iznos od otvorenog nije moguće povezati. Jedna uplata pokriva jedan račun.
+4. Ako se PDF i CSV preklapaju, usporedite izvornike. Za još nepovezanu uplatu koristite CSV. Ako je PDF već proknjižen, nemojte knjižiti CSV ponovno. Pogrešnu vezu stornirajte u KPR-u uz obrazloženje prije ponovnog povezivanja.
+
+**Nastavak O05.6–8**
 
 Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
 

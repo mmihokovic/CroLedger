@@ -64,28 +64,45 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
             .Select(row => new
             {
                 Transaction = row,
+                Superseded = row.PdfIdentity != null && db.RevolutTransactions.Any(csv => csv.PdfIdentity == null &&
+                    csv.AmountGbp == row.AmountGbp && csv.CompletedAt >= row.CompletedAt &&
+                    csv.CompletedAt < row.CompletedAt.AddDays(1)),
+                History = db.StandaloneReceipts.Where(r => r.RevolutTransactionId == row.Id && r.ReversalId == null)
+                    .Select(r => r.HistoricalInvoiceId).FirstOrDefault(),
                 InvoiceId = db.Payments.Where(payment => payment.RevolutTransactionId == row.Id && payment.ReversalId == null)
                     .Select(payment => (Guid?)payment.InvoiceId).FirstOrDefault()
             }).ToListAsync(ct);
-        return rows.Select(row => View(row.Transaction, row.InvoiceId)).ToArray();
+        return rows.Select(row => View(row.Transaction, row.InvoiceId, row.History, row.Superseded)).ToArray();
     }
 
     public async Task<IReadOnlyList<RevolutInvoice>> Invoices(Guid id, CancellationToken ct)
     {
         var source = await RequireTransaction(id, ct);
-        return await db.Invoices.AsNoTracking().Where(invoice => invoice.Status == InvoiceStatus.Issued &&
+        var invoices = await db.Invoices.AsNoTracking().Where(invoice => invoice.Status == InvoiceStatus.Issued &&
                 invoice.Currency == "GBP" && invoice.IssueDate <= source.ReceivedOn && invoice.Total - invoice.Paid >= source.AmountGbp)
             .OrderByDescending(invoice => source.Reference != null && invoice.Number == source.Reference)
             .ThenByDescending(invoice => invoice.IssueDate).ThenBy(invoice => invoice.Number)
             .Select(invoice => new RevolutInvoice(invoice.Id, invoice.Number!, invoice.CustomerName, invoice.IssueDate!.Value,
                 invoice.Total - invoice.Paid, source.Reference != null && invoice.Number == source.Reference)).ToListAsync(ct);
+        invoices.AddRange(await db.OpenGbpHistory(source.ReceivedOn, ct));
+        return invoices.Where(i => i.OutstandingGbp >= source.AmountGbp)
+            .Select(i => i with { MatchesReference = string.Equals(i.Number, source.Reference, StringComparison.OrdinalIgnoreCase) ||
+                (source.Description ?? "").Split([' ', ',', ';', ':', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                    .Contains(i.Number, StringComparer.OrdinalIgnoreCase) })
+            .OrderByDescending(i => i.MatchesReference).ThenByDescending(i => i.OutstandingGbp == source.AmountGbp)
+            .ThenByDescending(i => i.IssueDate).ThenBy(i => i.Number).ToList();
     }
 
-    public async Task<PaymentView> Match(Guid id, RevolutMatchInput input, CancellationToken ct)
+    public async Task<object> Match(Guid id, RevolutMatchInput input, string actor, CancellationToken ct)
     {
         var source = await RequireTransaction(id, ct);
         if (!input.ConfirmedCustomerPayment)
             throw new RuleViolation("revolutConfirm");
+        var history = await db.ActiveHistory.SingleOrDefaultAsync(h => h.Id == input.InvoiceId, ct);
+        if (history != null)
+            return await receipts.RecordStandalone(new(Guid.CreateVersion7(), source.ReceivedOn, ReceiptChannel.NonCash,
+                "GBP", source.AmountGbp, history.Number, history.Customer, source.TransactionId, ReceiptTreatment.Turnover,
+                null, input.EuroPerUnit, input.RateDate, input.RateEvidence), actor, history.Id, source.Id, ct);
         return await receipts.RecordRevolut(input.InvoiceId, source.Id, new(Guid.CreateVersion7(), source.ReceivedOn,
             source.AmountGbp, input.EuroPerUnit, input.RateDate, input.RateEvidence,
             ReceiptTreatment.Turnover, null, source.TransactionId), ct);
@@ -103,9 +120,9 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
         row.FeeGbp == 0m && (row.TotalGbp is null || row.TotalGbp == row.AmountGbp) &&
         (row.OriginalCurrency is null or "GBP");
 
-    private static RevolutTransactionView View(RevolutTransaction row, Guid? invoiceId) =>
+    private static RevolutTransactionView View(RevolutTransaction row, Guid? invoiceId, Guid? history, bool superseded) =>
         new(row.Id, row.TransactionId, row.ReceivedOn, row.Type, row.Description, row.Reference,
-            row.AmountGbp, row.FeeGbp, row.TotalGbp, CanMatch(row) && invoiceId is null, invoiceId);
+            row.AmountGbp, row.FeeGbp, row.TotalGbp, !superseded && CanMatch(row) && invoiceId is null && history is null, invoiceId, history);
 
     private static bool SameTransaction(RevolutTransaction previous, RevolutTransaction row) =>
         previous.CompletedAt == row.CompletedAt && previous.Type == row.Type && previous.AmountGbp == row.AmountGbp &&
@@ -199,6 +216,8 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
                 if (!legacy && net.HasValue && net != gross - Math.Abs(feeAmount))
                     throw new RuleViolation("statementBalance");
                 var after = Cell(fields, balance) is { Length: > 0 } value ? Amount(value) : (decimal?)null;
+                if (key.StartsWith("PDF-", StringComparison.Ordinal) && key.Length == 68)
+                    throw new RuleViolation("revolutCsv");
                 var bankId = Guid.TryParse(key, out var uuid) ? uuid.ToString() : key;
                 var line = new StatementLine(rows.Count + skipped + 2, BusinessClock.DateOn(utc), code,
                     Validation.Require(Cell(fields, type), 50, "revolutCsv").ToUpperInvariant(),

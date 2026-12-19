@@ -1663,6 +1663,9 @@ namespace CroLedger.Infrastructure.Migrations
                     b.Property<string>("OriginalCurrency")
                         .HasColumnType("text");
 
+                    b.Property<string>("PdfIdentity")
+                        .HasColumnType("text");
+
                     b.Property<DateOnly>("ReceivedOn")
                         .HasColumnType("date");
 
@@ -1686,6 +1689,9 @@ namespace CroLedger.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PdfIdentity")
+                        .IsUnique();
 
                     b.HasIndex("ReceivedOn");
 
@@ -1730,6 +1736,9 @@ namespace CroLedger.Infrastructure.Migrations
                     b.Property<string>("ExclusionReason")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("HistoricalInvoiceId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly?>("RateDate")
                         .HasColumnType("date");
 
@@ -1753,15 +1762,24 @@ namespace CroLedger.Infrastructure.Migrations
                     b.Property<Guid?>("ReversalId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RevolutTransactionId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Treatment")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("HistoricalInvoiceId");
+
                     b.HasIndex("ReceivedOn");
 
                     b.HasIndex("ReversalId")
                         .IsUnique();
+
+                    b.HasIndex("RevolutTransactionId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalId\" IS NULL");
 
                     b.HasIndex("Channel", "Reference")
                         .IsUnique()
@@ -2451,11 +2469,29 @@ namespace CroLedger.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.RevolutTransaction", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.StatementEntry", null)
+                        .WithMany()
+                        .HasForeignKey("PdfIdentity")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.StandaloneReceipt", b =>
                 {
+                    b.HasOne("CroLedger.Infrastructure.HistoricalInvoice", null)
+                        .WithMany()
+                        .HasForeignKey("HistoricalInvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("CroLedger.Infrastructure.ReceiptReversalRecord", "Reversal")
                         .WithOne()
                         .HasForeignKey("CroLedger.Infrastructure.StandaloneReceipt", "ReversalId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CroLedger.Infrastructure.RevolutTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("RevolutTransactionId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Reversal");

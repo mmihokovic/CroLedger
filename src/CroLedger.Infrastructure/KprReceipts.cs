@@ -29,7 +29,11 @@ public sealed partial class ReceiptService
 
     internal async Task<KprYear> AllReceipts(int year, CancellationToken ct) => (await ReadBook(year, ct)).Book;
 
-    public async Task<KprEntry> RecordStandalone(StandaloneReceiptInput input, string actor, CancellationToken ct)
+    public Task<KprEntry> RecordStandalone(StandaloneReceiptInput input, string actor, CancellationToken ct) =>
+        RecordStandalone(input, actor, null, null, ct);
+
+    internal async Task<KprEntry> RecordStandalone(StandaloneReceiptInput input, string actor,
+        Guid? historicalId, Guid? transactionId, CancellationToken ct)
     {
         if (input.Id == Guid.Empty)
             throw new RuleViolation("paymentId");
@@ -49,6 +53,22 @@ public sealed partial class ReceiptService
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         await RequireKprTaxpayer(ct);
+        if (transactionId is { } source)
+        {
+            var linked = await db.StandaloneReceipts.AsNoTracking()
+                .SingleOrDefaultAsync(r => r.RevolutTransactionId == source && r.ReversalId == null, ct);
+            if (linked != null)
+            {
+                if (linked.HistoricalInvoiceId != historicalId || linked.EuroPerUnit != rate ||
+                    linked.RateDate != input.RateDate || linked.RateEvidence != evidence)
+                    throw new RuleViolation("revolutAlreadyMatched", 409);
+                return await StandaloneViews(db.StandaloneReceipts.Where(r => r.Id == linked.Id)).SingleAsync(ct);
+            }
+            await db.CheckBankAllocation(source, ct);
+            var open = await db.OpenGbpHistory(input.ReceivedOn, ct);
+            if (!open.Any(h => h.Id == historicalId && h.OutstandingGbp >= input.Amount))
+                throw new RuleViolation("revolutInvoice", 409);
+        }
         var existing = await StandaloneViews(db.StandaloneReceipts.Where(row => row.Id == input.Id)).SingleOrDefaultAsync(ct);
         if (existing is not null)
         {
@@ -72,6 +92,7 @@ public sealed partial class ReceiptService
         await db.RequireOpenYear(input.ReceivedOn.Year, ct);
         db.StandaloneReceipts.Add(new()
         {
+            HistoricalInvoiceId = historicalId, RevolutTransactionId = transactionId,
             Id = input.Id, ReceivedOn = input.ReceivedOn, Channel = input.Channel, Currency = currency, Amount = input.Amount,
             EuroPerUnit = rate, EuroAmount = euroAmount, RateDate = input.RateDate, RateEvidence = evidence,
             DocumentNumber = document, Description = description, Reference = reference, Treatment = input.Treatment,

@@ -19,9 +19,14 @@ interface Transaction {
   totalGbp: string | null;
   eligibleForMatch: boolean;
   invoiceId: string | null;
+  historicalInvoiceId: string | null;
 }
 
-interface Invoice { id: string; number: string; customer: string; issueDate: string; outstandingGbp: string; matchesReference: boolean }
+interface PdfCredit {
+  identity:string; account:string; day:string; amount:string; balance:string; description:string;
+  page:number; overlap:boolean; confirmed?:boolean; receivedOn:string;
+}
+interface Invoice { historical:boolean; id: string; number: string; customer: string; issueDate: string; outstandingGbp: string; matchesReference: boolean }
 interface StatementArchive { id:string; account:string; name:string; digest:string; actor:string; savedAt:string }
 interface StatementPreview {
   digest:string; account:string; format:string; review:string; skipped:number; duplicates:number; linked:number; added:number;
@@ -57,6 +62,7 @@ export class RevolutPage {
   private readonly matchHeading = viewChild<ElementRef<HTMLElement>>('matchHeading');
   readonly locale = inject(Locale);
   readonly state = new RequestState();
+  readonly credits = signal<PdfCredit[]>([]);
   readonly rows = signal<Transaction[]>([]);
   readonly loadedYear = signal<number | null>(null);
   readonly match = signal<Match | null>(null);
@@ -119,11 +125,26 @@ export class RevolutPage {
       await this.api.post(this.root+'/confirm',{input:this.input, review:v.review, confirmed:true});
       this.archived = true;
       this.input = undefined;
-      const last = v.rows.filter(r => r.line.currency === 'GBP' && r.line.bankId)
+      const last = v.rows.filter(r => r.line.currency === 'GBP')
         .map(r => r.line.date).sort().at(-1);
       await this.fetch(last ? Number(last.slice(0,4)) : this.year);
       await this.history(1);
     });
+  }
+
+  promote(credit:PdfCredit) {
+    return this.state.run(async () => {
+      await this.api.post(this.root+'/pdf', {
+        identity:credit.identity, receivedOn:credit.receivedOn, confirmed:credit.confirmed,
+      });
+      await this.fetch(Number(credit.receivedOn.slice(0,4)));
+    });
+  }
+
+  difference(entry:Match) {
+    const invoice = entry.invoices.find(i => i.id === entry.invoiceId);
+    return invoice ? ((Math.round(Number(invoice.outstandingGbp)*100) -
+      Math.round(Number(entry.transaction.amountGbp)*100))/100).toFixed(2) : '';
   }
 
   startMatch(transaction: Transaction): Promise<void> {
@@ -151,7 +172,10 @@ export class RevolutPage {
   }
 
   private async fetch(year: number): Promise<void> {
-    this.rows.set(await this.api.get<Transaction[]>('/receipts/revolut/' + year));
+    const [rows, credits] = await Promise.all([this.api.get<Transaction[]>(this.root+'/'+year),
+      this.api.get<PdfCredit[]>(this.root+'/pdf/'+year)]);
+    this.rows.set(rows);
+    this.credits.set(credits.map(c => ({...c, receivedOn:c.day})));
     this.loadedYear.set(year);
     this.year = year;
   }

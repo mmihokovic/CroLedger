@@ -39,7 +39,12 @@ O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and u
 O05.4 adds local review, confirmation and verified downloads. [Format and boundaries](requirements/tax.md#revolut-gbp-statement) · [Synthetic integration scenario](../tests/CroLedger.IntegrationTests/RevolutArchiveTests.cs)
 
 - The synthetic multi-currency PDF test covers equal payments, overlapping periods, an inconsistent running balance, idempotency and byte-exact archive downloads. CSV coverage includes quoted delimiters, fees, pending transactions, stable IDs, conflicts and possible overlap with PDF rows.
-- Edge at 390 px exercised Croatian PDF review, a repeated upload and English CSV confirmation. KPR remained unchanged. A real CSV sample is still needed for provider-specific export compatibility. O05.5 will address manual confirmation of PDF identities and historical invoice allocation.
+- Edge at 390 px exercised Croatian PDF review, a repeated upload and English CSV confirmation. KPR remained unchanged. A real CSV sample is still needed for provider-specific export compatibility. O05.5 adds a separate confirmation step for PDF credits.
+
+### O05.5 Revolut allocations
+
+- Synthetic Edge check at 390 px linked a January PDF credit of GBP 100 to a December historical invoice of GBP 4,000. The test rate of 1.20 produced EUR 120 in KPR and left GBP 3,900 open. A subsequent CSV match for the same day and amount returned a conflict and left one receipt.
+- PostgreSQL tests cover concurrent confirmation, partial settlement, reversal, overpayment, cutover and import reversal dependencies. The release build, Angular lint and EF model check passed alongside 90 unit and 16 integration tests.
 
 ## Historical transfer
 

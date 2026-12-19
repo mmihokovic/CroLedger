@@ -137,7 +137,8 @@ public sealed partial class ImportTransfer(CroLedgerDb db, BusinessDirectory dir
         var query = from h in db.HistoricalInvoices.AsNoTracking()
                     join a in db.AppliedImports on h.ApplicationId equals a.Id
                     where a.Oib == owner.Oib
-                    select new { Invoice = h, a.BatchId };
+                    select new { Invoice = h, a.BatchId, Paid = h.Paid + db.StandaloneReceipts
+                        .Where(r => r.HistoricalInvoiceId == h.Id && r.ReversalId == null).Sum(r => r.Amount) };
         if (pattern != null)
             query = query.Where(r => EF.Functions.ILike(r.Invoice.Customer, pattern, "\\") ||
                 EF.Functions.ILike(r.Invoice.Number, pattern, "\\"));
@@ -146,8 +147,8 @@ public sealed partial class ImportTransfer(CroLedgerDb db, BusinessDirectory dir
         return result.Select(r =>
         {
             var data = JsonSerializer.Deserialize<JsonElement>(r.Invoice.Data);
-            return new HistoricalRow(r.Invoice.Id, r.BatchId, r.Invoice.Identity, data, r.Invoice.Paid,
-                decimal.Parse(data.GetProperty("total").GetString()!, System.Globalization.CultureInfo.InvariantCulture) - r.Invoice.Paid);
+            return new HistoricalRow(r.Invoice.Id, r.BatchId, r.Invoice.Identity, data, r.Paid,
+                decimal.Parse(data.GetProperty("total").GetString()!, System.Globalization.CultureInfo.InvariantCulture) - r.Paid);
         }).ToList();
     }
 
