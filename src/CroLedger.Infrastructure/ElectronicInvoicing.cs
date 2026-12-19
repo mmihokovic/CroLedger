@@ -295,7 +295,8 @@ public sealed class ElectronicInvoicing(CroLedgerDb db, BusinessDirectory direct
         await db.RequireOpenYear((received ?? document.IssueDate).Year, ct);
         if (direction == OpenItemKind.Receivable)
         {
-            if (await db.TradeSales.AnyAsync(s => s.Year == issueYear && s.Number == document.Number, ct) ||
+            if (await db.ActiveHistory.AnyAsync(h => h.Issued.Year == issueYear && h.Number == document.Number, ct) ||
+                await db.TradeSales.AnyAsync(s => s.Year == issueYear && s.Number == document.Number, ct) ||
                 await db.Invoices.AnyAsync(s => s.IssueDate!.Value.Year == issueYear && s.Number == document.Number, ct))
                 throw new RuleViolation("duplicateCompanyInvoice", 409);
             if (document.OriginalNumber is not null)

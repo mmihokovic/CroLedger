@@ -6,6 +6,16 @@ namespace CroLedger.UnitTests;
 public sealed class HistoricalImportTests
 {
     [Fact]
+    public void NumberingSeparatesExternalSeriesAndNeverRewinds()
+    {
+        var choices = HistoricalNumbering.Choices(2026, "A", 0, ["SYN-12", "23-1-1", "12-1-1", "2026-A-000003"], null);
+        Assert.Equal("24-1-1", choices.Single(c => c.Suffix == "-1-1").Next);
+        Assert.Equal("2026-A-000004", choices.Single(c => c.Suffix == "").Next);
+        Assert.Equal("41-1-1", Assert.Single(HistoricalNumbering.Choices(2026, "A", 40, ["23-1-1", "2-1-2"], "-1-1")).Next);
+        Assert.Empty(HistoricalNumbering.Choices(2026, "A", 0, ["999999-1-1"], null));
+    }
+
+    [Fact]
     public void PriorSettlementsKeepDifferencesOpenAndRespectCutover()
     {
         DateOnly issued = new(2025, 12, 22), start = new(2026, 2, 1);

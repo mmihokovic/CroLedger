@@ -92,7 +92,8 @@ public sealed class TradeSales(CroLedgerDb db, BusinessDirectory directory, Busi
                 sale.Qr is null || !ValidQr(sale))
                 throw new RuleViolation("tradeQr");
         }
-        if (await db.ElectronicInvoices.AnyAsync(e => e.IssueYear == year && e.Direction == OpenItemKind.Receivable &&
+        if (await db.ActiveHistory.AnyAsync(h => h.Number == number && h.Issued.Year == year, ct) ||
+            await db.ElectronicInvoices.AnyAsync(e => e.IssueYear == year && e.Direction == OpenItemKind.Receivable &&
                 e.Number == number, ct) || (sale.Jir != null && await db.TradeSales.AnyAsync(s => s.Jir == sale.Jir, ct)))
             throw new RuleViolation("duplicateCompanyInvoice", 409);
 

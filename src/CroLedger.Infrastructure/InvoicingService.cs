@@ -270,7 +270,11 @@ public sealed class InvoicingService(
         if (sequence.LastNumber >= 999_999)
             throw new RuleViolation("numberLimit", 409);
         sequence.LastNumber++;
-        return FormattableString.Invariant($"{year}-{sequence.Series}-{sequence.LastNumber:D6}");
+        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == sequence.Series)
+            .Select(m => m.Suffix).FirstOrDefaultAsync(ct) ?? "";
+        var number = HistoricalNumbering.Format(year, sequence.Series, sequence.LastNumber, suffix);
+        if (await db.Taken(year, number, ct)) throw new RuleViolation("duplicateCompanyInvoice", 409);
+        return number;
     }
 
     private void StoreDocument(InvoiceRecord invoice, InvoiceDocument document, DateTimeOffset now, InvoiceStatus status)

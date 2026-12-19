@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.3.4.** Continue a reviewed historical invoice series and guard number collisions.
+
 - **O05.3.3.** Validate prior settlements and carry outstanding invoices into trade handovers.
 
 - **O05.3.2.** Archive and deduplicate historical invoice evidence with verified downloads.

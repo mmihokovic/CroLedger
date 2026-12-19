@@ -7,7 +7,7 @@ After CLIF 1.0 proposal review, transfer historical invoices and opening balance
 - [x] O05.3.1 Preserve dated invoice snapshots, source identity and lines. Show read-only history alongside issued invoices.
 - [x] O05.3.2 Archive original PDF and Excel files by digest, support shared files and require reasons for missing evidence.
 - [x] O05.3.3 Record opening balances and evidenced prior settlements at cutover. Reuse open items for handover.
-- [ ] O05.3.4 Preview and separately confirm numbering continuity by year and series. Never rewind.
+- [x] O05.3.4 Preview and separately confirm numbering continuity by year and series. Never rewind.
 - [ ] O05.3.5 Add administrator preview, explicit atomic apply and results in both languages.
 - [ ] O05.3.6 Protect against stale data, conflicts, locked periods and retries. Retain reasoned reversal history and block dependent changes.
 
