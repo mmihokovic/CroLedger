@@ -91,6 +91,7 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
         ConfigureHandovers(builder);
         ConfigureConversions(builder);
         ConfigureImports(builder);
+        ConfigureHistory(builder);
         ConfigureCompany(builder);
         ConfigureFiscalisation(builder);
         ConfigurePayroll(builder);

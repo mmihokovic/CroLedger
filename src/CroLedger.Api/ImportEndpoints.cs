@@ -8,6 +8,8 @@ internal static class ImportEndpoints
     public static void MapImports(this WebApplication app)
     {
         var route = app.MapGroup("/api/imports").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        route.MapGet("/invoices", (string? search, int page, ImportTransfer service, CancellationToken ct) =>
+            service.Invoices(search, page, ct));
         route.MapGet("/schema", () => Results.File(ClifSchema.Schema, "application/schema+json", "clif-1.0.schema.json"));
         route.MapGet("/example", () => Results.File(ClifSchema.Example, "application/json", "croledger-example.json"));
         route.MapPost("/preview", (AttachmentInput file, ImportReview service, CancellationToken ct) => service.Preview(file, ct));

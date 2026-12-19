@@ -16,6 +16,7 @@ import { conversionEn, conversionHr } from './conversion-messages';
 import { handoverEn, handoverHr } from './handover-messages';
 import { transitionEn, transitionHr } from './transition-messages';
 import { limitsEn, limitsHr } from './limits-messages';
+import { transferEn, transferHr } from './transfer-messages';
 import { importEn, importHr } from './import-messages';
 import { domesticEn, domesticHr } from './domestic-messages';
 import { closeEn, closeHr } from './close-messages';
@@ -24,7 +25,7 @@ import { tradeEn, tradeHr } from './trade-messages';
 const en = {
   ...tradeEn,
   ...closeEn,
-  ...importEn,
+  ...importEn, ...transferEn,
   ...limitsEn,
   ...transitionEn,
   ...handoverEn, ...conversionEn,
@@ -137,7 +138,7 @@ export type Message = keyof typeof en;
 const hr: Record<Message, string> = {
   ...tradeHr,
   ...closeHr,
-  ...importHr,
+  ...importHr, ...transferHr,
   ...limitsHr,
   ...transitionHr,
   ...handoverHr, ...conversionHr,

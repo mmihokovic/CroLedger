@@ -64,6 +64,7 @@ builder.Services.AddScoped<CompanyLedger>();
 builder.Services.AddScoped<ElectronicInvoicing>();
 builder.Services.AddScoped<TradeSales>();
 builder.Services.AddScoped<ImportReview>();
+builder.Services.AddScoped<ImportTransfer>();
 builder.Services.AddScoped<CompanyAccess>();
 builder.Services.AddSingleton(new SetupCode(statePath));
 builder.Services.AddDataProtection().SetApplicationName("CroLedger")

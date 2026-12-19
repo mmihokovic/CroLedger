@@ -844,6 +844,103 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("trade_handovers", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.HistoricalInvoice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Customer")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Identity")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("Issued")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Paid")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId", "Identity")
+                        .IsUnique();
+
+                    b.HasIndex("Number", "Issued");
+
+                    b.ToTable("historical_invoices", (string)null);
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Cutover")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Oib")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Request")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ReversalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReversalReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ReversedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReversedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId")
+                        .IsUnique()
+                        .HasFilter("\"ReversalId\" IS NULL");
+
+                    b.HasIndex("ReversalId")
+                        .IsUnique();
+
+                    b.ToTable("import_applications", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.ImportBatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -884,6 +981,35 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("import_batches", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportDocumentLink", b =>
+                {
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Identity")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BatchId", "Identity", "DocumentId");
+
+                    b.HasIndex("DocumentId");
+
+                    b.ToTable("import_document_links", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.ImportProposal", b =>
                 {
                     b.Property<string>("Identity")
@@ -909,6 +1035,28 @@ namespace CroLedger.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("import_proposals", (string)null);
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportSourceDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<byte[]>("Original")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Digest")
+                        .IsUnique();
+
+                    b.ToTable("import_documents", (string)null);
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.Installation", b =>
@@ -1045,6 +1193,33 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("invoice_sequences", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.InvoiceSeriesMapping", b =>
+                {
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Last")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Previous")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Series")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Suffix")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ApplicationId");
+
+                    b.ToTable("import_series", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.IssuedDocument", b =>
                 {
                     b.Property<Guid>("InvoiceId")
@@ -1145,6 +1320,34 @@ namespace CroLedger.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("journal_line_one_side", "(\"Debit\" > 0 AND \"Credit\" = 0) OR (\"Debit\" = 0 AND \"Credit\" > 0)");
                         });
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.OpeningBalance", b =>
+                {
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Identity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Account")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("On")
+                        .HasColumnType("date");
+
+                    b.HasKey("ApplicationId", "Identity");
+
+                    b.ToTable("import_openings", (string)null);
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.PaymentRecord", b =>
@@ -1989,6 +2192,39 @@ namespace CroLedger.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.HistoricalInvoice", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.ImportApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportApplication", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportDocumentLink", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CroLedger.Infrastructure.ImportSourceDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.ImportProposal", b =>
                 {
                     b.HasOne("CroLedger.Infrastructure.ImportBatch", null)
@@ -2021,6 +2257,15 @@ namespace CroLedger.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.InvoiceSeriesMapping", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.ImportApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.IssuedDocument", b =>
                 {
                     b.HasOne("CroLedger.Infrastructure.InvoiceRecord", null)
@@ -2050,6 +2295,15 @@ namespace CroLedger.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Entry");
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.OpeningBalance", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.ImportApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.PaymentRecord", b =>
