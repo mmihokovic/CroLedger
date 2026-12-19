@@ -78,6 +78,7 @@ interface Historical {
             @for (line of d.lines; track $index) {
               <p>{{ line.description }} · {{ line.quantity }} × {{ line.unitPrice }} {{ d.currency }}</p>
             }
+            <a [routerLink]="['/imports',row.batchId,'transfer']">{{ locale.t('hiEvidence') }}</a> ·
             <a [href]="'/api/imports/'+row.batchId+'/original'">{{ locale.t('clifOriginal') }} · JSON</a>
           </details>
         }

@@ -102,6 +102,7 @@
         <small>{{ entry.savedAt }} · {{ entry.actor }}</small>
         <small>SHA-256 · {{ entry.digest }}</small>
       </div>
+      @if (trade) { <a mat-stroked-button [routerLink]="['/imports',entry.id,'transfer']">{{ locale.t('hiTransfer') }}</a> }
       <a [href]="'/api/imports/' + entry.id + '/original'">{{ locale.t('clifOriginal') }}</a>
     </div>
   } @empty { @if (!state.busy()) { <p class="muted">{{ locale.t('clifHistoryEmpty') }}</p> } }

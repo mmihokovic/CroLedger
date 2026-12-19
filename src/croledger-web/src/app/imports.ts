@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { JsonPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +26,7 @@ interface Result { added: number; duplicates: number; }
 interface History extends Result { id: string; name: string; digest: string; savedAt: string; actor: string; }
 
 @Component({
-  imports: [JsonPipe, FormsModule, MatButtonModule],
+  imports: [RouterLink, JsonPipe, FormsModule, MatButtonModule],
   templateUrl: './imports.html',
   styles: [`
     .panel, details { overflow-wrap: anywhere; min-width: 0; }
@@ -48,6 +49,7 @@ interface History extends Result { id: string; name: string; digest: string; sav
 })
 export class ImportsPage {
   private readonly api = inject(Api);
+  readonly trade = this.api.session()?.form === 'obrt';
   readonly locale = inject(Locale);
   readonly state = new RequestState();
   readonly report = signal<Preview | null>(null);

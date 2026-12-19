@@ -108,6 +108,52 @@ public sealed partial class FlatRateTaxReportTests
             await PostForJson(http, "/api/receipts/revolut/import", new { csv }, ct);
             var inBank = await Preview(Edit(sample.Replace("SYN-T01", "SYN-T03")));
             Assert.Equal("recorded", inBank.GetProperty("rows")[1].GetProperty("status").GetString());
+            Task<JsonElement> Transfer(string url) => http.GetFromJsonAsync<JsonElement>(url + "/transfer", ct);
+            var view = await Transfer(root);
+            var apply = new { id = Guid.NewGuid(), source = view.GetProperty("source").GetString(),
+                cutover = "2026-02-01", adjustments = new[] { new { identity, missingReason = "",
+                    settlements = new[] { new { on = "2026-01-08", amount = "3999", evidence = "Synthetic payment" } } } },
+                suffix = (string?)null, confirmSeries = false, confirmed = true };
+            using var refused = await Post(http, root + "/apply", apply with { confirmed = false }, ct);
+            await CheckProblem(refused, HttpStatusCode.BadRequest, "transferInvalid", ct);
+            await PostForJson(http, root + "/apply", apply, ct);
+            await PostForJson(http, root + "/apply", apply, ct);
+            var historical = Assert.Single((await http.GetFromJsonAsync<JsonElement>(path + "/invoices?page=1", ct)).EnumerateArray());
+            Assert.Equal(1, Amount(historical, "open"));
+            Assert.Equal("SYN-23", historical.GetProperty("data").GetProperty("number").GetString());
+            Assert.Equal(before, await http.GetStringAsync("/api/receipts/2026/kpr", ct));
+            Assert.Single((await Transfer(root)).GetProperty("results").EnumerateArray());
+
+            var seriesFile = JsonNode.Parse(sample)!;
+            seriesFile.AsObject().Remove("transactions");
+            var row = seriesFile["invoices"]![0]!;
+            row["issueDate"] = "2026-11-25";
+            row["number"] = "23-1-1";
+            seriesFile["openingBalances"] = JsonNode.Parse("""
+                [{"account":"SYN-GBP","date":"2026-12-01","currency":"GBP","amount":"5000","sourceFile":"statement.pdf"}]
+                """);
+            var seriesUpload = Edit(seriesFile.ToJsonString());
+            var seriesCheck = await Preview(seriesUpload);
+            var seriesResult = await PostForJson(http, path + "/confirm",
+                new ImportConfirmation(seriesUpload, seriesCheck.GetProperty("review").GetString()!, true), ct);
+            var seriesRoot = $"{path}/{seriesResult.GetProperty("batchId").GetGuid()}";
+            var seriesView = await Transfer(seriesRoot);
+            var seriesApply = new { id = Guid.NewGuid(), source = seriesView.GetProperty("source").GetString(),
+                cutover = "2026-12-01", adjustments = seriesView.GetProperty("rows").EnumerateArray()
+                    .Select(r => new { identity = r.GetProperty("identity").GetString(), missingReason = "Synthetic evidence", settlements = Array.Empty<object>() }).ToArray(),
+                suffix = "-1-1", confirmSeries = true, confirmed = true };
+            using var wrongDate = await Post(http, seriesRoot + "/apply", seriesApply with { cutover = "2026-12-02" }, ct);
+            await CheckProblem(wrongDate, HttpStatusCode.BadRequest, "transferInvalid", ct);
+            Assert.Empty((await Transfer(seriesRoot)).GetProperty("results").EnumerateArray());
+            await PostForJson(http, seriesRoot + "/apply", seriesApply, ct);
+            Assert.Equal(before, await http.GetStringAsync("/api/receipts/2026/kpr", ct));
+            await using (var scope = app.Services.CreateAsyncScope())
+            {
+                var service = scope.ServiceProvider.GetRequiredService<InvoicingService>();
+                var draft = await service.CreateDemo(false, ct);
+                await service.Issue(draft.Summary.Id, new(draft.Version), "admin", ct);
+                Assert.Equal("24-1-1", (await service.Get(draft.Summary.Id, ct)).Summary.Number);
+            }
         }
         finally { Directory.Delete(statePath, recursive: true); }
     }

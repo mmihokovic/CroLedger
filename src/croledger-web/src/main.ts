@@ -23,6 +23,7 @@ const routes: Routes = [
   { path: 'taxes/advances', loadComponent: () => import('./app/flat-rate-advances').then(m => m.FlatRateAdvancesPage) },
   { path: 'taxes/contributions', loadComponent: () => import('./app/flat-rate-contributions').then(m => m.FlatRateContributionsPage) },
   { path: 'taxes', loadComponent: () => import('./app/flat-rate-tax').then(m => m.FlatRateTaxPage) },
+  { path: 'imports/:id/transfer', loadComponent: () => import('./app/transfer').then(m => m.TransferPage) },
   { path: 'imports', loadComponent: () => import('./app/imports').then(m => m.ImportsPage) },
   { path: 'settings', loadComponent: () => import('./app/settings').then(m => m.SettingsPage) },
   {

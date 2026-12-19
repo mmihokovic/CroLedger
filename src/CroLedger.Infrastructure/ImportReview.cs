@@ -77,8 +77,8 @@ public sealed class ImportReview(CroLedgerDb db, BusinessDirectory directory, Bu
             lines.Count(l => l.Status is "duplicate" or "recorded"), review), fresh);
     }
 
-    private sealed record Document(DateOnly Date, string Currency, decimal Total, string? Customer);
-    private async Task<Dictionary<(string, string), Document>> ExistingDocuments(List<ClifRow> rows, CancellationToken ct)
+    internal sealed record Document(DateOnly Date, string Currency, decimal Total, string? Customer);
+    internal async Task<Dictionary<(string, string), Document>> ExistingDocuments(List<ClifRow> rows, CancellationToken ct)
     {
         var numbers = rows.Where(r => r.Section == "invoices").Select(r => r.Text("number")).ToArray();
         Dictionary<(string, string), Document> result = [];
