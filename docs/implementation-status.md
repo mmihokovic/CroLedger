@@ -105,6 +105,8 @@ Verified 17 December 2026 on synthetic data. [O01 and O02](obrti.md#o01-porezni-
 
 The public repository uses standard GitHub-hosted runners, default CodeQL analysis, Dependabot, Gitleaks, .NET SDK analyzers, Angular ESLint and the existing synthetic browser and PostgreSQL checks. The [financial review](financial-review.md) is a separate owner decision recorded against the reviewed commit. Production accounting behaviour is unchanged.
 
+Check all current CodeQL categories on the PR, including Java for the AS4 test harness. A new default language can be detected after an earlier PR scan finishes. If that happens, refresh the PR against the active configuration and repeat the financial review for any new commit. Do not waive the missing result.
+
 ## Repository assessment
 
 The workspace contained the implementation brief and no application code or Git metadata. The first milestone is an ordinary-invoicing vertical slice with a synthetic UK software-services customer, PostgreSQL persistence and a self-hosted web/API container.
