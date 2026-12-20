@@ -1,4 +1,4 @@
-FROM node:24.22.1-bookworm-slim AS web
+FROM node:26.15.0-bookworm-slim AS web
 WORKDIR /build
 COPY src/croledger-web/package.json src/croledger-web/package-lock.json ./
 RUN npm ci --no-fund
