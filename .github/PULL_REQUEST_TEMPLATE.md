@@ -13,5 +13,9 @@ Requirement ID, applicable profiles, tax regime and VAT status
 ## Verification
 Commands, results, steps to reproduce and screenshots for visible changes
 
+## Financial scope
+
+List the affected books, currency, dates and representative expected values, or explain why no balances or reports change. A separate [owner review](https://github.com/mmihokovic/CroLedger/blob/main/docs/financial-review.md) tied to the latest commit is required before merge. This description does not grant approval.
+
 ## Remaining limits
 External checks, dependencies and follow-up issues
