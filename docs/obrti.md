@@ -176,14 +176,14 @@ U KPR-u, na pregledu ili u poreznom kalendaru otvorite **Prijelaz na poslovne kn
 
 ### O05 Bankovni izvodi, naplate i povrati
 
-[Plan završetka O05](requirements/o05-zavrsetak.md) povezuje preostale stavke s redoslijedom izvedbe i provjerama. Prvi zadatak je O05.6.
+[Plan završetka O05](requirements/o05-zavrsetak.md) povezuje preostale stavke s redoslijedom izvedbe i provjerama. Slijedi O05.9 za provjeru formata izvoda.
 
 - [x] O05.1 · Definirati [CLIF 1.0](requirements/clif.md), verzioniranu JSON shemu i primjere svih devet skupina podataka. [Provjera formata 18. prosinca 2026.](../tests/CroLedger.UnitTests/ClifTests.cs)
 - [x] O05.2 · Omogućiti pregled i potvrdu prijedloga, provjere iznosa, preklapanja i duplikata te preuzimanje spremljenog JSON-a bez knjiženja. [Integracijska provjera 18. prosinca 2026.](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
 - [x] O05.3 · Prenijeti pregledane povijesne račune i početna stanja u odgovarajuće evidencije uz izvornike i zasebnu potvrdu. Zadržati izvorni broj i datum bez novog izdavanja.
 - [x] O05.4 · Pregled i arhiva hrvatskog Revolut Business PDF-a i proširenog engleskog CSV-a. Provjeriti salda kad su dostupna, ponovni uvoz i preklapanja. [Upute](feature-book.md#revolut-izvodi)
 - [x] O05.5 · Povezati GBP uplate s povijesnim računima i PDF stavkama.
-- [ ] O05.6 · Dodati upute za konverziju uz ChatGPT.
+- [x] O05.6 · Upute za pripremu CLIF-a uz ChatGPT. [Provjera očekivanih prijedloga kroz sučelje 20. prosinca 2026.](../src/croledger-web/e2e/demo.cjs)
 - [x] O05.7 · Uskladiti bankovne uplate, naplate povijesnih računa, KPR i spremljeni PO-SD. [Provjera 20. prosinca 2026.](implementation-status.md#o057-reconciliation)
 - [ ] O05.8 · Dodati opcionalnu AI obradu.
 
