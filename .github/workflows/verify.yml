@@ -1,0 +1,77 @@
+name: Verify
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: CroLedger checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan changes for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/scan.tgz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/scan.tgz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/scan.tgz" -C "$RUNNER_TEMP" gitleaks
+          if git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null; then
+            "$RUNNER_TEMP/gitleaks" git --redact --log-opts="$BASE..HEAD"
+          else
+            "$RUNNER_TEMP/gitleaks" dir --redact .
+          fi
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Restore and build
+        run: |
+          dotnet tool restore
+          dotnet restore CroLedger.slnx --locked-mode
+          dotnet restore tests/CroLedger.IntegrationTests --locked-mode
+          dotnet build CroLedger.slnx -c Release --no-restore
+          dotnet ef migrations has-pending-model-changes -p src/CroLedger.Infrastructure -s src/CroLedger.Api -c CroLedgerDb --configuration Release --no-build
+      - name: Unit and PostgreSQL tests
+        run: |
+          dotnet test --solution CroLedger.slnx -c Release --no-build
+          dotnet test --project tests/CroLedger.IntegrationTests -c Release --no-restore
+      - name: Angular checks
+        working-directory: src/croledger-web
+        run: |
+          npm install -g "$(node -p 'require("./package.json").packageManager')"
+          npm ci
+          npm run lint
+          npm run build
+      - name: Browser regression on a disposable demo
+        run: |
+          cd src/croledger-web
+          npx --no-install playwright install --with-deps chromium
+          cd ../..
+          export CroLedger__Mode=Demo CroLedger__StatePath="$RUNNER_TEMP/demo"
+          export ASPNETCORE_URLS=http://127.0.0.1:18258
+          export ASPNETCORE_WEBROOT="$PWD/src/croledger-web/dist/croledger-web/browser"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 20)"
+          export ConnectionStrings__CroLedger="Host=127.0.0.1;Port=18458;Username=postgres;Password=$POSTGRES_PASSWORD;Database=demo"
+          docker run -d --rm --name ci-demo -e POSTGRES_PASSWORD -p 127.0.0.1:18458:5432 postgres:18.7-bookworm
+          for i in {1..60}; do docker exec ci-demo pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          dotnet src/CroLedger.Api/bin/Release/net10.0/CroLedger.Api.dll > "$RUNNER_TEMP/demo.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; docker stop ci-demo' EXIT
+          curl -fsS --retry 50 --retry-delay 2 --retry-connrefused "$ASPNETCORE_URLS/health"
+          node src/croledger-web/e2e/demo.cjs

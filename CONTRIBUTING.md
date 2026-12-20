@@ -25,3 +25,9 @@ dotnet test --project tests/CroLedger.IntegrationTests/CroLedger.IntegrationTest
 For changes involving invoicing or fiscalisation rules, record the official source and the affected requirement and test. [Compliance requirements](docs/compliance/requirements.md) · [Source register](docs/compliance/sources.md)
 
 Contributions to CroLedger are under the [project's AGPL-3.0-only license](LICENSE). Report vulnerabilities privately using the [security policy](SECURITY.md).
+
+## Pull request workflow
+
+Follow [the development guide](docs/development.md) and [repository instructions](AGENTS.md). Use one linked issue per focused change and the PR template. The verification workflow checks the changed Git range for secrets, restores locked dependencies, builds, validates the EF model, runs unit and PostgreSQL integration tests, and checks Angular and a disposable browser demo. The two exact Gitleaks fingerprints are Java method and record declarations in the local AS4 test harness. Review new findings individually.
+
+For the browser smoke test, use the isolated database and loopback ports in [.github/workflows/verify.yml](.github/workflows/verify.yml). Never point the first-run setup test at a populated installation. The workflow does not deploy or file documents.
