@@ -1,0 +1,32 @@
+name: Record financial review
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  record:
+    if: >-
+      github.run_attempt == 1 &&
+      github.event.issue.pull_request &&
+      github.event.sender.id == github.event.repository.owner.id &&
+      startsWith(github.event.comment.body, '/finance-review ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    concurrency:
+      group: finance-review-${{ github.event.issue.number }}
+    steps:
+      # issue_comment runs on the default branch. Never check out a contributor's code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/review
+      - run: node .github/review/record.cjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

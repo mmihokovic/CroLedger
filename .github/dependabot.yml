@@ -1,0 +1,31 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /src/croledger-web
+    schedule: { interval: monthly }
+    groups:
+      web:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 2
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      dotnet:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 2
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ['*']
+    open-pull-requests-limit: 1
+  - package-ecosystem: maven
+    directory: /tests/as4-spike
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1

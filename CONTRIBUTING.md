@@ -26,6 +26,12 @@ For changes involving invoicing or fiscalisation rules, record the official sour
 
 Contributions to CroLedger are under the [project's AGPL-3.0-only license](LICENSE). Report vulnerabilities privately using the [security policy](SECURITY.md).
 
+## Quality checks
+
+The pinned .NET 10 SDK runs its built-in analyzers. CI treats warnings as errors for the solution. Angular lint runs both TypeScript and ESLint on TypeScript and template files. Run the review policy tests with `node --test .github/review/policy.test.cjs`. Dependabot checks for security fixes and groups routine version updates monthly. Its PRs follow the same review process as other changes.
+
+Use GitHub's default CodeQL setup for the public repository. Keep standard GitHub-hosted Linux runners. Reassess costs and disable dependent automation before changing repository visibility or runner class. No paid review provider, AI model or deployment is configured by these workflows.
+
 ## Pull request workflow
 
 Follow [the development guide](docs/development.md) and [repository instructions](AGENTS.md). Use one linked issue per focused change and the PR template. The verification workflow checks the changed Git range for secrets, restores locked dependencies, builds, validates the EF model, runs unit and PostgreSQL integration tests, and checks Angular and a disposable browser demo. The two exact Gitleaks fingerprints are Java method and record declarations in the local AS4 test harness. Review new findings individually.
