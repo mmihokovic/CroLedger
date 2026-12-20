@@ -176,7 +176,7 @@ U KPR-u, na pregledu ili u poreznom kalendaru otvorite **Prijelaz na poslovne kn
 
 ### O05 Bankovni izvodi, naplate i povrati
 
-[Plan završetka O05](requirements/o05-zavrsetak.md) povezuje preostale stavke s redoslijedom izvedbe i provjerama. Slijedi O05.9 za provjeru formata izvoda.
+[Plan završetka O05](requirements/o05-zavrsetak.md) povezuje preostale stavke s redoslijedom izvedbe i provjerama. Slijedi O05.10 za početna stanja i povezivanje izvoda.
 
 - [x] O05.1 · Definirati [CLIF 1.0](requirements/clif.md), verzioniranu JSON shemu i primjere svih devet skupina podataka. [Provjera formata 18. prosinca 2026.](../tests/CroLedger.UnitTests/ClifTests.cs)
 - [x] O05.2 · Omogućiti pregled i potvrdu prijedloga, provjere iznosa, preklapanja i duplikata te preuzimanje spremljenog JSON-a bez knjiženja. [Integracijska provjera 18. prosinca 2026.](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
@@ -188,7 +188,7 @@ U KPR-u, na pregledu ili u poreznom kalendaru otvorite **Prijelaz na poslovne kn
 - [ ] O05.8 · Dodati opcionalnu AI obradu.
 
 - [ ] [Uvoz postojećeg poslovanja](feature-book.md#uvoz-postojećeg-poslovanja) iz ranijih računa i višegodišnjih izvoda uz potvrdu predloženih knjiženja.
-- [ ] Usporediti anonimizirani uzorak s [formatom uvoza](requirements/tax.md#revolut-gbp-statement). Zabilježiti razlike u stupcima, datumima, valutama, predznacima i naknadama. Napraviti potpuno sintetski test istog formata.
+- [x] [O05.9](implementation-status.md#o059-revolut-format-checks) · Usporediti anonimizirani uzorak s [formatom uvoza](requirements/tax.md#revolut-gbp-statement). Zabilježiti razlike u stupcima, datumima, valutama, predznacima i naknadama. Napraviti potpuno sintetski test istog formata.
 - [x] Arhivirati Revolut izvod uz kontrolni zbroj i provjeriti salda po računu i valuti gdje ih izvod sadrži.
 - [ ] Uskladiti početna stanja s O05.3, povezati susjedne izvode i proširiti podršku na druge banke.
 - [ ] Razdvojiti bruto uplatu, naknadu, neto iznos, konverziju GBP u EUR i prijenose između vlastitih računa. Evidentirati tečaj, datum i izvor te ponuditi dohvat primjenjivog tečaja HNB-a.

@@ -37,6 +37,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Changed
 
+- **O05.9.** Combined Revolut Business CSV exports now retain both sides of paired exchanges, count a repeated fee only in its charged currency and use the explicit Zagreb completion day for date-only exports. Ambiguous headers and conflicting dates are rejected. No migration or automatic changes to archived records. Review older date-only imports near midnight before reimporting.
+
 - The personal annual reminder no longer shares a label with the statutory threshold. The annual closing review checks a conflicting full-year domestic supply assessment.
 - Acknowledging a transition alert leaves the filing task open. Recording a filing or decision only updates local evidence. It does not submit a form or change the tax regime.
 

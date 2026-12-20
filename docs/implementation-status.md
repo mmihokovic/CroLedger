@@ -39,7 +39,14 @@ O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and u
 O05.4 adds local review, confirmation and verified downloads. [Format and boundaries](requirements/tax.md#revolut-gbp-statement) · [Synthetic integration scenario](../tests/CroLedger.IntegrationTests/RevolutArchiveTests.cs)
 
 - The synthetic multi-currency PDF test covers equal payments, overlapping periods, an inconsistent running balance, idempotency and byte-exact archive downloads. CSV coverage includes quoted delimiters, fees, pending transactions, stable IDs, conflicts and possible overlap with PDF rows.
-- Edge at 390 px exercised Croatian PDF review, a repeated upload and English CSV confirmation. KPR remained unchanged. A real CSV sample is still needed for provider-specific export compatibility. O05.5 adds a separate confirmation step for PDF credits.
+- Edge at 390 px exercised Croatian PDF review, a repeated upload and English CSV confirmation. KPR remained unchanged. O05.5 adds a separate confirmation step for PDF credits.
+
+### O05.9 Revolut format checks
+
+- Local read-only checks covered one English UTF-8 Business CSV and a Croatian text PDF. All CSV rows parsed and running balances reconciled by payment currency. The PDF summary and running balances reconciled independently. No real file was confirmed, committed or uploaded. This checks the observed layouts only, not equality of different statement periods.
+- The CSV has 35 comma-separated columns, CRLF, quoted fields and blank optional cells. UTC and Zagreb completion columns contain dates without times. Payment amounts are signed with decimal points. Original currency may differ from payment currency. Opposite EXCHANGE rows share an ID and can repeat a negative fee in one currency. See the [synthetic reproduction](../tests/CroLedger.IntegrationTests/RevolutArchiveTests.cs) and [validation limits](requirements/tax.md#revolut-gbp-statement).
+- [Browser regression](../src/croledger-web/e2e/revolut.cjs) on an isolated demo covered PDF before CSV and CSV before PDF, two equal credits with distinct IDs, 23:00 UTC on 31 December becoming 1 January in Zagreb, zero new rows on repeat and a rejected changed amount. The GBP register and archive stayed unchanged after rejection. Neither year's KPR changed. PostgreSQL also checks direct confirmation of a mixed batch, mismatched local dates, fee currency, running balances and replay in opposite leg order.
+- No automatic classification, conversion posting or tax filing. A TOPUP remains evidence, not an automatically matchable customer TRANSFER. PDF overlap is a review flag, not proof of identity. Opening balances across files follow in O05.10.
 
 ### O05.6 Invoice preparation
 

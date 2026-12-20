@@ -77,7 +77,9 @@ public sealed partial class RevolutStatements
                 existingGbp.Add((DateOnly.FromDateTime(row.CompletedAt.UtcDateTime),
                     row.TotalGbp ?? row.AmountGbp - Math.Abs(row.FeeGbp)));
         }
-        var bankKeys = ids.Select(id => Hash(new { id })).ToArray();
+        // Preserve the original bank key for the first leg, including archives created before O05.9.
+        static string SecondLeg(string id) => Hash(new { id, leg = 2 });
+        var bankKeys = ids.SelectMany(id => new[] { Hash(new { id }), SecondLeg(id) }).ToArray();
         var prior = await db.StatementEntries.AsNoTracking().Where(e => bankKeys.Contains(e.Identity) ||
             e.Account == account && e.On >= from && e.On <= to).ToListAsync(ct);
         var keys = prior.ToDictionary(e => e.Identity);
@@ -99,10 +101,17 @@ public sealed partial class RevolutStatements
             var index = occurrences.GetValueOrDefault(fingerprint);
             occurrences[fingerprint] = index + 1;
             var key = line.BankId is { } id ? Hash(new { id }) : Hash(new { fingerprint, index });
+            if (line.BankId != null && keys.TryGetValue(key, out var first) && first.Currency != line.Currency)
+            {
+                if (first.Account != account || !ExchangePair(BusinessDirectory.FromJson<StatementLine>(first.Data), line))
+                    throw Conflict();
+                key = SecondLeg(line.BankId);
+            }
             var status = "new";
             if (keys.TryGetValue(key, out var existing))
             {
                 if (existing.Fingerprint != fingerprint ||
+                    line.BankId != null && BusinessDirectory.FromJson<StatementLine>(existing.Data).Date != line.Date ||
                     existing.Balance != null && line.Balance != null && existing.Balance != line.Balance) throw Conflict();
                 status = "duplicate";
             }
@@ -115,19 +124,31 @@ public sealed partial class RevolutStatements
                 var other = days[(line.Currency, day, format == "pdf" ? "csv" : "pdf")];
                 if (other.Any(e => e.Net == line.Net) ||
                     line.Currency == "GBP" && existingGbp.Contains((day, line.Net))) status = "overlap";
-                fresh.Add(new() { ArchiveId = archive, Identity = key, Fingerprint = fingerprint,
+                var entry = new StatementEntry { ArchiveId = archive, Identity = key, Fingerprint = fingerprint,
                     Account = account, Currency = line.Currency, Format = format, On = day, Net = line.Net,
-                    Balance = line.Balance, Data = JsonSerializer.Serialize(line) });
+                    Balance = line.Balance, Data = JsonSerializer.Serialize(line) };
+                fresh.Add(entry);
+                keys.Add(key, entry);
             }
             if (line.BankId is { } bankId)
             {
-                if (known.TryGetValue(bankId, out var previous))
+                if (!known.TryGetValue(bankId, out var previous))
                 {
-                    if (line.Currency != "GBP" || !SameTransaction(previous, GbpRow(line, digest, actor, clock.Now)))
-                        throw Conflict();
+                    if (line.Currency == "GBP") gbp.Add(GbpRow(line, digest, actor, clock.Now));
+                }
+                else if (line.Currency == "GBP")
+                {
+                    if (!SameTransaction(previous, GbpRow(line, digest, actor, clock.Now))) throw Conflict();
                     status = "duplicate";
                 }
-                else if (line.Currency == "GBP") gbp.Add(GbpRow(line, digest, actor, clock.Now));
+                else
+                {
+                    // Legacy GBP imports may have no statement entry to compare against.
+                    var sterling = new StatementLine(0, previous.ReceivedOn, "GBP", previous.Type, "",
+                        previous.TotalGbp ?? previous.AmountGbp - Math.Abs(previous.FeeGbp), null,
+                        Completed: previous.CompletedAt, OriginalCurrency: previous.OriginalCurrency);
+                    if (!ExchangePair(sterling, line)) throw Conflict();
+                }
             }
             rows.Add(new(line, status));
         }
