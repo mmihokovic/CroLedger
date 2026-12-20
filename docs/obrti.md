@@ -176,6 +176,8 @@ U KPR-u, na pregledu ili u poreznom kalendaru otvorite **Prijelaz na poslovne kn
 
 ### O05 Bankovni izvodi, naplate i povrati
 
+[Plan završetka O05](requirements/o05-zavrsetak.md) povezuje preostale stavke s redoslijedom izvedbe i provjerama. Prvi zadatak je O05.6.
+
 - [x] O05.1 · Definirati [CLIF 1.0](requirements/clif.md), verzioniranu JSON shemu i primjere svih devet skupina podataka. [Provjera formata 18. prosinca 2026.](../tests/CroLedger.UnitTests/ClifTests.cs)
 - [x] O05.2 · Omogućiti pregled i potvrdu prijedloga, provjere iznosa, preklapanja i duplikata te preuzimanje spremljenog JSON-a bez knjiženja. [Integracijska provjera 18. prosinca 2026.](../tests/CroLedger.IntegrationTests/ImportReviewTests.cs)
 - [x] O05.3 · Prenijeti pregledane povijesne račune i početna stanja u odgovarajuće evidencije uz izvornike i zasebnu potvrdu. Zadržati izvorni broj i datum bez novog izdavanja.

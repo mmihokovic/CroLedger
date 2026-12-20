@@ -110,7 +110,9 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 3. Za naplatu iz 2026. evidentiranu prije prijenosa odaberite aktivan samostalni primitak istog broja računa, datuma, iznosa i valute. Provjerite dokaz. Ako nedostaje, prvo provjerite izvorne knjige. Jedan redak KPR-a može pokrivati samo jednu takvu naplatu. Spremanje pregleda čuva vezu bez promjene iznosa.
 4. Odaberite verziju PO-SD-a. Razlika je iznos na obrascu umanjen za odgovarajući iznos iz KPR-a ili evidencije predujmova. Pregledajte i stavke koje postoje samo u jednoj evidenciji. Primjerice, ako je primitak od 120 EUR storniran i zamijenjen drugim od 120 EUR, razlika je nula, a prikazuju se obje promjene. Ponovno spremite pregled nakon ispravaka.
 
-**Nastavak O05.6 i O05.8**
+**[Plan završetka O05](requirements/o05-zavrsetak.md)**
+
+Prvo pripremiti upute za pretvorbu nestandardnih računa u CLIF (O05.6). Slijede provjere bankovnih formata, salda, naknada, raspodjela i povrata. Opcionalna AI obrada (O05.8) koristi isti pregled prijedloga.
 
 Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
 
