@@ -106,6 +106,78 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(2, rows.EnumerateArray().Count(r => r.GetProperty("eligibleForMatch").GetBoolean()));
             using var conflict = await Post(http, path + "/preview", Csv(text.Replace("10;1;9;209", "11;1;10;210")), ct);
             await CheckProblem(conflict, HttpStatusCode.Conflict, "revolutTransactionConflict", ct);
+            // A fresh row preceding a conflict must not be persisted, even on direct confirmation.
+            const string header = "Completed Date (UTC),ID,Type,Payment currency,Amount,Fee,Total amount,Fee currency,Description";
+            const string fresh = "2025-12-31T23:00:00Z,F,TRANSFER,GBP,+12.50,-0.50,12.00,GBP,";
+            var mixed = Csv($"{header}\n{fresh}\n2026-01-02,A,TRANSFER,GBP,101,0,101,,");
+            using var refused = await Post(http, path + "/confirm", new ConfirmStatement(mixed,
+                csvReview.GetProperty("review").GetString()!, true), ct);
+            await CheckProblem(refused, HttpStatusCode.Conflict, "revolutTransactionConflict", ct);
+            var valid = Csv($"{header}\n{fresh}");
+            var reviewed = await Preview(valid);
+            Assert.Equal(1, reviewed.GetProperty("added").GetInt32());
+            Assert.Equal(1, reviewed.GetProperty("linked").GetInt32());
+            var line = reviewed.GetProperty("rows")[0].GetProperty("line");
+            Assert.Equal("2026-01-01", line.GetProperty("date").GetString());
+            Assert.Equal(12m, Amount(line, "net"));
+            foreach (var alias in new[] { "Transaction ID", "Date completed (UTC)", "Currency", "ID" })
+            {
+                using var ambiguous = await Post(http, path + "/preview", Csv($"{header},{alias}\n{fresh},extra"), ct);
+                await CheckProblem(ambiguous, HttpStatusCode.BadRequest, "revolutCsv", ct);
+            }
+            foreach (var (bad, error) in new[]
+            {
+                (fresh.Replace("12.50", "12,50"), "revolutCsv"),
+                (fresh.Replace("-0.50", ""), "revolutCsv"),
+                (fresh.Replace("12.00,GBP", "12.00,EUR"), "revolutGbp"),
+                (fresh.Replace("12.00", "12.50"), "statementBalance"),
+                (fresh.Replace("00Z", "00+01:00"), "revolutDate")
+            })
+            {
+                using var rejected = await Post(http, path + "/preview", Csv($"{header}\n{bad}"), ct);
+                await CheckProblem(rejected, HttpStatusCode.BadRequest, error, ct);
+            }
+            const string fullExport = """
+                Date started (UTC),Date completed (UTC),Date started (Europe/Zagreb),Date completed (Europe/Zagreb),ID,Type,State,Description,Reference,Payer,Card number,Card label,Card state,Orig currency,Orig amount,Payment currency,Amount,Total amount,Exchange rate,Fee,Fee currency,Balance,Account,International account number,Beneficiary account number,Beneficiary sort code or routing number,Beneficiary IBAN,Beneficiary BIC,Beneficiary name,MCC,Related transaction id,Spend program,Sender account,Sender name,Card references
+                2026-01-04,2026-01-04,2026-01-04,2026-01-04,00000000-0000-4000-8000-000000000001,CARD_PAYMENT,COMPLETED,"Demo, sample",,,,,,BAM,9.00,GBP,-4.00,-4.10,,-0.10,GBP,25.90,Demo GBP,,,,,,,,,,,,
+                2026-01-03,2026-01-03,2026-01-03,2026-01-03,00000000-0000-4000-8000-000000000002,EXCHANGE,COMPLETED,"Demo, sample",,,,,,EUR,12.00,GBP,-10.00,-10.00,,-0.20,EUR,30.00,Demo GBP,,,,,,,,,,,,
+                2026-01-03,2026-01-03,2026-01-03,2026-01-03,00000000-0000-4000-8000-000000000002,EXCHANGE,COMPLETED,"Demo, sample",,,,,,GBP,10.00,EUR,12.00,11.80,,-0.20,EUR,11.80,Demo EUR,,,,,,,,,,,,
+                2026-01-02,2026-01-02,2026-01-02,2026-01-02,00000000-0000-4000-8000-000000000003,TOPUP,COMPLETED,"Demo, sample",,,,,,GBP,40.00,GBP,40.00,40.00,,0.00,GBP,40.00,Demo GBP,,,,,,,,,,,,
+                """;
+            var sample = await Preview(Csv(fullExport));
+            Assert.Equal(4, sample.GetProperty("rows").GetArrayLength());
+            var balances = sample.GetProperty("balances").EnumerateArray().ToArray();
+            Assert.Equal(25.90m, Amount(balances[0], "closing"));
+            Assert.Equal(11.80m, Amount(balances[1], "closing"));
+
+            const string exchangeHeader = "Date completed (UTC),Date completed (Europe/Zagreb),ID,Type,Orig currency,Payment currency,Amount,Fee,Fee currency,Total amount,Balance";
+            const string debit = "2025-12-31,2026-01-01,FX,EXCHANGE,EUR,GBP,-100,-1,EUR,-100,109";
+            const string credit = "2025-12-31,2026-01-01,FX,EXCHANGE,GBP,EUR,120,-1,EUR,119,122";
+            var combined = Csv($"{exchangeHeader}\n{debit}\n{credit}");
+            var fx = await Preview(combined);
+            Assert.Equal(2, fx.GetProperty("added").GetInt32());
+            Assert.Equal(1, fx.GetProperty("linked").GetInt32());
+            var legs = fx.GetProperty("rows");
+            Assert.Equal(0m, Amount(legs[0].GetProperty("line"), "fee"));
+            Assert.Equal(-1m, Amount(legs[1].GetProperty("line"), "fee"));
+            await Confirm(combined, fx);
+            var reversed = Csv($"{exchangeHeader}\n{credit}\n{debit}");
+            var replay = await Preview(reversed);
+            Assert.Equal(2, replay.GetProperty("duplicates").GetInt32());
+            Assert.Equal(0, replay.GetProperty("linked").GetInt32());
+            await Confirm(reversed, replay);
+            var registered = (await http.GetFromJsonAsync<JsonElement>(path + "/2026", ct)).EnumerateArray();
+            var exchange = Assert.Single(registered, r => r.GetProperty("transactionId").ValueEquals("FX"));
+            Assert.False(exchange.GetProperty("eligibleForMatch").GetBoolean());
+            Assert.Equal("2026-01-01", exchange.GetProperty("receivedOn").GetString());
+            foreach (var changed in new[] { credit.Replace("120,-1,EUR,119", "121,-1,EUR,120"),
+                credit.Replace("EXCHANGE", "TRANSFER"), credit.Replace("2026-01-01", "2025-12-31") })
+            {
+                using var collision = await Post(http, path + "/preview", Csv($"{exchangeHeader}\n{changed}"), ct);
+                await CheckProblem(collision, HttpStatusCode.Conflict, "revolutTransactionConflict", ct);
+            }
+            using var missing = await Post(http, path + "/preview", Csv($"{exchangeHeader}\n{debit}"), ct);
+            await CheckProblem(missing, HttpStatusCode.BadRequest, "revolutGbp", ct);
             Assert.Equal(before, await http.GetStringAsync("/api/receipts/2026/kpr", ct));
         }
         finally { Directory.Delete(statePath, recursive: true); }

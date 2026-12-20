@@ -92,7 +92,7 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 
 1. U **Knjiga prometa (KPR) → Revolut izvodi** unesite stalnu oznaku računa. Različitim računima dodijelite različite oznake. Za zasebne i kombinirane izvode istog računa koristite istu oznaku.
 2. Učitajte tekstualni hrvatski Revolut Business PDF s pregledom salda ili engleski UTF-8 CSV s ID-jevima. Odaberite **Pregledaj izvod**. Ograničenja su 1 MB, 100 stranica i 3.000 stavki.
-3. Provjerite početni i završni saldo, prihode i izdatke po valuti. U CSV-u bez stupca salda izračunava se promet, a salda ostaju nepotvrđena. PDF koristi datume iz UTC tablice. CSV s vremenom dovršetka koristi zagrebački datum.
+3. Provjerite početni i završni saldo, prihode i izdatke po valuti. U CSV-u bez stupca salda izračunava se promet, a salda ostaju nepotvrđena. PDF koristi datume iz UTC tablice. CSV s vremenom dovršetka koristi zagrebački datum. Ako izvod ima samo datume, provjerite stupac **Date completed (Europe/Zagreb)**. Bez njega aplikacija koristi UTC datum. Posebno provjerite zadnji dan godine.
 4. Filtrirajte nove stavke, duplikate i moguća preklapanja. Isti iznos istog dana u PDF-u i CSV-u nije dovoljan dokaz iste uplate. Provjerite izvornike. Neusklađeni PDF promet za isti dan zaustavlja uvoz.
 5. Potvrdite pregled i odaberite **Uvezi izvod**. Arhiva čuva izvorne bajtove, SHA-256 i pregled u trenutku uvoza. Ni jedan redak time automatski ne postaje primitak.
 
@@ -118,7 +118,11 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 2. U vanjskoj usluzi koristite samo dopuštenu kopiju bez osjetljivih podataka. CroLedger sam ništa ne šalje. Prije uvoza lokalno vratite izvorne vrijednosti i provjerite OIB, broj, datum, kupca, stavke i ukupan iznos.
 3. Učitajte UTF-8 JSON i provjerite izvore, pogreške i duplikate. Spremanje prijedloga ne izdaje račun i ne mijenja KPR. Za Revolut izvode koristite izravni uvoz.
 
-Slijedi provjera bankovnih formata O05.9. Opcionalna AI obrada u aplikaciji ostaje u O05.8.
+**O05.9 · kombinirani Revolut CSV**
+
+Kod konverzije isti ID može označavati dvije suprotne stavke različitih valuta. Učitajte kombinirani izvod ako je naknada iskazana u drugoj valuti. Aplikacija je odbija samo u valuti terećenja. Primjerice, za −10 GBP, +12 EUR i ponovljenu naknadu −0,20 EUR promet je −10 GBP i +11,80 EUR. Uvoz ne stvara primitak u KPR-u. Ako se iznos ili lokalni datum postojećeg ID-ja razlikuje, usporedite izvornike prije nastavka.
+
+Slijedi O05.10 za početna stanja i povezivanje izvoda. Opcionalna AI obrada u aplikaciji ostaje u O05.8.
 
 Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
 

@@ -19,7 +19,7 @@ O05.1–5 daju [CLIF 1.0](clif.md), pregled prijedloga, [prijenos povijesnih ra�
 | 7 | O05.8 | O05.6 | Opcionalno prepoznavanje dokumenata unutar aplikacije priprema iste prijedloge. |
 | 8 | O05.14 | Prethodni koraci | Cijeli prijenos i usklađenje provjereni su kroz korisničko sučelje. |
 
-O05.6 i priprema sintetskih testova O05.9 mogu početi odmah. Dostupnost stvarnog CSV uzorka utječe na potvrdu konkretnog formata. Ostali razvoj može napredovati sa sintetskim primjerima. Ručni put mora raditi i kada je AI isključen.
+O05.6 i O05.9 su provjereni. Slijedi O05.10. Ručni put mora raditi i kada je AI isključen.
 
 ## Zadaci i kriteriji završetka
 
@@ -31,9 +31,11 @@ O05.6 i priprema sintetskih testova O05.9 mogu početi odmah. Dostupnost stvarno
 
 ### O05.9 Provjera formata izvoda
 
-- [ ] Usporediti [anonimizirani CSV uzorak](../obrti.md#uzorak-za-provjeru-formata) s parserom. Zabilježiti razlike u zaglavlju, razdjelniku, navodnicima, datumima, praznim poljima, predznacima, valutama i naknadama. U repozitorij staviti isključivo sintetsku reprodukciju.
-- [ ] Kroz sučelje dvaput uvesti isti izvod. Drugi uvoz dodaje nula transakcija. Promijenjen iznos pod istim ID-jem odbija cijelu potvrdu. Dvije legitimne jednake uplate s različitim ID-jevima ostaju odvojene. Provjeriti oba redoslijeda PDF i CSV uvoza.
-- [ ] Zabilježiti za svaki format što je provjereno na stvarnom uzorku, što na simulaciji i što parser odbija. Posebno provjeriti prijelaz UTC datuma na zagrebački datum na granici godine.
+- [x] Usporediti [anonimizirani CSV uzorak](../obrti.md#uzorak-za-provjeru-formata) s parserom. Zabilježiti razlike u zaglavlju, razdjelniku, navodnicima, datumima, praznim poljima, predznacima, valutama i naknadama. U repozitorij staviti isključivo sintetsku reprodukciju.
+- [x] Kroz sučelje dvaput uvesti isti izvod. Drugi uvoz dodaje nula transakcija. Promijenjen iznos pod istim ID-jem odbija cijelu potvrdu. Dvije legitimne jednake uplate s različitim ID-jevima ostaju odvojene. Provjeriti oba redoslijeda PDF i CSV uvoza.
+- [x] Zabilježiti za svaki format što je provjereno na stvarnom uzorku, što na simulaciji i što parser odbija. Posebno provjeriti prijelaz UTC datuma na zagrebački datum na granici godine.
+
+[Rezultati i ograničenja](../implementation-status.md#o059-revolut-format-checks)
 
 ### O05.10 Početna stanja i povezivanje izvoda
 

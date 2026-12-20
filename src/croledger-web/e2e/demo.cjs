@@ -80,6 +80,7 @@ async function run() {
       await page.getByText(/All rows already exist/).waitFor();
     }
     assert.deepEqual(await book(), before);
+    await require('./revolut.cjs')(page, get);
     console.log('Verified both languages, clipboard fallback, invalid rows, three layouts and unchanged registers.');
   } finally {
     await browser.close();
