@@ -87,12 +87,66 @@ public sealed class CompanyOperationsTests
     [Fact]
     public void AnnualTaxBoundaryRequiresReviewedRateAndReserveUsesPreviousLoss()
     {
-        Assert.Equal(10m, AnnualAccounts.ProfitTax(999_999.99m, 10_000m, 0m, 0m, 100m, null).Rate);
-        Assert.Equal(18m, AnnualAccounts.ProfitTax(1_000_000.01m, 10_000m, 0m, 0m, 100m, null).Rate);
-        var failure = Assert.Throws<RuleViolation>(() => AnnualAccounts.ProfitTax(1_000_000m, 10_000m, 0m, 0m, 100m, null));
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2026, 999_999.99m, 10_000m, 0m, 0m, 100m, null).Rate);
+        Assert.Equal(18m, AnnualAccounts.ProfitTax(2026, 1_000_000.01m, 10_000m, 0m, 0m, 100m, null).Rate);
+        var failure = Assert.Throws<RuleViolation>(() => AnnualAccounts.ProfitTax(2026, 1_000_000m, 10_000m, 0m, 0m, 100m, null));
         Assert.Equal("corporateTaxBoundary", failure.Code);
-        Assert.Equal(900m, AnnualAccounts.ProfitTax(1_000_000m, 10_000m, 0m, 0m, 100m, 10m).AmountToSettle);
+        Assert.Equal(900m, AnnualAccounts.ProfitTax(2026, 1_000_000m, 10_000m, 0m, 0m, 100m, 10m).AmountToSettle);
         Assert.Equal(2_000m, AnnualAccounts.Reserve(10_000m, 2_000m));
+    }
+
+    [Fact]
+    public void CompanyTaxFrom2027AppliesTheInclusiveLowerRate()
+    {
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2027, 999_999.99m, 10_000m, 0m, 0m, 0m, null).Rate);
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2027, 1_000_000m, 10_000m, 0m, 0m, 0m, null).Rate);
+        Assert.Equal(10m, AnnualAccounts.ProfitTax(2027, 1_000_000m, 10_000m, 0m, 0m, 0m, 18m).Rate);
+        Assert.Equal(18m, AnnualAccounts.ProfitTax(2027, 1_000_000.01m, 10_000m, 0m, 0m, 0m, null).Rate);
+    }
+
+    [Theory]
+    [InlineData("PriceAmount", "999")]
+    [InlineData("InvoicedQuantity", "99")]
+    [InlineData("Percent", "7")]
+    public void IncomingInvoiceRejectsInconsistentLinesEvenWhenTotalsAreUnchanged(string field, string value)
+    {
+        var (input, supplier) = Fixture(true);
+        var xml = XElement.Load(new MemoryStream(CroatianUbl.Write(input, supplier, true)));
+        xml.Descendants().First(e => e.Name.LocalName == field).Value = value;
+        var error = Assert.Throws<RuleViolation>(() => CroatianUbl.Read(System.Text.Encoding.UTF8.GetBytes(xml.ToString())));
+        Assert.Equal("electronicInvoiceTotals", error.Code);
+    }
+
+    [Fact]
+    public void TradeInvoicesValidateTheApplicableKpdEditionAndKeepCreditAndAdvanceReferences()
+    {
+        Assert.True(Kpd.Valid("63.10.20", 2026));
+        Assert.False(Kpd.Valid("63.10.20", 2027));
+        Assert.False(Kpd.Valid("63.10.21", 2026));
+        Assert.True(Kpd.Valid("63.10.21", 2027));
+        var (draft, company) = Fixture(false);
+        var supplier = company with { Form = TaxpayerForm.Obrt, Company = null };
+        var originalDate = draft.IssueDate.AddDays(-1);
+        var bad = draft with { Lines = [draft.Lines[0] with { Kpd = "63.10.20" }] };
+        Assert.Equal("electronicInvoiceLine", Assert.Throws<RuleViolation>(() => CroatianUbl.Write(bad, supplier, true)).Code);
+        var advance = draft with { Kind = ElectronicKind.Advance, Lines = [draft.Lines[0] with { Kpd = "" }] };
+        var saved = CroatianUbl.Read(CroatianUbl.Write(advance, supplier, true));
+        Assert.Equal(ElectronicKind.Advance, saved.Kind);
+        Assert.Equal(0m, saved.Payable);
+        Assert.Equal(100m, saved.Prepaid);
+        var final = draft with { Kind = ElectronicKind.Final, OriginalDate = originalDate, OriginalNumber = "1/P1/2", Prepaid = 100m };
+        var doc = CroatianUbl.Read(CroatianUbl.Write(final, supplier, true));
+        Assert.Equal(ElectronicKind.Final, doc.Kind);
+        Assert.Equal(50m, doc.Payable);
+        var credit = final with { Kind = ElectronicKind.Credit, Prepaid = 0m };
+        var xml = CroatianUbl.Write(credit, supplier, true);
+        var credited = CroatianUbl.Read(xml);
+        Assert.Equal(ElectronicKind.Credit, credited.Kind);
+        Assert.Equal(originalDate, credited.OriginalDate);
+        var request = CroatianUbl.FiscalisationPayload(xml, OpenItemKind.Receivable, Guid.NewGuid(), new(2027, 1, 4));
+        var root = XDocument.Load(new MemoryStream(request)).Root!;
+        Assert.Equal("381", root.Descendants(root.Name.Namespace + "vrstaDokumenta").Single().Value);
+        Assert.Equal("1/P1/2", root.Descendants(root.Name.Namespace + "PrethodniERacun").Single().Elements().First().Value);
     }
 
     private static (ElectronicDraft Input, TaxpayerDetails Supplier) Fixture(bool registered)

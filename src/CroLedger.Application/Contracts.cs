@@ -5,7 +5,13 @@ namespace CroLedger.Application;
 public sealed record TaxpayerDetails(
     string Name, string Address, string Oib, VatStatus VatStatus, string Email,
     string Iban, string Bic, string Series, int FirstNumber, string Currency, string Language, int PaymentTermsDays,
-    string? VatIdentifier = null, TaxpayerForm Form = TaxpayerForm.Obrt, CompanyProfile? Company = null);
+    string? VatIdentifier = null, TaxpayerForm Form = TaxpayerForm.Obrt, CompanyProfile? Company = null,
+    GbpBankDetails? GbpBank = null);
+
+public enum GbpPaymentRoute { Local, Swift }
+
+public sealed record GbpBankDetails(string Beneficiary, string? SortCode = null, string? AccountNumber = null,
+    string? Iban = null, string? Bic = null, string? CorrespondentBic = null);
 
 public sealed record CompanyProfile(
     string RegisteredSeat, string RegistryCourt, string RegistryNumber, string Directors,
@@ -21,7 +27,8 @@ public sealed record DraftInput(
     Guid CustomerId, string Currency, string Language, DateOnly ServiceDate, int PaymentTermsDays,
     CroatianVatScope VatScope, string? ServiceRecipientCountry, string? LegalNote, IReadOnlyList<InvoiceLine> Lines,
     bool GeneralRuleServices = false, CrossBorderVatTreatment VatTreatment = CrossBorderVatTreatment.Unconfirmed,
-    InvoiceExchangeRate? ExchangeRate = null, InvoiceExchangeRate? AccountingRate = null, string? VatVerification = null);
+    InvoiceExchangeRate? ExchangeRate = null, InvoiceExchangeRate? AccountingRate = null, string? VatVerification = null,
+    GbpPaymentRoute? GbpPaymentRoute = null);
 
 public sealed record InvoiceExchangeRate(decimal? EuroPerUnit, DateOnly? EffectiveOn, string? Evidence);
 
@@ -49,7 +56,7 @@ public sealed record PaymentInput(
 public sealed record PaymentView(
     Guid Id, Guid InvoiceId, string InvoiceNumber, string CustomerName, string Currency, decimal Amount,
     DateOnly ReceivedOn, decimal EuroPerUnit, decimal EuroAmount, DateOnly? RateDate, string? RateEvidence,
-    ReceiptTreatment Treatment, string? ExclusionReason, string BankReference, DateTimeOffset RecordedAt);
+    ReceiptTreatment Treatment, string? ExclusionReason, string BankReference, DateTimeOffset RecordedAt, ReceiptReversal? Reversal = null);
 
 public sealed record AnnualReceipts(int Year, decimal RecordedTurnoverEur, decimal? ThresholdEur, IReadOnlyList<PaymentView> Payments);
 public sealed record ThresholdInput(decimal ThresholdEur);

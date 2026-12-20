@@ -5,11 +5,19 @@ namespace CroLedger.Infrastructure;
 
 public sealed partial class CroLedgerDb
 {
+    internal DbSet<TradeSaleRecord> TradeSales => Set<TradeSaleRecord>();
     internal DbSet<ElectronicInvoiceRecord> ElectronicInvoices => Set<ElectronicInvoiceRecord>();
     internal DbSet<FiscalEvidenceRecord> FiscalEvidence => Set<FiscalEvidenceRecord>();
 
     private static void ConfigureFiscalisation(ModelBuilder builder)
     {
+        builder.Entity<TradeSaleRecord>(entity =>
+        {
+            entity.ToTable("trade_sales");
+            entity.Property(row => row.Id).ValueGeneratedNever();
+            entity.HasIndex(row => new { row.Year, row.Number }).IsUnique();
+            entity.HasIndex(row => row.Jir).IsUnique();
+        });
         builder.Entity<ElectronicInvoiceRecord>(entity =>
         {
             entity.ToTable("company_electronic_invoices");
@@ -21,6 +29,8 @@ public sealed partial class CroLedgerDb
         {
             entity.ToTable("company_fiscal_evidence");
             entity.HasIndex(row => new { row.InvoiceId, row.Action, row.BankLineId });
+            entity.HasIndex(row => row.ReceiptId).IsUnique().HasFilter("\"Failed\" = FALSE");
+            entity.HasOne<StandaloneReceipt>().WithMany().HasForeignKey(row => row.ReceiptId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<CompanyBankLine>().WithMany().HasForeignKey(row => row.BankLineId).OnDelete(DeleteBehavior.Restrict);
         });
     }
@@ -30,6 +40,7 @@ internal sealed class ElectronicInvoiceRecord
 {
     public Guid Id { get; init; }
     public OpenItemKind Direction { get; init; }
+    public FiscalChannel Channel { get; init; }
     public FiscalRoute Route { get; init; }
     public DateOnly IssueDate { get; init; }
     public int IssueYear { get; init; }
@@ -53,6 +64,8 @@ internal sealed class FiscalEvidenceRecord
     public DateOnly? DueOn { get; init; }
     public required string Reference { get; init; }
     public string? Reason { get; init; }
+    public bool Failed { get; init; }
+    public Guid? ReceiptId { get; init; }
     public Guid? BankLineId { get; init; }
     public required string RecordedBy { get; init; }
     public DateTimeOffset RecordedAt { get; init; }

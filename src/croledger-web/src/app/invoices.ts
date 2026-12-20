@@ -5,12 +5,19 @@ import { RouterLink } from '@angular/router';
 import { Api, InvoiceStatus, InvoiceSummary, Page, RequestState } from './api';
 import { Locale } from './locale';
 
+interface Historical {
+  id:string; batchId:string; paid:string; open:string;
+  data:{number:string; issueDate:string; dueDate?:string; customer:string; country:string; total:string;
+    currency:string; sourceFile:string; lines:{description:string; quantity:string; unitPrice:string}[]};
+}
+
 @Component({
   imports: [FormsModule, RouterLink, MatButtonModule],
   template: `
     <div class="page-head">
       <h1>{{ locale.t('invoices') }}</h1>
       <div class="actions">
+        @if (trade) { <a mat-stroked-button routerLink="/domestic">{{ locale.t('domesticTitle') }}</a> }
         <a mat-stroked-button [href]="exportUrl()">{{ locale.t('csv') }}</a>
         <a mat-flat-button routerLink="/invoices/new">{{ locale.t('newInvoice') }}</a>
       </div>
@@ -60,14 +67,46 @@ import { Locale } from './locale';
           </div>
         }
       } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+      @if (history().length || historyPage > 1) {
+        <h2>{{ locale.t('hiTitle') }}</h2>
+        @for (row of history(); track row.id) {
+          @let d = row.data;
+          <details>
+            <summary>{{ d.number }} · {{ locale.date(d.issueDate) }} · {{ d.customer }} · {{ d.total }} {{ d.currency }}
+              · {{ locale.t(+row.open === 0 ? 'paid' : +row.paid > 0 ? 'partiallyPaid' : 'unpaid') }}
+              · {{ locale.t('hiOpen') }} {{ row.open }} {{ d.currency }}</summary>
+            <p>{{ locale.t('hiRead') }} · {{ d.country }} · {{ locale.t('due') }} {{ locale.date(d.dueDate ?? null) }}</p>
+            @for (line of d.lines; track $index) {
+              <p>{{ line.description }} · {{ line.quantity }} × {{ line.unitPrice }} {{ d.currency }}</p>
+            }
+            <a [routerLink]="['/imports',row.batchId,'transfer']">{{ locale.t('hiEvidence') }}</a> ·
+            <a [href]="'/api/imports/'+row.batchId+'/original'">{{ locale.t('clifOriginal') }} · JSON</a>
+          </details>
+        }
+        <button mat-button [disabled]="historyPage === 1 || state.busy()" (click)="more(-1)">{{ locale.t('previous') }}</button>
+        <button mat-button [disabled]="history().length < 20 || state.busy()" (click)="more(1)">{{ locale.t('next') }}</button>
+      }
     </section>
   `,
 })
 export class InvoicesPage {
   private readonly api = inject(Api);
+  readonly trade = this.api.session()?.form === 'obrt' && this.api.session()?.isAdmin;
   readonly locale = inject(Locale);
   readonly state = new RequestState();
   readonly data = signal<Page<InvoiceSummary> | null>(null);
+  readonly history = signal<Historical[]>([]);
+  historyPage = 1;
+  more(delta:number) {
+    return this.state.run(() => this.historical(this.query(), this.historyPage + delta));
+  }
+  private async historical(query:string, page:number) {
+    const filter = new URLSearchParams(query);
+    const status = filter.get('status');
+    this.history.set(this.trade && (!status || status === 'issued')
+      ? await this.api.get<Historical[]>('/imports/invoices?' + query + '&page=' + page) : []);
+    this.historyPage = page;
+  }
   readonly statuses: readonly InvoiceStatus[] = ['draft', 'issued', 'credited', 'creditNote'];
   search = '';
   status: InvoiceStatus | '' = '';
@@ -80,6 +119,7 @@ export class InvoicesPage {
       const search = page === 1 ? new URLSearchParams({ search: this.search }) : new URLSearchParams(this.query());
       if (page === 1 && this.status) search.set('status', this.status);
       const result = await this.api.get<Page<InvoiceSummary>>('/invoices?' + search.toString() + '&page=' + page);
+      if (page === 1) await this.historical(search.toString(), 1);
       this.query.set(search.toString());
       this.data.set(result);
     });

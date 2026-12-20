@@ -48,7 +48,7 @@ public sealed class InvoicingService(
         {
             var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
             var customer = await directory.GetCustomer(invoice.CustomerId, ct);
-            var taxpayer = await directory.GetTaxpayer(ct);
+            var taxpayer = await directory.InvoiceSupplier(clock.Today, ct);
             var totals = Money.Price(draft.Lines);
             return new(Summarize(invoice) with { CustomerName = customer.Details.Name }, invoice.Version,
                 draft, totals, Classify(draft, customer.Details, taxpayer), null, null, [], EuroTotal(draft, totals.Total));
@@ -146,12 +146,14 @@ public sealed class InvoicingService(
         var customer = (await directory.GetCustomer(draft.CustomerId, ct)).Details;
         var supplier = await RequireTaxpayer(ct);
         RequireOrdinaryRoute(Classify(draft, customer, supplier));
+        Validation.RequireInvoicePaymentAccount(supplier, draft);
         Validation.RequireCrossBorderIdentifiers(draft, supplier, customer);
         if (draft.VatTreatment != CrossBorderVatTreatment.EuReverseCharge)
             Validation.Require(draft.LegalNote, 500, "legalNoteRequired");
 
         var now = clock.Now;
         var today = BusinessClock.DateOn(now);
+        await db.RequireOpenYear(today.Year, ct);
         if (draft.ServiceDate > today)
             throw new RuleViolation("serviceDate");
         var totals = Money.Price(draft.Lines);
@@ -184,6 +186,7 @@ public sealed class InvoicingService(
             .Where(row => row.InvoiceId == id).Select(row => row.SnapshotJson).SingleAsync(ct));
         var now = clock.Now;
         var today = BusinessClock.DateOn(now);
+        await db.RequireOpenYear(today.Year, ct);
         var draft = originalDocument.Draft;
         if (draft.Currency != "EUR" && originalDocument.EuroTotal is null)
             draft = draft with { ExchangeRate = Validation.ExchangeRate(input.ExchangeRate) };
@@ -226,6 +229,7 @@ public sealed class InvoicingService(
 
         var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
         var supplier = await RequireTaxpayer(ct);
+        Validation.RequireInvoicePaymentAccount(supplier, draft);
         var customer = (await directory.GetCustomer(invoice.CustomerId, ct)).Details;
         var totals = Money.Price(draft.Lines);
         return new(prefix + "draft.pdf",
@@ -266,7 +270,11 @@ public sealed class InvoicingService(
         if (sequence.LastNumber >= 999_999)
             throw new RuleViolation("numberLimit", 409);
         sequence.LastNumber++;
-        return FormattableString.Invariant($"{year}-{sequence.Series}-{sequence.LastNumber:D6}");
+        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == sequence.Series)
+            .Select(m => m.Suffix).FirstOrDefaultAsync(ct) ?? "";
+        var number = HistoricalNumbering.Format(year, sequence.Series, sequence.LastNumber, suffix);
+        if (await db.Taken(year, number, ct)) throw new RuleViolation("duplicateCompanyInvoice", 409);
+        return number;
     }
 
     private void StoreDocument(InvoiceRecord invoice, InvoiceDocument document, DateTimeOffset now, InvoiceStatus status)
@@ -288,7 +296,7 @@ public sealed class InvoicingService(
     }
 
     private async Task<TaxpayerDetails> RequireTaxpayer(CancellationToken ct) =>
-        await directory.GetTaxpayer(ct) ?? throw new RuleViolation("taxpayerRequired", 409);
+        await directory.InvoiceSupplier(clock.Today, ct) ?? throw new RuleViolation("taxpayerRequired", 409);
 
     private async Task<InvoiceRecord> FindInvoice(Guid id, CancellationToken ct) =>
         await db.Invoices.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct)

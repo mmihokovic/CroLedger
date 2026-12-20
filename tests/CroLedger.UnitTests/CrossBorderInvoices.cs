@@ -6,6 +6,34 @@ namespace CroLedger.UnitTests;
 
 public sealed class CrossBorderInvoices
 {
+    [Fact]
+    public void GbpInstructionsAcceptLocalAndSwiftDetailsAndRejectIncompleteAccounts()
+    {
+        var bank = new GbpBankDetails("Fictitious Studio", "00-00-00", "00001234",
+            "gb96 demo 0000 0000 0012 34", "demogb20", "demogb21");
+        var profile = new TaxpayerDetails("Supplier", "Example", "11000000004", VatStatus.OutsideRegister,
+            "studio@example.invalid", "", "", "INV", 1, "GBP", "en", 30, GbpBank: bank);
+        var saved = Validation.Taxpayer(profile);
+        Assert.Equal("000000", saved.GbpBank!.SortCode);
+        Assert.Equal("00001234", saved.GbpBank.AccountNumber);
+        Assert.Equal("GB96DEMO00000000001234", saved.GbpBank.Iban);
+        Assert.Equal("DEMOGB21", saved.GbpBank.CorrespondentBic);
+        var draft = new DraftInput(Guid.NewGuid(), "GBP", "en", new(2026, 12, 12), 30, CroatianVatScope.OutsideScope,
+            "GB", null, [new("Synthetic work", "hour", 1m, 100m, 0m)], GbpPaymentRoute: GbpPaymentRoute.Local);
+
+        Validation.RequireInvoicePaymentAccount(saved, Validation.Draft(draft));
+        Validation.RequireInvoicePaymentAccount(saved, draft with { GbpPaymentRoute = GbpPaymentRoute.Swift });
+        Assert.Equal("paymentAccountRequired",
+            Assert.Throws<RuleViolation>(() => Validation.RequireInvoicePaymentAccount(saved, draft with { GbpPaymentRoute = null })).Code);
+        Assert.Equal("gbpPaymentCurrency",
+            Assert.Throws<RuleViolation>(() => Validation.Draft(draft with { Currency = "EUR" })).Code);
+        Assert.Equal("gbpLocalDetails",
+            Assert.Throws<RuleViolation>(() => Validation.Taxpayer(profile with { GbpBank = bank with { AccountNumber = null } })).Code);
+        Assert.Equal("gbpSwiftDetails",
+            Assert.Throws<RuleViolation>(() => Validation.Taxpayer(profile with { GbpBank = bank with { Iban = "GB00DEMO00000000001234" } })).Code);
+        Assert.Equal("iban", Assert.Throws<RuleViolation>(() => Validation.Taxpayer(profile with { Form = TaxpayerForm.Jdoo })).Code);
+    }
+
     [Theory]
     [InlineData("DE", "DE", CrossBorderVatTreatment.EuReverseCharge, InvoiceRoute.Ordinary)]
     [InlineData("US", "DE", CrossBorderVatTreatment.EuReverseCharge, InvoiceRoute.Ordinary)]

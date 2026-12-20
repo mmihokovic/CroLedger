@@ -1,0 +1,162 @@
+<div class="page-head">
+  <h1>{{ locale.t('advancesTitle') }}</h1>
+  <a mat-stroked-button routerLink="/taxes">{{ locale.t('taxes') }}</a>
+</div>
+
+<section class="panel">
+  <form class="filters" (ngSubmit)="load()">
+    <label>{{ locale.t('year') }}
+      <select name="year" [disabled]="state.busy() || !!editor()" [(ngModel)]="year">
+        @for (option of years; track option) { <option [ngValue]="option">{{ option }}</option> }
+      </select>
+    </label>
+    <button mat-stroked-button type="submit" [disabled]="state.busy() || !!editor()">{{ locale.t('apply') }}</button>
+  </form>
+  <p class="muted">{{ locale.t('advancesHelp') }}</p>
+  @if (!editor() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+  @if (data(); as view) {
+    @if (!view.quarters.length) { <p class="notice">{{ locale.t('tradeUnavailable') }} <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a></p> }
+    @if (editor(); as entry) {
+      <section class="book-fields advance-edit">
+        <h2 #editorHeading tabindex="-1">
+          @switch (entry.kind) {
+            @case ('assessment') { {{ locale.t('advanceEditAssessment') }} }
+            @case ('payment') { {{ locale.t('advanceAddPayment') }} }
+            @case ('correction') { {{ locale.t('advanceCorrect') }} }
+          }
+          · Q{{ entry.quarter }}
+        </h2>
+        @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+        <form #entryForm="ngForm" (ngSubmit)="save(view.year, entry)">
+          <div class="form-grid">
+            @if (entry.kind === 'assessment') {
+              <label>{{ locale.t('advanceDueOn') }} <input name="dueOn" type="date" required [(ngModel)]="entry.dueOn"></label>
+              <label>{{ locale.t('advanceAssessedEur') }}
+                <input name="amountEur" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required [(ngModel)]="entry.amountEur">
+              </label>
+              <label>{{ locale.t('advanceEvidence') }}
+                <input name="evidence" required maxlength="250" [(ngModel)]="entry.evidence">
+              </label>
+            } @else if (entry.kind === 'payment') {
+              <label>{{ locale.t('advancePaymentDate') }}
+                <input name="paidOn" type="date" [max]="today" required [(ngModel)]="entry.paidOn">
+              </label>
+              <label>{{ locale.t('advancePaidEur') }}
+                <input name="amountEur" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required [(ngModel)]="entry.amountEur">
+              </label>
+              <label>{{ locale.t('advancePkkRef') }}
+                <input name="pkkReference" required maxlength="250" [(ngModel)]="entry.pkkReference">
+              </label>
+              <label>{{ locale.t('advanceBankRef') }}
+                <input name="bankReference" maxlength="250" [(ngModel)]="entry.bankReference">
+              </label>
+            } @else {
+              <p>{{ entry.payment.pkkReference }} · {{ locale.money(entry.payment.amountEur, 'EUR') }}</p>
+              <label>{{ locale.t('advanceReason') }}
+                <input name="reason" required maxlength="250" [(ngModel)]="entry.reason">
+              </label>
+            }
+          </div>
+          <div class="actions receipt-form">
+            <button mat-flat-button type="submit" [disabled]="entryForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+            <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="cancel()">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      </section>
+    }
+
+    <h2>{{ locale.t('advanceSchedule') }} · {{ view.year }}</h2>
+    <p>{{ locale.t('advanceRecordedTotal') }} <strong>{{ locale.money(view.paidEur, 'EUR') }}</strong></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th scope="col">{{ locale.t('advanceQuarter') }}</th>
+          <th scope="col">{{ locale.t('advanceDueOn') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('advanceAssessed') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('advancePaid') }}</th>
+          <th scope="col">{{ locale.t('advanceBalance') }}</th>
+          <th scope="col">{{ locale.t('advanceActions') }}</th>
+        </tr></thead>
+        <tbody>
+          @for (quarter of view.quarters; track quarter.number) {
+            @let assessment = quarter.assessments.at(0);
+            <tr>
+              <th scope="row">Q{{ quarter.number }}</th>
+              <td>
+                {{ locale.date(assessment?.dueOn ?? quarter.quarterEnd) }}
+                @if (!assessment) { <br><small>{{ locale.t('advanceNominal') }}</small> }
+              </td>
+              <td class="numeric">
+                @if (assessment) {
+                  {{ locale.money(assessment.amountEur, 'EUR') }}
+                  <br><small>{{ assessment.evidence }}</small>
+                  @if (quarter.assessments.length > 1) {
+                    <details>
+                      <summary>{{ locale.t('advanceHistory') }}</summary>
+                      <ul>
+                        @for (previous of quarter.assessments.slice(1); track previous.id) {
+                          <li>{{ locale.date(previous.dueOn) }} · {{ locale.money(previous.amountEur, 'EUR') }} · {{ previous.evidence }}</li>
+                        }
+                      </ul>
+                    </details>
+                  }
+                } @else { — }
+              </td>
+              <td class="numeric">{{ locale.money(quarter.paidEur, 'EUR') }}</td>
+              <td>
+                {{ locale.t(status(quarter)) }}
+                @if (quarter.balanceEur !== null) { <br><small>{{ locale.money(quarter.balanceEur, 'EUR') }}</small> }
+              </td>
+              <td>
+                <div class="actions">
+                  <button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()" (click)="editAssessment(quarter)">
+                    {{ locale.t('advanceEditAssessment') }}
+                  </button>
+                  <button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()" (click)="addPayment(quarter)">
+                    {{ locale.t('advanceAddPayment') }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h2>{{ locale.t('advancePaymentList') }}</h2>
+    @if (hasPayments()) {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('advanceQuarter') }}</th>
+            <th scope="col">{{ locale.t('advancePaymentDate') }}</th>
+            <th scope="col">{{ locale.t('advancePkkRef') }}</th>
+            <th scope="col" class="numeric">{{ locale.t('advancePaidEur') }}</th>
+            <th scope="col">{{ locale.t('status') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (quarter of view.quarters; track quarter.number) {
+              @for (payment of quarter.payments; track payment.id) {
+                <tr>
+                  <td>Q{{ quarter.number }}</td>
+                  <td>{{ locale.date(payment.paidOn) }}</td>
+                  <td>{{ payment.pkkReference }} @if (payment.bankReference) { <br><small>{{ payment.bankReference }}</small> }</td>
+                  <td class="numeric">{{ locale.money(payment.amountEur, 'EUR') }}</td>
+                  <td>
+                    @if (payment.correction; as correction) {
+                      {{ locale.t('advanceCorrected') }}<br><small>{{ correction.reason }}</small>
+                    } @else {
+                      <button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()" (click)="correctPayment(quarter, payment)">
+                        {{ locale.t('advanceCorrect') }}
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="muted">{{ locale.t('noPayments') }}</p> }
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+</section>

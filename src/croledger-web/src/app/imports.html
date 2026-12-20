@@ -1,0 +1,115 @@
+<div class="page-head">
+  <h1>{{ locale.t('clifTitle') }}</h1>
+  <div class="actions">
+    <a mat-stroked-button href="/api/imports/schema">{{ locale.t('clifSchema') }}</a>
+    <a mat-stroked-button href="/api/imports/example">{{ locale.t('clifExample') }}</a>
+  </div>
+</div>
+<section class="panel">
+  <p>{{ locale.t('clifDescription') }}</p>
+  <small>{{ locale.t('clifExampleNote') }}</small>
+  <div class="upload">
+    <label>{{ locale.t('clifChoose') }}
+      <input #upload type="file" accept=".json,application/json" [disabled]="state.busy()" (change)="choose(upload.files?.item(0) ?? null)">
+    </label>
+    <button mat-flat-button [disabled]="!selected || state.busy()" (click)="preview()">{{ locale.t('clifView') }}</button>
+    @if (selected) {
+      <button mat-button [disabled]="state.busy()" (click)="upload.value=''; choose(null)">{{ locale.t('clifClear') }}</button>
+    }
+  </div>
+  <p class="notice">{{ locale.t('clifNotice') }}</p>
+  @if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+</section>
+@if (report(); as p) {
+  <section class="panel">
+    <h2>{{ locale.t('clifReview') }} · {{ selected?.name }}</h2>
+    @if (p.business; as b) { <p>{{ b.name }} {{ b.form }} · OIB {{ b.oib }}</p> }
+    <small>SHA-256 · {{ p.digest }}</small>
+    <div class="metrics">
+      <div class="metric">{{ locale.t('clifNew') }} <strong>{{ p.added }}</strong></div>
+      <div class="metric">{{ locale.t('clifDup') }} <strong>{{ p.duplicates }}</strong></div>
+      <div class="metric">{{ locale.t('clifErrors') }} <strong>{{ p.errors.length }}</strong></div>
+    </div>
+    @if (p.errors.length) {
+      <div class="error" role="alert">
+        <strong>{{ locale.t('clifInvalid') }}</strong>
+        <ul class="problems">
+          @for (issue of p.errors; track $index) { <li><code>{{ issue.path }}</code> · {{ locale.error(issue.code) }}</li> }
+        </ul>
+      </div>
+    } @else if (p.totals.length) {
+      <h3>{{ locale.t('clifSum') }}</h3>
+      @for (total of p.totals; track $index) {
+        <p>{{ locale.t(groups[total.section]) }} · <strong class="money">{{ total.amount }} {{ total.currency }}</strong></p>
+      }
+      <small>{{ locale.t('clifTotalsHint') }}</small>
+    }
+    @if (p.rows.length) {
+      <div class="summary">
+        <h3>{{ locale.t('clifRows') }} · {{ rows().length }}</h3>
+        <select [attr.aria-label]="locale.t('status')" [ngModel]="filter()" (ngModelChange)="filter.set($event); page.set(0)">
+          <option value="">{{ locale.t('clifAll') }}</option>
+          @for (status of statuses(); track status) { <option [value]="status">{{ locale.t(labels[status]) }}</option> }
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('clifRecord') }}</th><th scope="col">{{ locale.t('clifSource') }}</th>
+            <th scope="col" class="numeric">{{ locale.t('clifAmount') }}</th><th scope="col">{{ locale.t('status') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (row of visible(); track row) {
+              @let d = row.data;
+              <tr>
+                <td>
+                  <small>{{ locale.t(groups[row.section]) }} · {{ row.section }}[{{ row.position }}]</small>
+                  <strong>{{ d.number ?? d.name ?? d.invoiceNumber ?? d.transactionId ?? d.id ?? d.provider ?? d.account }}</strong>
+                  <small>{{ d.customer ?? d.supplier }} {{ d.issueDate ?? d.date }}</small>
+                  @if (d.uncertainFields) { <small class="flag">{{ d.uncertainFields.join(', ') }}</small> }
+                  <details><summary>{{ locale.t('clifDetails') }}</summary><pre>{{ d | json }}</pre></details>
+                </td>
+                <td>{{ d.sourceFile }}<small>{{ d.sourceLocation }}</small></td>
+                <td class="numeric money">{{ d.total ?? d.amount ?? d.eurPerUnit ?? '—' }} {{ d.currency }}</td>
+                <td [class.flag]="row.status==='conflict' || row.status==='invalid'">{{ locale.t(labels[row.status]) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (rows().length > pageSize) {
+        <div class="actions">
+          <button mat-button [disabled]="!page()" (click)="page.set(page()-1)">{{ locale.t('previous') }}</button>
+          <span>{{ page()+1 }}</span>
+          <button mat-button [disabled]="(page()+1)*pageSize >= rows().length" (click)="page.set(page()+1)">{{ locale.t('next') }}</button>
+        </div>
+      }
+    }
+    @if (saved(); as result) {
+      <p class="success" role="status">{{ locale.t('clifSaved') }} · {{ result.added }} · {{ locale.t('clifDup') }} · {{ result.duplicates }}</p>
+    } @else if (p.review && p.added) {
+      <label class="check"><input type="checkbox" [(ngModel)]="reviewed">{{ locale.t('clifReviewed') }}</label>
+      <button mat-flat-button [disabled]="!reviewed || state.busy()" (click)="confirm()">{{ locale.t('clifSave') }}</button>
+    } @else if (!p.errors.length) { <p class="notice" role="status">{{ locale.t('clifNothing') }}</p> }
+  </section>
+}
+<section class="panel">
+  <h2>{{ locale.t('clifHistory') }}</h2>
+  @for (entry of history(); track entry.id) {
+    <div class="history">
+      <div><strong>{{ entry.name }}</strong> · {{ locale.t('clifNew') }} {{ entry.added }} · {{ locale.t('clifDup') }} {{ entry.duplicates }}
+        <small>{{ entry.savedAt }} · {{ entry.actor }}</small>
+        <small>SHA-256 · {{ entry.digest }}</small>
+      </div>
+      @if (trade) { <a mat-stroked-button [routerLink]="['/imports',entry.id,'transfer']">{{ locale.t('hiTransfer') }}</a> }
+      <a [href]="'/api/imports/' + entry.id + '/original'">{{ locale.t('clifOriginal') }}</a>
+    </div>
+  } @empty { @if (!state.busy()) { <p class="muted">{{ locale.t('clifHistoryEmpty') }}</p> } }
+  @if (historyPage > 1 || history().length === 20) {
+    <div class="actions">
+      <button mat-button [disabled]="historyPage === 1 || state.busy()" (click)="load(historyPage-1)">{{ locale.t('previous') }}</button>
+      <button mat-button [disabled]="history().length < 20 || state.busy()" (click)="load(historyPage+1)">{{ locale.t('next') }}</button>
+    </div>
+  }
+</section>

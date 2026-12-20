@@ -6,6 +6,7 @@
   </p>
 }
 @if (data(); as invoice) {
+  @if (postedYear(); as year) { <app-limits [year]="year" [revision]="invoice" [compact]="true" /> }
   @let row = invoice.summary;
   @let isDraft = row.status === 'draft';
   <div class="page-head">

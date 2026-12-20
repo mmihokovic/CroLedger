@@ -1,0 +1,163 @@
+<ng-template #supply let-row>
+  <p>
+    @if (row.source.startsWith('ubl-')) {
+      <a routerLink="/domestic" [queryParams]="{invoice: row.source.slice(4)}">{{ row.number }} · UBL</a>
+    } @else if (row.source.startsWith('sale-')) {
+      <a routerLink="/domestic/sales" [queryParams]="{sale: row.source.slice(5)}">{{ row.number }} · F1</a>
+    } @else {
+      <strong>{{ row.number }}</strong> · {{ locale.t('limitsManual') }}
+    }
+    · {{ money(row.amountEur) }} {{ row.note }}
+  </p>
+</ng-template>
+@let v = view();
+@let facts = v.facts;
+@let dates = facts.schedule;
+@if (facts.active || v.version || (facts.flat && !compact() && !locked())) {
+  <div class="case">
+    @if (facts.active || v.version) {
+      <h3>{{ locale.t('caseTitle') }} · {{ facts.year }}</h3>
+      @if (v.acknowledged) { <small>{{ locale.t('caseSeen') }}</small> }
+    }
+    @for (t of v.tasks; track t.key) {
+      <div class="task" [class.late]="t.timing === 'late' || t.correction || lateFiling(t)" [class.done]="t.timing === 'filed' && !lateFiling(t)">
+        <strong>{{ locale.t(labels[t.key]) }}</strong>
+        @if (t.dates; as d) {
+          <p aria-live="polite"><strong>{{ locale.t(labels[t.timing]) }}</strong> · {{ locale.t(labels[t.stage]) }}</p>
+          <p>{{ locale.t(t.confirmedDue ? 'caseDeadline' : 'caseUnconfirmed') }} · <strong>{{ locale.date(t.confirmedDue ?? d.proposedDue) }}</strong></p>
+          <small>{{ locale.t('caseBasis') }} {{ locale.date(d.trigger) }} · {{ locale.t('caseEighth') }} {{ locale.date(d.eighthDay) }}
+            @if (t.confirmedDue) { · {{ locale.t('caseUnconfirmed') }} {{ locale.date(d.proposedDue) }} }
+          </small>
+          @if (lateFiling(t)) { <p>{{ locale.t('caseLateFiled') }}</p> }
+        } @else { <p>{{ locale.t('caseCancelled') }}</p> }
+        @if (t.correction) { <p><strong>{{ locale.t('caseCorrection') }}</strong></p> }
+        @else if (t.changed) { <p>{{ locale.t('caseChanged') }}</p> }
+      </div>
+    }
+    @if (!compact()) {
+      @if (facts.active || v.version) {
+        <a mat-stroked-button [routerLink]="['/taxes/conversion',facts.year]">{{ locale.t('cvTitle') }}</a>
+        <a mat-stroked-button [routerLink]="['/taxes/handover',facts.year]">{{ locale.t('hoPrepare') }}</a>
+        <details>
+          <summary>{{ locale.t('caseManage') }} · {{ v.version }}</summary>
+          <p>{{ locale.t('caseAckHelp') }}</p>
+          @if (locked()) { <p class="notice">{{ locale.t('caseLocked') }}</p> }
+          @if (facts.domestic && !complete()) { <p class="notice">{{ locale.t('caseCoverage') }}</p> }
+          @if (!facts.active) { <p>{{ locale.t('caseCancelled') }}</p> }
+          @else {
+            <h4>{{ locale.t('caseCheck') }}</h4>
+            <dl>
+              @if (dates.lostOn) { <div><dt>{{ locale.t('caseLoss') }}</dt><dd>{{ locale.date(dates.lostOn) }}</dd></div> }
+              @if (dates.vatFrom) { <div><dt>{{ locale.t(facts.registration ? 'caseActual' : 'caseVatFrom') }}</dt><dd>{{ locale.date(dates.vatFrom) }}</dd></div> }
+              @if (dates.booksFrom) { <div><dt>{{ locale.t('caseBooks') }}</dt><dd>{{ locale.date(dates.booksFrom) }}</dd></div> }
+              @if (dates.advancesFrom) { <div><dt>{{ locale.t('caseAdvances') }}</dt><dd>{{ locale.date(dates.advancesFrom) }}</dd></div> }
+              @if (dates.assessmentBy) { <div><dt>{{ locale.t('caseAssessment') }}</dt><dd>{{ locale.date(dates.assessmentBy) }}</dd></div> }
+            </dl>
+            @if (dates.lostOn && dates.lostOn === dates.booksFrom) { <p class="notice">{{ locale.t('caseFinal') }}</p> }
+            @if (facts.registration) { <p>{{ locale.t('caseActual') }} · {{ locale.date(facts.registration) }} · {{ facts.registrationEvidence }}</p> }
+            @for (c of [facts.receipts, facts.domestic]; track $index) {
+              @if (c) {
+                <h4>{{ locale.t($index === 0 ? 'limitsReceipt' : 'limitsVat') }} · {{ locale.date(c.date) }}</h4>
+                <p>{{ locale.t('limitsBefore') }} {{ money(c.beforeEur) }} · {{ locale.t('limitsOn') }} {{ money(c.changeEur) }}</p>
+                <p>{{ locale.t('caseAfter') }} <strong>{{ money(c.afterEur) }}</strong> / {{ money(c.limitEur) }} · {{ locale.t('limitsOver') }} {{ money(c.excessEur) }}</p>
+              }
+            }
+            @for (p of facts.payments; track p.id) {
+              <p>@if (p.invoiceId) { <a [routerLink]="['/invoices',p.invoiceId]">{{ p.number }}</a> }
+                @else { <strong>{{ p.number }}</strong> }
+                · {{ p.reference }} · {{ locale.money(p.amount,p.currency) }}
+                @if (p.currency !== 'EUR') { × {{ p.euroPerUnit }} = {{ money(p.euroAmount) }} · {{ locale.date(p.rateDate) }} · {{ p.rateEvidence }} }
+              </p>
+            }
+            @for (s of facts.supplies; track s.source) {
+              <ng-container *ngTemplateOutlet="supply; context: { $implicit: s }" />
+            }
+            @if (facts.supplyEvidence) { <p>{{ facts.supplyEvidence }}</p> }
+            <p>{{ locale.t('caseWorking') }}</p>
+            <div class="actions">
+              <a href="https://porezna-uprava.gov.hr/Propisi/Propis/pravilnik-o-pausalnom-oporezivanju-samostalnih-djelatnosti-redakcijski-procisceni-tekst/5" target="_blank" rel="noopener noreferrer">{{ locale.t('caseLaw') }}</a>
+              <a href="https://narodne-novine.nn.hr/clanci/sluzbeni/2025_01_16_152.html" target="_blank" rel="noopener noreferrer">{{ locale.t('caseVatLaw') }}</a>
+              <a href="https://narodne-novine.nn.hr/clanci/sluzbeni/2009_04_47_1065.html" target="_blank" rel="noopener noreferrer">{{ locale.t('caseDatesLaw') }}</a>
+            </div>
+          }
+          @if (!locked() && !editing()) {
+            <div class="actions">
+              @if (facts.active && !v.acknowledged) {
+                <button mat-button type="button" (click)="begin('acknowledge')">{{ locale.t('caseAck') }}</button>
+              }
+              @for (t of v.tasks; track t.key) {
+                @let action = t.dates ? next[t.stage] : 'resolve';
+                @if (action) {
+                  <button mat-stroked-button type="button" (click)="begin(action,t)">{{ t.key === 'rpo' ? 'RPO' : 'P-PDV' }} · {{ locale.t(actions[action]) }}</button>
+                }
+                @if (t.stage !== 'open') {
+                  <button mat-button type="button" (click)="begin('amend',t)">{{ t.key === 'rpo' ? 'RPO' : 'P-PDV' }} · {{ locale.t('caseAmend') }}</button>
+                }
+              }
+            </div>
+          }
+          @if (v.history.length) {
+            <details>
+              <summary>{{ locale.t('caseHistory') }} · {{ v.history.length }}</summary>
+              @for (h of v.history; track h.version) {
+                <div class="audit">
+                  <strong>#{{ h.version }} · {{ locale.date(h.on) }} · @if (h.task !== 'case') { {{ locale.t(labels[h.task]) }} · } {{ locale.t(labels[h.action]) }}</strong>
+                  <p>{{ h.evidence }} @if (h.confirmedDue) { · {{ locale.t('caseDeadline') }} {{ locale.date(h.confirmedDue) }} }</p>
+                  <small>{{ h.actor }} · {{ h.savedAt }} · {{ h.facts.rules }}</small>
+                  <details>
+                    <summary>{{ locale.t('limitsSource') }}</summary>
+                    @for (c of [h.facts.receipts,h.facts.domestic]; track $index) {
+                      @if (c) { <p>{{ locale.t($index === 0 ? 'limitsReceipt' : 'limitsVat') }} · {{ locale.date(c.date) }} · {{ money(c.beforeEur) }} → {{ money(c.afterEur) }}</p> }
+                    }
+                    @for (p of h.facts.payments; track p.id) {
+                      <p>@if (p.invoiceId) { <a [routerLink]="['/invoices',p.invoiceId]">{{ p.number }}</a> }
+                        @else { <strong>{{ p.number }}</strong> }
+                        · {{ p.reference }} · {{ money(p.euroAmount) }} · {{ p.euroPerUnit }} {{ p.rateEvidence }}</p>
+                    }
+                    @for (s of h.facts.supplies; track s.source) {
+                      <ng-container *ngTemplateOutlet="supply; context: { $implicit: s }" />
+                    }
+                    <small>{{ h.source }}</small>
+                  </details>
+                </div>
+              }
+            </details>
+          }
+        </details>
+      }
+      @if (!locked() && !editing() && (facts.flat || facts.registration)) {
+        <button mat-button type="button" (click)="begin(facts.registration ? 'remove' : 'register')">{{ locale.t(facts.registration ? 'caseRemove' : 'caseRecord') }}</button>
+      }
+      @if (editing(); as e) {
+        @if (e.action !== 'acknowledge') {
+          <form #form="ngForm" (ngSubmit)="save()">
+            <h4>@if (e.task !== 'case') { {{ locale.t(labels[e.task]) }} · } {{ locale.t(actions[e.action]) }}</h4>
+            @if (e.action === 'amend') { <p>{{ locale.t('caseAmendHelp') }}</p> }
+            @if (e.action === 'register') { <p>{{ locale.t('caseRegisterHelp') }}</p> }
+            <div class="form-grid">
+              <label>{{ locale.t('caseDate') }}
+                <input type="date" name="caseOn" required [min]="e.earliest" [max]="e.action === 'register' && facts.year < +today().slice(0,4) ? facts.year+'-12-31' : today()" [(ngModel)]="e.on">
+              </label>
+              @if (e.action === 'review') {
+                <label>{{ locale.t('caseDeadline') }}
+                  <input type="date" name="confirmedDue" required [min]="e.earliest" [(ngModel)]="e.confirmedDue">
+                </label>
+              }
+              <label>{{ locale.t('caseEvidence') }}
+                <input type="text" name="caseEvidence" required maxlength="500" [(ngModel)]="e.evidence">
+              </label>
+            </div>
+            <div class="actions">
+              <button mat-flat-button type="submit" [disabled]="state.busy() || form.invalid || !e.evidence.trim()">{{ locale.t('save') }}</button>
+              <button mat-button type="button" [disabled]="state.busy()" (click)="editing.set(null); state.error.set(null)">{{ locale.t('cancel') }}</button>
+            </div>
+          </form>
+        }
+      }
+      @if (state.error(); as code) {
+        <p role="alert" class="error">{{ locale.error(code) }} <button mat-button type="button" (click)="editing.set(null); state.error.set(null); updated.emit()">{{ locale.t('retry') }}</button></p>
+      }
+      @if (saved()) { <p class="success" role="status">{{ locale.t('caseSaved') }}</p> }
+    }
+  </div>
+}

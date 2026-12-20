@@ -40,6 +40,16 @@ export interface Taxpayer {
   paymentTermsDays: number;
   form: TaxpayerForm;
   company: CompanyProfile | null;
+  gbpBank?: GbpBankDetails | null;
+}
+
+export interface GbpBankDetails {
+  beneficiary: string;
+  sortCode: string | null;
+  accountNumber: string | null;
+  iban: string | null;
+  bic: string | null;
+  correspondentBic: string | null;
 }
 
 export interface CompanyProfile {
@@ -89,6 +99,7 @@ export interface Draft {
   exchangeRate: InvoiceExchangeRate | null;
   accountingRate?: InvoiceExchangeRate | null;
   vatVerification?: string | null;
+  gbpPaymentRoute?: 'local' | 'swift' | null;
   legalNote: string | null;
   lines: Line[];
 }
@@ -110,6 +121,15 @@ export interface InvoiceSummary {
   paid: string;
   issueDate: string | null;
   dueDate: string | null;
+}
+
+export interface FlatRateTaxPayment {
+  id: string;
+  paidOn: string;
+  amountEur: string;
+  pkkReference: string;
+  bankReference: string | null;
+  correction: { reason: string } | null;
 }
 
 export interface InvoiceView {
@@ -150,18 +170,12 @@ export interface Payment extends PaymentInput {
   euroAmount: string;
   euroPerUnit: string;
   treatment: Treatment;
+  reversal: { reference: string; reason: string } | null;
 }
 
 export interface DashboardData {
   balances: { currency: Currency; outstanding: string }[];
   recentPayments: Payment[];
-}
-
-export interface AnnualReceipts {
-  year: number;
-  recordedTurnoverEur: string;
-  thresholdEur: string | null;
-  payments: Payment[];
 }
 
 export interface Page<T> { items: T[]; pageNumber: number; pageSize: number; total: number; }

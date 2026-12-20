@@ -1,0 +1,214 @@
+<div class="page-head">
+  <h1>{{ locale.t('contributionsTitle') }}</h1>
+  <a mat-stroked-button routerLink="/taxes">{{ locale.t('taxes') }}</a>
+</div>
+
+<section class="panel">
+  <form class="filters" (ngSubmit)="load()">
+    <label>{{ locale.t('year') }}
+      <select name="year" [disabled]="state.busy() || !!editor()" [(ngModel)]="year">
+        @for (option of years; track option) { <option [ngValue]="option">{{ option }}</option> }
+      </select>
+    </label>
+    <button mat-stroked-button type="submit" [disabled]="state.busy() || !!editor()">{{ locale.t('apply') }}</button>
+  </form>
+  @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+  @if (data(); as view) {
+    <p class="muted">{{ locale.t('contributionsHelp') }}</p>
+    <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+    @if (view.year === 2027 && (view.profile.demoDefault || view.expected.length)) {
+      <p class="notice">{{ locale.t('tradeOrder') }}</p>
+      <p>{{ locale.t('tradeSource') }} · <strong>{{ locale.t(sources[view.basis.source]) }}</strong>
+        @if (view.basis.evidence) { · {{ view.basis.evidence }} }
+        @if (view.basis.source === 'review') {
+          <a routerLink="/taxes/settlement" [queryParams]="{ year: 2026 }">{{ locale.t('posdSettlement') }}</a>
+        }
+      </p>
+      @if (view.basis.receiptsEur !== null) {
+        <p>{{ locale.t('tradeReceipts') }} · {{ locale.money(view.basis.receiptsEur, 'EUR') }}</p>
+      }
+      @if (view.basis.averageEur && view.fullMonthBasisEur) {
+        <p>{{ locale.t('tradeAverage') }} × {{ locale.t('tradeFactor') }} ·
+          {{ locale.money(view.basis.averageEur, 'EUR') }} × {{ view.basis.coefficient }} =
+          <strong>{{ locale.money(view.fullMonthBasisEur, 'EUR') }}</strong></p>
+      }
+    }
+    @if (!view.profile.demoDefault && !editor()) {
+      @if (view.expected.length) {
+        <h2>{{ locale.t('tradeExpected') }}</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>{{ locale.t('contributionPeriodLabel') }}</th><th>{{ locale.t('tradeDays') }}</th>
+              <th>{{ locale.t('contributionBasis') }}</th><th>{{ locale.t('status') }}</th><th></th>
+            </tr></thead>
+            <tbody>
+              @for (row of view.expected; track row.month) {
+                <tr>
+                  <th scope="row">{{ periodName(row.month, view.year) }}</th>
+                  <td>{{ row.days ?? '—' }}</td>
+                  <td>{{ row.basisEur ? locale.money(row.basisEur, 'EUR') : '—' }}</td>
+                  <td>{{ locale.t(row.recorded ? 'tradeRecorded' : 'tradePending') }}</td>
+                  <td><button type="button" mat-stroked-button (click)="begin(view, row.month)">{{ locale.t('open') }}</button></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else { <p class="notice">{{ locale.t('tradeInsurance') }}</p> }
+    }
+    @if (view.profile.demoDefault) {
+    <form class="filters" (ngSubmit)="begin(view, period || null)">
+      <label>{{ locale.t('contributionPeriodLabel') }}
+        <select name="newPeriod" [disabled]="state.busy() || !!editor()" [(ngModel)]="period">
+          @for (month of months; track month) { <option [ngValue]="month">{{ periodName(month, view.year) }}</option> }
+          <option [ngValue]="0">{{ locale.t('contributionAnnual') }}</option>
+        </select>
+      </label>
+      <button mat-flat-button type="submit" [disabled]="state.busy() || !!editor()">{{ locale.t('contributionOpenPeriod') }}</button>
+    </form>
+    }
+
+    @if (editor(); as entry) {
+      @let facts = entry.facts;
+      <section class="book-fields contribution-form">
+        <h2 tabindex="-1" #editorHeading>{{ periodName(facts.calculation.month, view.year) }}</h2>
+        <p>{{ locale.t(facts.calculation.insurance === 'mainActivity' ? 'contributionMain' : 'contributionOther') }}</p>
+        <form #periodForm="ngForm" (ngSubmit)="save(view.year, entry)">
+          <div class="form-grid">
+            <label>{{ locale.t('contributionPillars') }}
+              <select name="pension" required [ngModel]="facts.calculation.pension" (ngModelChange)="setPension(facts, $event)">
+                <option value="">{{ locale.t('unknown') }}</option>
+                <option value="firstOnly">{{ locale.t('contributionFirstOnly') }}</option>
+                <option value="firstAndSecond">{{ locale.t('contributionBoth') }}</option>
+              </select>
+            </label>
+            <label>{{ locale.t('contributionBasis') }}
+              <input name="basisEur" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required
+                [(ngModel)]="facts.calculation.basisEur" (ngModelChange)="estimate.set(null)">
+            </label>
+          </div>
+          <div class="actions receipt-form">
+            <button mat-stroked-button type="button" [disabled]="!facts.calculation.pension || !facts.calculation.basisEur || state.busy()"
+              (click)="calculate(view.year, facts.calculation)">{{ locale.t('contributionCalculate') }}</button>
+          </div>
+          @if (estimate(); as proposal) {
+            <p role="status">{{ locale.t('contributionEstimate') }} <strong>{{ locale.money(proposal.amounts.total, 'EUR') }}</strong></p>
+            <dl class="amounts">
+              @for (component of components; track component.key) {
+                <div><dt>{{ locale.t(component.label) }}</dt><dd>{{ locale.money(proposal.amounts[component.key], 'EUR') }}</dd></div>
+              }
+            </dl>
+            <p class="muted">{{ proposal.rules }}</p>
+            <button mat-stroked-button type="button" (click)="copyEstimate(facts, proposal)">{{ locale.t('contributionCopyEstimate') }}</button>
+          }
+          <fieldset>
+            <legend>{{ locale.t('contributionAssessmentLabel') }}</legend>
+            <div class="form-grid">
+              <label>{{ locale.t('advanceDueOn') }} <input name="dueOn" type="date" required [(ngModel)]="facts.dueOn"></label>
+              <label>{{ locale.t('advanceEvidence') }}
+                <input name="evidence" required maxlength="250" [(ngModel)]="facts.evidence">
+              </label>
+              @for (component of components; track component.key) {
+                <label>{{ locale.t(component.label) }}
+                  <input [name]="'assessed-' + component.key" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required
+                    [(ngModel)]="facts.assessed[component.key]" [readOnly]="component.key === 'pensionSecond' && facts.calculation.pension === 'firstOnly'">
+                </label>
+              }
+            </div>
+          </fieldset>
+          <label class="check">
+            <input type="checkbox" name="includeSettlement" [ngModel]="!!facts.settlement" (ngModelChange)="includeSettlement(facts, $event)">
+            {{ locale.t('contributionAddPkk') }}
+          </label>
+          @if (facts.settlement; as settlement) {
+            <fieldset>
+              <legend>{{ locale.t('contributionPaid') }}</legend>
+              <div class="form-grid">
+                <label>{{ locale.t('contributionAsOf') }}
+                  <input name="pkkAsOf" type="date" [max]="today" required [(ngModel)]="settlement.asOf">
+                </label>
+                <label>{{ locale.t('contributionPkkLabel') }}
+                  <input name="pkkReference" required maxlength="250" [(ngModel)]="settlement.reference">
+                </label>
+                @for (component of components; track component.key) {
+                  <label>{{ locale.t(component.label) }}
+                    <input [name]="'paid-' + component.key" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" required
+                      [(ngModel)]="settlement.paid[component.key]" [readOnly]="component.key === 'pensionSecond' && facts.calculation.pension === 'firstOnly'">
+                  </label>
+                }
+              </div>
+            </fieldset>
+          }
+          <div class="actions receipt-form">
+            <button mat-flat-button type="submit" [disabled]="periodForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+            <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="cancel()">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      </section>
+    }
+
+    <h2>{{ locale.t('contributionRecords') }} · {{ view.year }}</h2>
+    @if (versions().length) {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('contributionPeriodLabel') }}</th>
+            <th scope="col">{{ locale.t('advanceDueOn') }}</th>
+            <th scope="col">{{ locale.t('advanceAssessed') }}</th>
+            <th scope="col">{{ locale.t('contributionPaid') }}</th>
+            <th scope="col">{{ locale.t('advanceBalance') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (group of versions(); track group[0].facts.calculation.month) {
+              @let saved = group[0];
+              <tr>
+                <th scope="row">
+                  {{ periodName(saved.facts.calculation.month, view.year) }}<br>
+                  <button mat-stroked-button type="button" [disabled]="state.busy() || !!editor()"
+                    (click)="begin(view, saved.facts.calculation.month)">{{ locale.t('edit') }}</button>
+                  @if (group.length > 1) {
+                    <details>
+                      <summary>{{ locale.t('contributionHistory') }}</summary>
+                      @for (prior of group.slice(1); track prior.id) {
+                        <p>
+                          {{ locale.date(prior.recordedAt.slice(0, 10)) }}
+                          · {{ prior.facts.evidence }}
+                          · {{ locale.money(prior.facts.assessed.total, 'EUR') }}
+                          @if (prior.facts.settlement; as oldPkk) {
+                            <br>{{ oldPkk.reference }} · {{ locale.money(oldPkk.paid.total, 'EUR') }}
+                          }
+                        </p>
+                      }
+                    </details>
+                  }
+                </th>
+                <td>{{ locale.date(saved.facts.dueOn) }}<br><small>{{ saved.facts.evidence }}</small></td>
+                <td><ng-container [ngTemplateOutlet]="amountBlock" [ngTemplateOutletContext]="{ values: saved.facts.assessed }"></ng-container></td>
+                <td>
+                  @if (saved.facts.settlement; as pkk) {
+                    <ng-container [ngTemplateOutlet]="amountBlock" [ngTemplateOutletContext]="{ values: pkk.paid }"></ng-container>
+                    <small>{{ locale.date(pkk.asOf) }} · {{ pkk.reference }}</small>
+                  } @else { {{ locale.t('contributionUnreconciled') }} }
+                </td>
+                <td>
+                  @if (saved.balance; as balance) {
+                    <ng-container [ngTemplateOutlet]="amountBlock" [ngTemplateOutletContext]="{ values: balance }"></ng-container>
+                  } @else { — }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="muted">{{ locale.t('contributionEmpty') }}</p> }
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+</section>
+
+<ng-template #amountBlock let-values="values">
+  <dl class="amounts">
+    @for (component of components; track component.key) {
+      <div><dt>{{ locale.t(component.label) }}</dt><dd>{{ locale.money(values[component.key], 'EUR') }}</dd></div>
+    }
+  </dl>
+</ng-template>

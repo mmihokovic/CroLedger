@@ -3,6 +3,8 @@ namespace CroLedger.Domain;
 public enum InvoiceAudience { Business, Consumer, PublicProcurement }
 public enum InvoicePaymentMethod { Transfer, Cash, Card }
 public enum FiscalRoute { Ordinary, ElectronicInvoice, PublicProcurement, ConsumerFiscalisation, Article39Receipt }
+public enum FiscalChannel { External, Intermediary, OwnAccessPoint }
+public enum ElectronicKind { Invoice, Advance, Credit, Final }
 public enum FiscalAction { Exchange, IssueFiscalisation, ReceiptFiscalisation, Collection, Rejection }
 
 public static class Fiscalisation
@@ -13,6 +15,9 @@ public static class Fiscalisation
     public static FiscalRoute Classify(DateOnly date, VatStatus vatStatus, OpenItemKind direction, InvoiceAudience audience,
         bool domestic, InvoicePaymentMethod payment, bool article39)
     {
+        if (date == default || !Enum.IsDefined(direction) || !Enum.IsDefined(audience) || !Enum.IsDefined(payment) ||
+            !Enum.IsDefined(vatStatus) || (direction == OpenItemKind.Payable && audience == InvoiceAudience.Consumer))
+            throw new RuleViolation("electronicInvoiceFields");
         if (article39 && (!domestic || date < FirstStage || audience != InvoiceAudience.Business ||
             direction != OpenItemKind.Receivable || payment == InvoicePaymentMethod.Transfer))
             throw new RuleViolation("article39Conditions");
@@ -35,11 +40,14 @@ public static class Fiscalisation
 
     public static DateOnly ReportingDeadline(DateOnly eventDate) => new DateOnly(eventDate.Year, eventDate.Month, 20).AddMonths(1);
 
-    public static DateOnly ReceiptDeadline(DateOnly receiptDate)
+    public static DateOnly ReceiptDeadline(DateOnly receiptDate) => WorkingDaysAfter(receiptDate, 5);
+    public static DateOnly ReconnectDeadline(DateOnly interruptedOn) => WorkingDaysAfter(interruptedOn, 2);
+
+    private static DateOnly WorkingDaysAfter(DateOnly receiptDate, int count)
     {
         var easter = Easter(receiptDate.Year);
         var date = receiptDate;
-        for (var days = 0; days < 5;)
+        for (var days = 0; days < count;)
         {
             date = date.AddDays(1);
             if (date.Year != easter.Year)
@@ -49,6 +57,9 @@ public static class Fiscalisation
         }
         return date;
     }
+
+    internal static bool OfficeClosed(DateOnly date) =>
+        date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday || PublicHoliday(date, Easter(date.Year));
 
     private static bool PublicHoliday(DateOnly day, DateOnly easter) => (day.Month, day.Day) is
         (1, 1) or (1, 6) or (5, 1) or (5, 30) or (6, 22) or (8, 5) or (8, 15) or (11, 1) or (11, 18) or (12, 25) or (12, 26)

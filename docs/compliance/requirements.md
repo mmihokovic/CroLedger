@@ -2,7 +2,7 @@
 
 ## Accounting coverage
 
-CroLedger aims to support the complete accounting workflow for Croatian small businesses. Select the legal form and applicable tax profile explicitly when opening books. Keep one taxpayer per installation.
+CroLedger aims to support the complete accounting workflow for Croatian small businesses. Select the legal form and applicable tax profile explicitly when opening books. Keep one legal taxpayer and OIB per accounting boundary.
 
 | ID | Requirement |
 | --- | --- |
@@ -10,15 +10,29 @@ CroLedger aims to support the complete accounting workflow for Croatian small bu
 | CL-02 | Support other small sole traders with income and expense records, bank and cash reconciliation, VAT and reporting appropriate to their actual tax basis and registrations. Version obligations and books by effective period. |
 | CL-03 | Support j.d.o.o. and small d.o.o. with double-entry books from opening balances through annual close, including invoicing, fiscalisation, bank, VAT, payroll, assets, inventory, corporate tax and statutory reporting. Apply the appropriate capital and reserve rules for each company form. [Company workstream](../requirements/jdoo.md) |
 
+## Tax management
+
+Track obligations from effective-dated tax profiles through ledger reconciliation, reviewed calculations, form preparation, external acknowledgement and settlement. The tax workstream specifies the PO-SD, VAT, sole-trader income, company and payroll tracks. [Tax requirements](../requirements/tax.md) · [Tax roadmap](../roadmap.md#croatian-tax-management)
+
+## Deployment profiles
+
+CroLedger Community is the same AGPL-3.0-only application deployed independently, with one taxpayer per installation. The customer manages authentication, upgrades and data without a subscription. Running Community in the taxpayer's own Azure subscription is a planned Bring Your Own Cloud option. CroLedger Cloud is a planned operator-managed service with paid hosting, maintenance and support. Each legal taxpayer has independent books, credentials and authorisations on the shared platform. [Cloud requirements](../requirements/cloud.md) · [Roadmap](../roadmap.md)
+
+## ChatGPT and document integrations
+
+Plan authorised CroLedger tools in the normal ChatGPT conversation, starting with scoped reads, supported reports and reversible drafts. Add a common Document Inbox for selected uploads and permitted Google Drive and Gmail evidence. Keep originals and provenance separate from extracted facts and proposals. Require CroLedger review for consequential actions. The integration register contains stable requirements, the deferred Microsoft 365 backlog and acceptance tests. [Integration requirements](../requirements/integrations.md) · [Integration roadmap](../roadmap.md#chatgpt-and-document-integrations)
+
 ## Optional AI assistance
+
+The in-app assistant and document extraction use a separate provider grant and billing model from ChatGPT access to CroLedger's MCP tools.
 
 | ID | Requirement |
 | --- | --- |
-| CL-AI-01 | Provide an optional in-app assistant for eligible ChatGPT Plus users. Use the official Sign in with ChatGPT integration to check availability for the connected account and to obtain separate consent to use its ChatGPT allowance. Confirm the integration's review, eligibility and limits for the self-hosted web app before release. [OpenAI sign-in guide](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt) · [ChatGPT plan usage in participating apps](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) |
-| CL-AI-02 | Help users navigate workflows, understand workpapers and draft text for review. Send only context the user elects to share and can access in CroLedger. Keep accounting calculations and statutory operations in the regular application workflows, with operator confirmation for any proposed posting or submission. |
-| CL-AI-03 | Show the assistant's connection and usage status and allow the user to disconnect it. The accounting workflows must remain usable without AI. Exercise eligible, ineligible, declined, revoked and exhausted allowance cases before release. Standard API usage has separate billing. [OpenAI billing documentation](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) |
+| CL-AI-01 | Plan an optional in-app assistant for eligible ChatGPT Plus users. Use official Sign in with ChatGPT where supported for the deployment. Confirm app participation, account eligibility, limits and separate consent to use the connected person's allowance for Community and Cloud. Keep connected accounts individual and standard API billing separate. [OpenAI sign-in guide](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt) · [ChatGPT plan usage in participating apps](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites) |
+| CL-AI-02 | Help users navigate workflows, understand workpapers, extract selected document facts and draft proposals for review. Send minimal context authorised by the user and isolate AI tokens and history by user and tenant. Use deterministic CroLedger rules for validation and calculations. Confirm any proposed posting or submission in the authenticated application. |
+| CL-AI-03 | Show connection and usage status, separate charges and disconnect controls. Keep the full manual workflow available. Exercise eligible, ineligible, declined, revoked and exhausted allowance cases. Require separate consent before switching to a paid provider path. [OpenAI billing documentation](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) |
 
-The assistant is planned. The [implementation status](../implementation-status.md) records available accounting features.
+The assistant is planned. CL-AI-04 and CL-AI-05 cover configured API and local provider paths, processing terms and budget controls. [Integration requirements](../requirements/integrations.md#in-app-ai-and-document-inbox) · [Implementation status](../implementation-status.md)
 
 ## Compliance
 
@@ -27,12 +41,12 @@ Reviewed on 4 December 2026. See the [source register](sources.md) for official 
 | Requirement | First slice | Verification |
 | --- | --- | --- |
 | The domestic eInvoice definition depends on the parties' Croatian establishment and the transaction's Croatian VAT scope, including exemptions. | Porezna allows ordinary invoice exchange on EU and wider markets. The ordinary issuance gate requires a confirmed general-rule B2B service, a receiving establishment outside Croatia, confirmed outside scope of Croatian VAT and an issuer outside the VAT register. | `InvoiceEligibility.Classify` and the API issuance gate. |
-| Taxpayers outside the VAT register receive and fiscalise qualifying domestic eInvoices from 1 January 2026 and issue and fiscalise qualifying domestic eInvoices from 1 January 2027. | Domestic structured documents and service adapters are pending phases B and C. | Validate official fixtures and conformity scenarios in phases B and C. |
-| Consumer invoices have a separate fiscalisation regime. | The issuance gate rejects consumer drafts with an F1-specific message. | `CrossBorderInvoices` tests the consumer classification. |
+| Taxpayers outside the VAT register receive and fiscalise qualifying domestic eInvoices from 1 January 2026 and issue and fiscalise qualifying domestic eInvoices from 1 January 2027. | Domestic trade routing uses the confirmed period at issue or receipt. Both trade and company workflows support local UBL preparation and archiving. Live service adapters remain in phase C. | Pinned UBL fixtures and validators, plus applicable authorised channel tests. |
+| Consumer invoices have a separate fiscalisation regime. | The ordinary issuance gate rejects consumer drafts. Trades archive externally issued F1 PDFs, verify identifiers and numbering and track reconnection evidence. | `CrossBorderInvoices` and `TradeFiscalRoutesDocumentsReceiptsAndRetries`. Live F1 remains open. |
 | VAT Act Arts. 17, 77–79 and 90.h apply to the supported cross-border cases. | EU reverse-charge issuance checks both VAT IDs and prints the mandatory wording. Croatian VAT ID assignment is recorded separately from VAT-register status. Outside the EU VAT territory the operator selects the confirmed treatment, identifies the buyer and supplies transaction wording. | EU and non-EU cases in `CrossBorderInvoices` and the ordinary PDF workflow. |
 | VAT Act Art. 81 and VAT Regulation Art. 157(4) require a EUR total. | GBP and USD can be the agreed invoice currency. The PDF also records a EUR equivalent computed from the operator's invoice rate, effective date and source. | Invoice issuance, PDF and credit workflows. |
-| KPR tracks amounts actually received. | Record linked bank receipts and calculate year-specific tracked turnover from the receipts the operator includes. Record manual conversion evidence with the original amount, rate, effective date and EUR value. | Independent receipts, complete KPR coverage and automated rate acquisition are pending. |
-| Direct exchange, issuance and receipt fiscalisation, and eReporting require separate processing and evidence. Direct access points require Article 63 conformity testing. | Phase C and the taxpayer's conformity testing remain pending. | Map the official portal scenarios and record separate test evidence before activation. |
+| KPR tracks amounts actually received. | Use linked bank receipts and standalone cash or non-cash receipts with source references and EUR conversion evidence. The turnover book aggregates included records by receipt date and retains dated evidence of posting corrections. | Verify daily and annual totals, linked invoice balances, duplicate prevention, KPR CSV and PO-SD reconciliation. Extend to separate books for multiple business units and separately classified refund cases. [KPR workflow](../requirements/tax.md#turnover-book-in-croledger) |
+| Direct exchange, issuance and receipt fiscalisation, and eReporting require separate processing and evidence. Community's own-use access point requires the applicable Article 63 conformity. Initial Cloud live integration requires a verified certified intermediary and taxpayer grants. | Local AS4 proof and manual evidence workflows are available. Live services and official conformity remain pending. | Verify approved scopes, credentials, contracts and separate channel evidence before activation. [Conformity runbook](conformity-testing.md) |
 
 Year and series determine the prototype's internal ordinary invoice numbering. This convention has been chosen for the first slice. Confirm the taxpayer's numbering and document requirements before using the software for business records.
 

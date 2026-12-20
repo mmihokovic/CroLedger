@@ -1,13 +1,18 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { Api, decimalInput, INVOICE_CURRENCIES, RequestState, Taxpayer, TaxpayerForm } from './api';
+import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Taxpayer, TaxpayerForm } from './api';
 import { Locale } from './locale';
 
 @Component({
-  imports: [FormsModule, MatButtonModule],
+  imports: [FormsModule, MatButtonModule, RouterLink],
   template: `
-    <div class="page-head"><h1>{{ locale.t('settings') }}</h1></div>
+    <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
+      @if (api.session()?.form === 'obrt' && api.session()?.isAdmin && details()?.oib) {
+        <a mat-stroked-button routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+      }
+    </div>
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {
@@ -36,8 +41,12 @@ import { Locale } from './locale';
               </select>
             </label>
             <label>{{ locale.t('email') }}<input type="email" name="email" required email maxlength="150" [(ngModel)]="taxpayer.email"></label>
-            <label>{{ locale.t('iban') }}<input name="iban" required maxlength="26" [(ngModel)]="taxpayer.iban"></label>
-            <label>{{ locale.t('bic') }}<input name="bic" required maxlength="13" [(ngModel)]="taxpayer.bic"></label>
+            <label>{{ locale.t('iban') }}
+              <input name="iban" [required]="taxpayer.form === 'jdoo' || !!taxpayer.bic" maxlength="26" [(ngModel)]="taxpayer.iban">
+            </label>
+            <label>{{ locale.t('bic') }}
+              <input name="bic" [required]="taxpayer.form === 'jdoo' || !!taxpayer.iban" maxlength="13" [(ngModel)]="taxpayer.bic">
+            </label>
             <label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series"></label>
             <label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber"></label>
             <label>{{ locale.t('currency') }}
@@ -51,6 +60,30 @@ import { Locale } from './locale';
             <label>{{ locale.t('paymentTerms') }}
               <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="taxpayer.paymentTermsDays">
             </label>
+            <section class="book-fields wide">
+              <h3>{{ locale.t('gbpPaymentDetails') }}</h3>
+              <p class="muted">{{ locale.t('gbpPaymentHelp') }}</p>
+              <div class="form-grid">
+                <label class="wide">{{ locale.t('gbpBeneficiary') }}
+                  <input name="gbpBeneficiary" maxlength="150" [(ngModel)]="gbpBank.beneficiary">
+                </label>
+                <label>{{ locale.t('gbpSortCode') }}
+                  <input name="gbpSortCode" maxlength="12" [(ngModel)]="gbpBank.sortCode">
+                </label>
+                <label>{{ locale.t('gbpAccountNumber') }}
+                  <input name="gbpAccountNumber" maxlength="8" inputmode="numeric" [(ngModel)]="gbpBank.accountNumber">
+                </label>
+                <label>{{ locale.t('gbpIban') }}
+                  <input name="gbpIban" maxlength="42" [(ngModel)]="gbpBank.iban">
+                </label>
+                <label>{{ locale.t('gbpBic') }}
+                  <input name="gbpBic" maxlength="13" [(ngModel)]="gbpBank.bic">
+                </label>
+                <label>{{ locale.t('gbpCorrespondent') }}
+                  <input name="gbpCorrespondent" maxlength="13" [(ngModel)]="gbpBank.correspondentBic">
+                </label>
+              </div>
+            </section>
             @if (taxpayer.company; as company) {
               <h3 class="wide">{{ locale.t('companyProfile') }}</h3>
               <label>{{ locale.t('registeredSeat') }}<input name="registeredSeat" required maxlength="150" [(ngModel)]="company.registeredSeat"></label>
@@ -79,10 +112,13 @@ export class SettingsPage {
   readonly state = new RequestState();
   readonly details = signal<Taxpayer | null>(null);
   readonly saved = signal(false);
+  gbpBank: GbpBankDetails = { beneficiary: '', sortCode: null, accountNumber: null, iban: null, bic: null, correspondentBic: null };
 
   constructor() {
     void this.state.run(async () => {
-      this.details.set(await this.api.get<Taxpayer | null>('/taxpayer') ?? {
+      const current = await this.api.get<Taxpayer | null>('/taxpayer');
+      if (current?.gbpBank) this.gbpBank = { ...current.gbpBank };
+      this.details.set(current ?? {
         name: '', address: '', oib: '', vatIdentifier: null, vatStatus: 'unknown', email: '', iban: '', bic: '',
         series: 'INV', firstNumber: 1, currency: 'EUR', language: 'hr', paymentTermsDays: 30, form: 'obrt', company: null,
       });
@@ -101,9 +137,12 @@ export class SettingsPage {
     return this.state.run(async () => {
       this.saved.set(false);
       const company = details.company;
-      this.details.set(await this.api.put<Taxpayer>('/taxpayer', {
-        ...details, company: company && { ...company, shareCapital: decimalInput(company.shareCapital), paidCapital: decimalInput(company.paidCapital) },
-      }));
+      const updated = await this.api.put<Taxpayer>('/taxpayer', {
+        ...details, gbpBank: this.gbpBank,
+        company: company && { ...company, shareCapital: decimalInput(company.shareCapital), paidCapital: decimalInput(company.paidCapital) },
+      });
+      if (updated.gbpBank) this.gbpBank = { ...updated.gbpBank };
+      this.details.set(updated);
       await this.api.refreshSession();
       this.saved.set(true);
     });

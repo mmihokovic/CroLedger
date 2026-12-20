@@ -1,0 +1,221 @@
+<div class="page-head">
+  <h1>{{ locale.t('revolutTitle') }}</h1>
+  <a mat-stroked-button routerLink="/receipts">{{ locale.t('receipts') }}</a>
+</div>
+
+@if (loadedYear(); as year) { <app-limits [year]="year" [revision]="rows()" [compact]="true" /> }
+
+<section class="panel">
+  <h2>{{ locale.t('revolutImport') }}</h2>
+  <p class="muted">{{ locale.t('revolutImportHelp') }}</p>
+  <form class="filters" (ngSubmit)="preview()">
+    <label>{{ locale.t('statementAccount') }}
+      <input name="account" maxlength="80" [(ngModel)]="account" (ngModelChange)="reset()" [disabled]="state.busy()">
+    </label>
+    <label>{{ locale.t('revolutFile') }}
+      <input #upload type="file" accept=".csv,text/csv,.pdf,application/pdf" (change)="reset(); file=upload.files?.item(0) ?? null" [disabled]="state.busy()">
+    </label>
+    <button mat-flat-button type="submit" [disabled]="!account.trim() || !file || state.busy() || !!match()">{{ locale.t('stPreview') }}</button>
+  </form>
+  @if (!match() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+  @if (report(); as v) {
+    <h3 role="status">{{ locale.t(archived ? 'stSaved' : 'stPreview') }} · {{ v.account }} · {{ v.format.toUpperCase() }}</h3>
+    <small>SHA-256 · {{ v.digest }}</small>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>{{ locale.t('currency') }}</th><th>{{ locale.t('stBegin') }}</th>
+          <th>{{ locale.t('stIn') }}</th><th>{{ locale.t('stOut') }}</th><th>{{ locale.t('stEnd') }}</th>
+        </tr></thead>
+        <tbody>
+          @for (b of v.balances; track b.currency) {
+            <tr><td>{{ b.currency }}</td><td>{{ b.opening ?? '—' }}</td><td>{{ b.in }}</td><td>{{ b.out }}</td><td>{{ b.closing ?? '—' }}</td></tr>
+            @if (b.closing === null) { <tr><td colspan="5">{{ locale.t('stUnknown') }}</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>{{ locale.t('stGuide') }}</p>
+    <p class="actions">
+      <span>{{ locale.t('revolutAdded') }} <strong>{{ v.added }}</strong></span>
+      <span>{{ locale.t('revolutDuplicates') }} <strong>{{ v.duplicates }}</strong></span>
+      <span>{{ locale.t('revolutSkipped') }} <strong>{{ v.skipped }}</strong></span>
+      <span>{{ locale.t('stOverlap') }} <strong>{{ v.rows.length - v.added - v.duplicates }}</strong></span>
+      <span>{{ locale.t('stLinked') }} <strong>{{ v.linked }}</strong></span>
+    </p>
+    <select [attr.aria-label]="locale.t('status')" [(ngModel)]="filter" (ngModelChange)="offset=0">
+      <option value="">{{ locale.t('stAll') }}</option>
+      <option value="new">{{ locale.t('revolutAdded') }}</option>
+      <option value="duplicate">{{ locale.t('revolutDuplicates') }}</option>
+      <option value="overlap">{{ locale.t('stOverlap') }}</option>
+    </select>
+    @let selected = filtered(v);
+    @for (entry of selected.slice(offset,offset+20); track $index) {
+      @let r = entry.line;
+      <article>
+        <strong>{{ locale.date(r.date) }} · {{ r.type }} · {{ r.net }} {{ r.currency }}</strong>
+        <small>{{ locale.t(entry.status === 'new' ? 'revolutAdded' : entry.status === 'duplicate' ? 'revolutDuplicates' : 'stOverlap') }}
+          · {{ locale.t(v.format === 'pdf' ? 'stPage' : 'stRow') }} {{ r.page }}</small>
+        {{ r.description }} {{ r.reference }}
+        @if (r.bankId) { <small>{{ r.bankId }}</small> }
+        <small>
+          @if (r.amount !== null) { {{ locale.t('revolutAmount') }} {{ r.amount }} · }
+          @if (r.fee !== null) { {{ locale.t('revolutFee') }} {{ r.fee }} · }
+          {{ locale.t('stNet') }} {{ r.net }} · {{ locale.t('stBalance') }} {{ r.balance ?? '—' }} {{ r.currency }}
+        </small>
+      </article>
+    }
+    @if (selected.length > 20) {
+      <div class="pagination">
+        <button mat-button [disabled]="offset===0" (click)="offset=offset-20">{{ locale.t('previous') }}</button>
+        {{ offset+1 }} / {{ selected.length }}
+        <button mat-button [disabled]="offset+20>=selected.length" (click)="offset=offset+20">{{ locale.t('next') }}</button>
+      </div>
+    }
+    @if (!archived) {
+      <label class="check"><input type="checkbox" [(ngModel)]="reviewed">{{ locale.t('statementConfirm') }}</label>
+      <button mat-flat-button [disabled]="!reviewed || state.busy() || !!match()" (click)="importStatement()">{{ locale.t('revolutImport') }}</button>
+    }
+  }
+</section>
+@if (archives().length || archivePage > 1) {
+  <section class="panel">
+    <h2>{{ locale.t('stArchive') }}</h2>
+    @for (a of archives(); track a.id) {
+      <article>
+        <strong>{{ a.account }} · {{ a.name }}</strong>
+        <small>{{ a.actor }} · {{ a.savedAt }}</small>
+        <small>SHA-256 · {{ a.digest }}</small>
+        <button mat-button [disabled]="state.busy() || !!match()" (click)="show(a.id)">{{ locale.t('stPreview') }}</button>
+        <a mat-stroked-button [href]="'/api'+root+'/archive/'+a.id+'/original'">{{ locale.t('stSource') }}</a>
+      </article>
+    }
+    @if (archivePage > 1 || archives().length===20) {
+      <button mat-button [disabled]="archivePage===1 || state.busy()" (click)="more(archivePage-1)">{{ locale.t('previous') }}</button>
+      <button mat-button [disabled]="archives().length<20 || state.busy()" (click)="more(archivePage+1)">{{ locale.t('next') }}</button>
+    }
+  </section>
+}
+
+<section class="panel">
+  <h2>{{ locale.t('revolutRows') }} @if (loadedYear(); as shown) { · {{ shown }} }</h2>
+  <form class="filters" #years="ngForm" (ngSubmit)="load()">
+    <label>{{ locale.t('year') }}
+      <input type="number" name="year" required min="2000" max="2099" step="1" [(ngModel)]="year">
+    </label>
+    <button mat-stroked-button type="submit" [disabled]="years.invalid || state.busy() || !!match()">{{ locale.t('apply') }}</button>
+  </form>
+
+  @if (credits().length && !match()) {
+    <h3>{{ locale.t('pdfCredits') }}</h3>
+    <p>{{ locale.t('stGuide') }}</p>
+    @for (c of credits(); track c.identity) {
+      <article>
+        <strong>{{ locale.date(c.day) }} UTC · {{ locale.money(c.amount,'GBP') }} · {{ c.description }}</strong>
+        <small>{{ c.account }} · {{ locale.t('stPage') }} {{ c.page }} · {{ locale.t('stBalance') }} {{ locale.money(c.balance,'GBP') }}</small>
+        @if (c.overlap) { <p>{{ locale.t('pdfOverlap') }}</p> }
+        @else {
+          <label>{{ locale.t('receivedOn') }}
+            <input type="date" [min]="c.day" [(ngModel)]="c.receivedOn" (ngModelChange)="c.confirmed=false">
+          </label>
+          <label class="check"><input type="checkbox" [(ngModel)]="c.confirmed">{{ locale.t('pdfChecked') }}</label>
+          <button mat-stroked-button [disabled]="!c.confirmed || !c.receivedOn || state.busy()" (click)="promote(c)">
+            {{ locale.t('pdfPromote') }}
+          </button>
+        }
+      </article>
+    }
+  }
+  @if (match(); as entry) {
+    <section class="book-fields">
+      <h3 #matchHeading tabindex="-1">{{ locale.t('revolutMatch') }} · {{ locale.money(entry.transaction.amountGbp, 'GBP') }}</h3>
+      <p class="muted">{{ locale.date(entry.transaction.receivedOn) }} · {{ entry.transaction.transactionId }}</p>
+      @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+      @if (entry.invoices.length) {
+        <form #allocation="ngForm" (ngSubmit)="saveMatch(entry)">
+          <div class="form-grid">
+            <label>{{ locale.t('revolutInvoiceChoice') }}
+              <select name="invoiceId" required [(ngModel)]="entry.invoiceId">
+                <option value="">{{ locale.t('unknown') }}</option>
+                @for (invoice of entry.invoices; track invoice.id) {
+                  <option [value]="invoice.id">
+                    @if (invoice.historical) { {{ locale.t('bankHistory') }} · }
+                    {{ locale.date(invoice.issueDate) }} · {{ invoice.number }} · {{ invoice.customer }} · {{ locale.money(invoice.outstandingGbp, 'GBP') }}
+                    @if (invoice.matchesReference) { · {{ locale.t('revolutReferenceMatches') }} }
+                  </option>
+                }
+              </select>
+            </label>
+            @if (entry.invoiceId) {
+              <p>{{ locale.t('bankRemaining') }} {{ locale.money(difference(entry), 'GBP') }}</p>
+            }
+            <label>{{ locale.t('rate') }}
+              <input name="euroPerUnit" required inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" [(ngModel)]="entry.euroPerUnit">
+            </label>
+            <label>{{ locale.t('rateDate') }}
+              <input name="rateDate" type="date" required [max]="entry.transaction.receivedOn" [(ngModel)]="entry.rateDate">
+            </label>
+            <label>{{ locale.t('rateEvidence') }}
+              <input name="rateEvidence" required maxlength="250" [(ngModel)]="entry.rateEvidence">
+            </label>
+            <label class="check wide"><input name="confirmedCustomerPayment" type="checkbox" required [(ngModel)]="entry.confirmedCustomerPayment">
+              {{ locale.t('revolutConfirm') }}
+            </label>
+          </div>
+          <div class="actions receipt-form">
+            <button mat-flat-button type="submit" [disabled]="allocation.invalid || state.busy()">{{ locale.t('revolutSaveMatch') }}</button>
+            <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="match.set(null)">{{ locale.t('cancel') }}</button>
+          </div>
+        </form>
+      } @else {
+        <p>{{ locale.t('revolutNoInvoice') }}</p>
+        <button mat-stroked-button type="button" (click)="match.set(null)">{{ locale.t('cancel') }}</button>
+      }
+    </section>
+  }
+
+  @if (rows().length) {
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th scope="col">{{ locale.t('receivedOn') }}</th>
+          <th scope="col">{{ locale.t('revolutTransaction') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('revolutAmount') }}</th>
+          <th scope="col" class="numeric">{{ locale.t('revolutFee') }}</th>
+          <th scope="col">{{ locale.t('status') }}</th>
+        </tr></thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>{{ locale.date(row.receivedOn) }}</td>
+              <td><strong>{{ row.description || row.type }}</strong><br>
+                <small>{{ row.type }} · {{ row.transactionId }}</small>
+                @if (row.reference) { <br><small>{{ row.reference }}</small> }
+              </td>
+              <td class="numeric">{{ locale.money(row.amountGbp, 'GBP') }}
+                @if (row.totalGbp && row.totalGbp !== row.amountGbp) {
+                  <br><small>{{ locale.t('total') }} {{ locale.money(row.totalGbp, 'GBP') }}</small>
+                }
+              </td>
+              <td class="numeric">{{ locale.money(row.feeGbp, 'GBP') }}</td>
+              <td>
+                @if (row.invoiceId) {
+                  <a [routerLink]="['/invoices', row.invoiceId]">{{ locale.t('revolutLinked') }}</a>
+                } @else if (row.historicalInvoiceId) {
+                  <a routerLink="/invoices">{{ locale.t('revolutLinked') }} · {{ locale.t('bankHistory') }}</a>
+                } @else if (row.eligibleForMatch) {
+                  <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="startMatch(row)">
+                    {{ locale.t('revolutMatch') }}
+                  </button>
+                } @else {
+                  <span>{{ locale.t('revolutReview') }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @else if (!credits().length) { <p class="muted">{{ locale.t('revolutEmpty') }}</p> }
+</section>

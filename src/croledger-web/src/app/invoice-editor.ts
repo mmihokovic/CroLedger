@@ -27,7 +27,7 @@ export class InvoiceEditor {
   readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
   readonly editor = signal<Draft | null>(null);
   readonly customers = signal<CustomerView[]>([]);
-  readonly hasProfile = signal(true);
+  readonly profile = signal<Taxpayer | null>(null);
   readonly isCompany = computed(() => this.api.session()?.form === 'jdoo');
   private version: number | null = null;
   customerSearch = '';
@@ -39,7 +39,7 @@ export class InvoiceEditor {
       const [profile, customerPage] = await Promise.all([
         this.api.get<Taxpayer | null>('/taxpayer'), this.api.get<Page<CustomerView>>('/customers'),
       ]);
-      this.hasProfile.set(profile !== null);
+      this.profile.set(profile);
       this.customers.set(customerPage.items);
       if (this.id) {
         const invoice = await this.api.get<InvoiceView>('/invoices/' + this.id);
@@ -51,13 +51,13 @@ export class InvoiceEditor {
         await this.keepSelected(invoice.draft.customerId, customerPage.items);
         if (invoice.draft.exchangeRate) this.rate = { ...invoice.draft.exchangeRate };
         if (invoice.draft.accountingRate) this.accountingRate = { ...invoice.draft.accountingRate };
-        this.editor.set(invoice.draft);
+        this.editor.set({ ...invoice.draft, gbpPaymentRoute: invoice.draft.gbpPaymentRoute ?? null });
       } else {
         this.editor.set({
           customerId: '', currency: profile?.currency ?? 'EUR', language: profile?.language ?? 'hr',
           serviceDate: this.api.session()?.today ?? '', paymentTermsDays: profile?.paymentTermsDays ?? 30,
           vatScope: 'unknown', serviceRecipientCountry: null, generalRuleServices: false,
-          vatTreatment: 'unconfirmed', exchangeRate: null, legalNote: null, lines: [emptyLine()],
+          vatTreatment: 'unconfirmed', exchangeRate: null, legalNote: null, lines: [emptyLine()], gbpPaymentRoute: null,
         });
       }
     });
@@ -86,7 +86,7 @@ export class InvoiceEditor {
       ...draft, customerId, currency: customer?.currency ?? draft.currency, language: customer?.language ?? draft.language,
       paymentTermsDays: customer?.paymentTermsDays ?? draft.paymentTermsDays, serviceRecipientCountry: null,
       vatScope: 'unknown', generalRuleServices: false, vatTreatment: 'unconfirmed', exchangeRate: null, legalNote: null,
-      accountingRate: null, vatVerification: null,
+      accountingRate: null, vatVerification: null, gbpPaymentRoute: null,
     });
   }
 
@@ -95,6 +95,7 @@ export class InvoiceEditor {
     this.rate = { euroPerUnit: null, effectiveOn: null, evidence: null };
     this.accountingRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
     draft.currency = currency;
+    draft.gbpPaymentRoute = null;
   }
 
   selectRecipientCountry(draft: Draft, value: string | null): void {

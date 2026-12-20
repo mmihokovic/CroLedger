@@ -1,0 +1,44 @@
+{
+  "format": "CroLedger",
+  "version": "1.0",
+  "business": {
+    "oib": "00000000000",
+    "form": "obrt",
+    "regime": "flatRate"
+  },
+  "invoices": [
+    {
+      "number": "SYN-23",
+      "issueDate": "2025-12-22",
+      "customer": "Example UK Ltd",
+      "country": "GB",
+      "currency": "GBP",
+      "total": "4000.00",
+      "lines": [
+        {
+          "description": "Software development",
+          "quantity": "20",
+          "unitPrice": "200.00"
+        }
+      ],
+      "sourceFile": "example-invoices.xlsx",
+      "sourceLocation": "December!A1:F22"
+    }
+  ],
+  "transactions": [
+    {
+      "bank": "revolut",
+      "account": "SYN-GBP",
+      "transactionId": "SYN-T01",
+      "date": "2026-01-08",
+      "currency": "GBP",
+      "amount": "3999.00",
+      "fee": "0.00",
+      "type": "transfer",
+      "reference": "SYN-23",
+      "counterparty": "Example UK Ltd",
+      "sourceFile": "example-statement.pdf",
+      "sourceLocation": "Page 2, row 1"
+    }
+  ]
+}

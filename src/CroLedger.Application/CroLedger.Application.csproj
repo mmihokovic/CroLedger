@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="Kpd.txt" />
+    <EmbeddedResource Include="Imports/*.json" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="../CroLedger.Domain/CroLedger.Domain.csproj" />
   </ItemGroup>
 </Project>

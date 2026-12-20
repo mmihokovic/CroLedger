@@ -1,0 +1,198 @@
+<div class="page-head">
+  <h1>{{ locale.t('receipts') }}</h1>
+  @if (data(); as view) {
+    <div class="actions">
+      <a mat-stroked-button [href]="'/api/receipts/' + view.year + '/kpr/export'">{{ locale.t('kprExport') }}</a>
+      @if (canEdit) {
+        <a mat-stroked-button routerLink="/receipts/revolut">{{ locale.t('revolutTitle') }}</a>
+        <button mat-flat-button type="button" [disabled]="state.busy()" (click)="addReceipt(view.year)">{{ locale.t('kprAdd') }}</button>
+      }
+    </div>
+  }
+</div>
+
+<section class="panel">
+  <form class="filters" #yearForm="ngForm" (ngSubmit)="load()">
+    <label>{{ locale.t('year') }}
+      <input type="number" name="year" required min="2000" max="2099" step="1" [(ngModel)]="year">
+    </label>
+    <button mat-stroked-button type="submit"
+      [disabled]="yearForm.invalid || state.busy() || !!receipt() || !!correction()">{{ locale.t('apply') }}</button>
+  </form>
+  @if (state.error(); as code) {
+    @if (!receipt() && !correction()) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+  }
+  @if (data(); as view) {
+    <h2>{{ locale.t('kprAnnual') }} · {{ view.year }}</h2>
+    <div class="metrics">
+      <div class="metric"><span>{{ locale.t('kprCash') }}</span><strong>{{ locale.money(view.cashEur, 'EUR') }}</strong></div>
+      <div class="metric"><span>{{ locale.t('kprNonCash') }}</span><strong>{{ locale.money(view.nonCashEur, 'EUR') }}</strong></div>
+      <div class="metric"><span>{{ locale.t('trackedTurnover') }}</span><strong>{{ locale.money(view.totalEur, 'EUR') }}</strong></div>
+    </div>
+    <form class="filters receipt-form" #thresholdForm="ngForm" (ngSubmit)="saveThreshold(view.year)">
+      <label>{{ locale.t('threshold') }} · {{ view.year }}
+        <input name="threshold" required type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?"
+          [(ngModel)]="threshold" [placeholder]="locale.t('thresholdUnset')">
+      </label>
+      <button mat-stroked-button type="submit" [disabled]="thresholdForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+    </form>
+  }
+</section>
+
+@if (data(); as view) { <app-limits [year]="view.year" [revision]="view" /> }
+
+@if (receipt(); as row) {
+  <section class="panel">
+    <h2>{{ locale.t('kprAdd') }}</h2>
+    <p class="muted">{{ locale.t('kprSourceHelp') }}</p>
+    @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+    <form #entryForm="ngForm" (ngSubmit)="record()">
+      <div class="form-grid">
+        <label>{{ locale.t('receivedOn') }}
+          <input name="receivedOn" required type="date" min="2000-01-01" [max]="today" [(ngModel)]="row.receivedOn">
+        </label>
+        <label>{{ locale.t('kprChannel') }}
+          <select name="channel" required [(ngModel)]="row.channel">
+            <option value="">{{ locale.t('unknown') }}</option>
+            <option value="cash">{{ locale.t('kprCash') }}</option>
+            <option value="nonCash">{{ locale.t('kprNonCash') }}</option>
+          </select>
+        </label>
+        <label>{{ locale.t('currency') }}
+          <select name="currency" [(ngModel)]="row.currency">
+            <option>EUR</option><option>GBP</option><option>USD</option>
+          </select>
+        </label>
+        <label>{{ locale.t('amount') }}
+          <input name="amount" required type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" [(ngModel)]="row.amount">
+        </label>
+        @if (row.currency !== 'EUR') {
+          <label>{{ locale.t('rate') }}
+            <input name="euroPerUnit" required type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" [(ngModel)]="row.euroPerUnit">
+          </label>
+          <label>{{ locale.t('rateDate') }}
+            <input name="rateDate" required type="date" [max]="row.receivedOn" [(ngModel)]="row.rateDate">
+          </label>
+          <label>{{ locale.t('rateEvidence') }}
+            <input name="rateEvidence" required maxlength="250" [(ngModel)]="row.rateEvidence">
+          </label>
+        }
+        <label>{{ locale.t('kprDocument') }}<input name="documentNumber" required maxlength="100" [(ngModel)]="row.documentNumber"></label>
+        <label>{{ locale.t('kprDescription') }}<input name="description" required maxlength="250" [(ngModel)]="row.description"></label>
+        <label>{{ locale.t('kprReference') }}<input name="reference" required maxlength="100" [(ngModel)]="row.reference"></label>
+        <label>{{ locale.t('classification') }}
+          <select name="treatment" required [(ngModel)]="row.treatment">
+            <option value="">{{ locale.t('chooseTreatment') }}</option>
+            <option value="turnover">{{ locale.t('turnover') }}</option>
+            <option value="excluded">{{ locale.t('excluded') }}</option>
+          </select>
+        </label>
+        @if (row.treatment === 'excluded') {
+          <label>{{ locale.t('exclusionReason') }}
+            <input name="exclusionReason" required maxlength="250" [(ngModel)]="row.exclusionReason">
+          </label>
+        }
+      </div>
+      <div class="actions receipt-form">
+        <button mat-flat-button type="submit" [disabled]="entryForm.invalid || state.busy()">{{ locale.t('save') }}</button>
+        <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="receipt.set(null)">{{ locale.t('cancel') }}</button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (data(); as view) {
+  <section class="panel">
+    <h2>{{ locale.t('kprDays') }}</h2>
+    @if (view.days.length) {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('receivedOn') }}</th>
+            <th scope="col" class="numeric">{{ locale.t('kprCash') }}</th>
+            <th scope="col" class="numeric">{{ locale.t('kprNonCash') }}</th>
+            <th scope="col" class="numeric">{{ locale.t('total') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (day of view.days; track day.date) {
+              <tr>
+                <td>{{ locale.date(day.date) }}</td>
+                <td class="numeric">{{ locale.money(day.cashEur, 'EUR') }}</td>
+                <td class="numeric">{{ locale.money(day.nonCashEur, 'EUR') }}</td>
+                <td class="numeric">{{ locale.money(day.totalEur, 'EUR') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="muted">{{ locale.t('kprNoIncluded') }}</p> }
+  </section>
+
+  <section class="panel">
+    <h2>{{ locale.t('paymentHistory') }}</h2>
+    @if (correction(); as draft) {
+      <form class="book-fields" #correctionForm="ngForm" (ngSubmit)="reverse(view.year)">
+        <h3>{{ locale.t('kprCorrect') }} · {{ draft.entry.documentNumber }} · {{ locale.money(draft.entry.euroAmount, 'EUR') }}</h3>
+        <p class="muted">{{ locale.t('kprCorrectionHelp') }}</p>
+        @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+        <div class="form-grid">
+          <label>{{ locale.t('kprCorrectionReference') }}
+            <input #correctionReference name="correctionReference" required maxlength="100" [(ngModel)]="draft.reference">
+          </label>
+          <label>{{ locale.t('kprCorrectionReason') }}
+            <input name="correctionReason" required maxlength="250" [(ngModel)]="draft.reason">
+          </label>
+        </div>
+        <div class="actions receipt-form">
+          <button mat-flat-button type="submit" [disabled]="correctionForm.invalid || state.busy()">{{ locale.t('kprSaveCorrection') }}</button>
+          <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="correction.set(null)">{{ locale.t('cancel') }}</button>
+        </div>
+      </form>
+    }
+    @if (view.entries.length) {
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th scope="col">{{ locale.t('receivedOn') }}</th>
+            <th scope="col">{{ locale.t('kprDocument') }}</th>
+            <th scope="col">{{ locale.t('kprChannel') }}</th>
+            <th scope="col" class="numeric">{{ locale.t('euroAmount') }}</th>
+            <th scope="col">{{ locale.t('status') }}</th>
+          </tr></thead>
+          <tbody>
+            @for (row of view.entries; track row.id) {
+              <tr>
+                <td>{{ locale.date(row.receivedOn) }}</td>
+                <td>
+                  @if (row.invoiceId) { <a [routerLink]="['/invoices', row.invoiceId]">{{ row.documentNumber }}</a> }
+                  @else { <strong>{{ row.documentNumber }}</strong> }
+                  <br><small>{{ row.description }} · {{ row.reference }}</small>
+                </td>
+                <td>{{ locale.t(row.channel === 'cash' ? 'kprCash' : 'kprNonCash') }}</td>
+                <td class="numeric">
+                  {{ locale.money(row.euroAmount, 'EUR') }}
+                  @if (row.currency !== 'EUR') {
+                    <br><small>{{ locale.money(row.amount, row.currency) }} · {{ row.euroPerUnit }} · {{ locale.date(row.rateDate) }}</small>
+                    <br><small>{{ row.rateEvidence }}</small>
+                  }
+                </td>
+                <td>
+                  @if (row.reversal; as reversal) {
+                    <strong>{{ locale.t('kprCorrected') }}</strong>
+                    <br><small>{{ reversal.reference }} · {{ reversal.reason }}</small>
+                  } @else {
+                    {{ locale.t(row.treatment) }}
+                    @if (row.exclusionReason) { <br><small>{{ row.exclusionReason }}</small> }
+                    @if (canEdit) {
+                      <br><button mat-stroked-button type="button" [disabled]="state.busy()" (click)="startCorrection(row)">{{ locale.t('kprCorrect') }}</button>
+                    }
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else { <p class="muted">{{ locale.t('noPayments') }}</p> }
+  </section>
+} @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }

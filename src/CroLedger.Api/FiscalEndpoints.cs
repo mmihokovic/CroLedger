@@ -1,4 +1,5 @@
 using CroLedger.Application;
+using CroLedger.Domain;
 using CroLedger.Infrastructure;
 
 namespace CroLedger.Api;
@@ -27,8 +28,34 @@ internal static class FiscalEndpoints
             return csv.File($"vat-workpaper-{year:D4}-{month:D2}", mode);
         });
         var route = company.MapGroup("/fiscalisation");
+        MapDocuments(route, TaxpayerForm.Jdoo);
+    }
+
+    public static void MapTradeFiscalisation(this WebApplication app)
+    {
+        var route = app.MapGroup("/api/trade/fiscalisation").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        MapDocuments(route, TaxpayerForm.Obrt);
+        route.MapGet("/sales/{year:int}", (int year, TradeSales service, CancellationToken ct) => service.List(year, ct));
+        route.MapPost("/sales", (ArchiveTradeSale input, TradeSales service, HttpContext http, CancellationToken ct) =>
+            service.Save(input, http.User.Identity!.Name!, ct));
+        route.MapPost("/sales/{id:guid}/confirm", (Guid id, ReconnectSale input, TradeSales service, CancellationToken ct) =>
+            service.Confirm(id, input, ct));
+        route.MapGet("/sales/{id:guid}/pdf", async (Guid id, TradeSales service, CancellationToken ct) =>
+            Results.File(await service.Pdf(id, ct), "application/pdf", $"original-{id:N}.pdf"));
+    }
+
+    private static void MapDocuments(RouteGroupBuilder route, TaxpayerForm form)
+    {
+        route.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            var profile = await http.RequestServices.GetRequiredService<BusinessDirectory>().GetTaxpayer(http.RequestAborted);
+            if (profile?.Form != form) throw new RuleViolation(form == TaxpayerForm.Obrt ? "obrtOnly" : "companyOnly", 409);
+            return await next(context);
+        });
         route.MapPost("/route", (DomesticRouteRequest input, ElectronicInvoicing service, CancellationToken ct) => service.Classify(input, ct));
         route.MapGet("/invoices", (int? page, ElectronicInvoicing service, CancellationToken ct) => service.List(page ?? 1, ct));
+        route.MapGet("/invoices/{id:guid}", (Guid id, ElectronicInvoicing service, CancellationToken ct) => service.Detail(id, ct));
         route.MapGet("/invoices/{id:guid}/collections", (Guid id, ElectronicInvoicing service, CancellationToken ct) => service.Collections(id, ct));
         route.MapPost("/prepare", (ElectronicDraft input, ElectronicInvoicing service, HttpContext http, CancellationToken ct) =>
             service.Prepare(input, http.User.Identity!.Name!, ct));
@@ -41,7 +68,7 @@ internal static class FiscalEndpoints
         });
         route.MapPost("/invoices/{id:guid}/evidence", (Guid id, FiscalEvidenceInput input, ElectronicInvoicing service, HttpContext http, CancellationToken ct) =>
             service.RecordEvidence(id, input, http.User.Identity!.Name!, ct));
-        route.MapPost("/invoices/{id:guid}/post", (Guid id, ElectronicPosting input, ElectronicInvoicing service, HttpContext http, CancellationToken ct) =>
+        if (form == TaxpayerForm.Jdoo) route.MapPost("/invoices/{id:guid}/post", (Guid id, ElectronicPosting input, ElectronicInvoicing service, HttpContext http, CancellationToken ct) =>
             service.Post(id, input, http.User.Identity!.Name!, ct));
         route.MapPost("/invoices/{id:guid}/payload", (Guid id, FiscalPayloadInput input, ElectronicInvoicing service, CancellationToken ct) =>
             service.Payload(id, input, ct));

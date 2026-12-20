@@ -1,3 +1,4 @@
+import { LimitsPanel } from './limits';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
@@ -6,7 +7,7 @@ import { Locale } from './locale';
 import { PaymentTable } from './payment-table';
 
 @Component({
-  imports: [RouterLink, MatButtonModule, PaymentTable],
+  imports: [LimitsPanel, RouterLink, MatButtonModule, PaymentTable],
   template: `
     <div class="page-head">
       <h1>{{ locale.t('dashboard') }}</h1>
@@ -20,6 +21,8 @@ import { PaymentTable } from './payment-table';
     </div>
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (data(); as view) {
+      <app-limits [year]="year - 1" [revision]="view" [carryOver]="true" />
+      <app-limits [year]="year" [revision]="view" />
       <section class="panel">
         <h2>{{ locale.t('outstanding') }}</h2>
         <div class="metrics">
@@ -41,6 +44,7 @@ import { PaymentTable } from './payment-table';
 })
 export class DashboardPage {
   readonly api = inject(Api);
+  readonly year = Number(this.api.session()?.today.slice(0, 4));
   readonly locale = inject(Locale);
   readonly state = new RequestState();
   readonly data = signal<DashboardData | null>(null);

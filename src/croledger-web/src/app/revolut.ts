@@ -1,0 +1,184 @@
+import { LimitsPanel } from './limits';
+import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { RouterLink } from '@angular/router';
+import { Api, decimalInput, RequestState } from './api';
+import { attachment } from './company-fields';
+import { Locale } from './locale';
+
+interface Transaction {
+  id: string;
+  transactionId: string;
+  receivedOn: string;
+  type: string;
+  description: string | null;
+  reference: string | null;
+  amountGbp: string;
+  feeGbp: string;
+  totalGbp: string | null;
+  eligibleForMatch: boolean;
+  invoiceId: string | null;
+  historicalInvoiceId: string | null;
+}
+
+interface PdfCredit {
+  identity:string; account:string; day:string; amount:string; balance:string; description:string;
+  page:number; overlap:boolean; confirmed?:boolean; receivedOn:string;
+}
+interface Invoice { historical:boolean; id: string; number: string; customer: string; issueDate: string; outstandingGbp: string; matchesReference: boolean }
+interface StatementArchive { id:string; account:string; name:string; digest:string; actor:string; savedAt:string }
+interface StatementPreview {
+  digest:string; account:string; format:string; review:string; skipped:number; duplicates:number; linked:number; added:number;
+  balances:{currency:string; opening:string|null; closing:string|null; in:string; out:string}[];
+  rows:{status:string; line:{page:number; date:string; type:string; description:string; currency:string; net:string;
+    amount:string|null; fee:string|null; bankId:string|null; reference:string|null; balance:string|null}}[];
+}
+
+interface Match {
+  transaction: Transaction;
+  invoices: Invoice[];
+  invoiceId: string;
+  euroPerUnit: string;
+  rateDate: string;
+  rateEvidence: string;
+  confirmedCustomerPayment: boolean;
+}
+
+@Component({
+  imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink],
+  templateUrl: './revolut.html',
+  styles: [`
+    article { border-top: 1px solid var(--line); padding-block: .7rem; }
+    section,article,small { overflow-wrap: anywhere; min-width: 0; }
+    small { display:block; margin-block:.3rem; }
+    .check { margin-block:1rem; }
+    label,input { min-width:0; max-width:100%; }
+  `],
+})
+export class RevolutPage {
+  private readonly api = inject(Api);
+  private readonly injector = inject(Injector);
+  private readonly matchHeading = viewChild<ElementRef<HTMLElement>>('matchHeading');
+  readonly locale = inject(Locale);
+  readonly state = new RequestState();
+  readonly credits = signal<PdfCredit[]>([]);
+  readonly rows = signal<Transaction[]>([]);
+  readonly loadedYear = signal<number | null>(null);
+  readonly match = signal<Match | null>(null);
+  year = Number(this.api.session()?.today.slice(0, 4));
+  file: File | null = null;
+  account = 'Main';
+  reviewed = false;
+  readonly root = '/receipts/revolut';
+  readonly report = signal<StatementPreview|null>(null);
+  readonly archives = signal<StatementArchive[]>([]);
+  private input?:{account:string; file:{name:string; content:string}};
+  archived = false;
+  archivePage = 1;
+  offset = 0;
+  filter = '';
+
+  constructor() {
+    void this.state.run(async () => { await this.fetch(this.year); await this.history(1); });
+  }
+
+  load(): Promise<void> { return this.state.run(() => this.fetch(this.year)); }
+
+  reset() {
+    this.report.set(null);
+    this.input = undefined;
+    this.archived = this.reviewed = false;
+    this.offset = 0;
+    this.filter = '';
+    this.state.error.set(null);
+  }
+
+  private async history(page:number) {
+    this.archives.set(await this.api.get<StatementArchive[]>(this.root+'/archive?page='+page));
+    this.archivePage = page;
+  }
+  more(page:number) { return this.state.run(() => this.history(page)); }
+
+  show(id:string) {
+    this.reset();
+    return this.state.run(async () => {
+      this.report.set(await this.api.get<StatementPreview>(this.root+'/archive/'+id));
+      this.archived = true;
+    });
+  }
+
+  preview() {
+    this.reset();
+    return this.state.run(async () => {
+      this.input = {account:this.account.trim(), file:await attachment(this.file,'statementFile')};
+      this.report.set(await this.api.post<StatementPreview>(this.root+'/preview',this.input));
+    });
+  }
+
+  filtered(v:StatementPreview) { return v.rows.filter(r => !this.filter || r.status === this.filter); }
+
+  importStatement() {
+    return this.state.run(async () => {
+      const v = this.report();
+      if (!this.input || !this.reviewed || !v || this.archived) return;
+      await this.api.post(this.root+'/confirm',{input:this.input, review:v.review, confirmed:true});
+      this.archived = true;
+      this.input = undefined;
+      const last = v.rows.filter(r => r.line.currency === 'GBP')
+        .map(r => r.line.date).sort().at(-1);
+      await this.fetch(last ? Number(last.slice(0,4)) : this.year);
+      await this.history(1);
+    });
+  }
+
+  promote(credit:PdfCredit) {
+    return this.state.run(async () => {
+      await this.api.post(this.root+'/pdf', {
+        identity:credit.identity, receivedOn:credit.receivedOn, confirmed:credit.confirmed,
+      });
+      await this.fetch(Number(credit.receivedOn.slice(0,4)));
+    });
+  }
+
+  difference(entry:Match) {
+    const invoice = entry.invoices.find(i => i.id === entry.invoiceId);
+    return invoice ? ((Math.round(Number(invoice.outstandingGbp)*100) -
+      Math.round(Number(entry.transaction.amountGbp)*100))/100).toFixed(2) : '';
+  }
+
+  startMatch(transaction: Transaction): Promise<void> {
+    return this.state.run(async () => {
+      const invoices = await this.api.get<Invoice[]>(this.transactionPath(transaction) + '/invoices');
+      this.match.set({ transaction, invoices, invoiceId: '', euroPerUnit: '',
+        rateDate: transaction.receivedOn, rateEvidence: '', confirmedCustomerPayment: false });
+      afterNextRender({ write: () => this.matchHeading()?.nativeElement.focus() }, { injector: this.injector });
+    });
+  }
+
+  saveMatch(match: Match): Promise<void> {
+    return this.state.run(async () => {
+      await this.api.post(this.transactionPath(match.transaction) + '/match', {
+        invoiceId: match.invoiceId,
+        euroPerUnit: decimalInput(match.euroPerUnit),
+        rateDate: match.rateDate,
+        rateEvidence: match.rateEvidence,
+        confirmedCustomerPayment: match.confirmedCustomerPayment,
+      });
+      const year = this.loadedYear() ?? this.year;
+      this.match.set(null);
+      await this.fetch(year);
+    });
+  }
+
+  private async fetch(year: number): Promise<void> {
+    const [rows, credits] = await Promise.all([this.api.get<Transaction[]>(this.root+'/'+year),
+      this.api.get<PdfCredit[]>(this.root+'/pdf/'+year)]);
+    this.rows.set(rows);
+    this.credits.set(credits.map(c => ({...c, receivedOn:c.day})));
+    this.loadedYear.set(year);
+    this.year = year;
+  }
+
+  private transactionPath(transaction: Transaction): string { return '/receipts/revolut/' + transaction.id; }
+}
