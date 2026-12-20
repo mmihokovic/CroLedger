@@ -109,6 +109,12 @@ A correction reverses an erroneous posting in its original receipt period. The o
 
 **Download KPR CSV** lists the seven KPR columns and appends the installation's registered details and evidence references. Included items cancelled as posting errors appear with a linked negative line. Use the posted date and evidence columns to trace corrections. The CSV covers entries for one business unit. Separate records for multiple business units and the formal KPR print layout are planned. Once receipts or corrections have been recorded in KPR, keep a database backup that includes their history when planning a rollback. [Porezna KPR form](https://porezna-uprava.gov.hr/UserDocsImages/arhiva/HR_obrasci/Documents/POREZ%20NA%20DOHODAK/KPR.pdf)
 
+### Imported receipts in the 2026 close
+
+The review includes active historical balances as of year-end and unpromoted positive GBP MOA/MOR entries by UTC year. A PDF candidate is review evidence only. Resolve it by confirmation or an evidenced bank note, including overlaps with CSV. A settlement before cutover in 2026 needs a distinct, included standalone KPR receipt with identical invoice number, currency, amount and date. Saving a link creates no receipt. Changes to source data invalidate the current review. The archive retains the comparison in review.json.
+
+For each saved PO-SD compare cash and noncash with KPR and paid tax with recorded advances, using report minus ledger. Compare receipt IDs independently of amounts, including reversed entries. Linked Revolut totals use included noncash KPR amounts in EUR. The remainder includes all other noncash receipts. The independent bank control still requires external evidence.
+
 ### Revolut GBP statement
 
 Open **Knjiga prometa (KPR) → Revolut izvodi** and choose a stable local account label. Reuse it across date ranges and currency exports of the same account. Files are limited to 1,000,000 bytes and 3,000 rows. The original, SHA-256, actor, time, account and review snapshot are stored in the local database after explicit confirmation. [Revolut Business export instructions](https://help.revolut.com/en-HR/help/managing-my-business/viewing-my-account-statements/how-to-get-a-monthly-statement/business/)

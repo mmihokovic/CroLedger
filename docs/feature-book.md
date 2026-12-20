@@ -103,7 +103,14 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 3. Provjerite preostali iznos, unesite tečaj, datum i dokaz te potvrdite uplatu. Za 3.999 GBP na računu od 4.000 GBP ostaje otvoren 1 GBP. Veći iznos od otvorenog nije moguće povezati. Jedna uplata pokriva jedan račun.
 4. Ako se PDF i CSV preklapaju, usporedite izvornike. Za još nepovezanu uplatu koristite CSV. Ako je PDF već proknjižen, nemojte knjižiti CSV ponovno. Pogrešnu vezu stornirajte u KPR-u uz obrazloženje prije ponovnog povezivanja.
 
-**Nastavak O05.6–8**
+**O05.7 · usklađenje za 2026.**
+
+1. U **Zatvaranje 2026.** provjerite povezane Revolut primitke i ostale bezgotovinske primitke. Usporedite ih s neovisnim izvodom. Zbroj obuhvaća evidentirane primitke u EUR, bez storna i izuzeća.
+2. Pregledajte račune, naplate i preostali dug na kraju godine. Otvorenih 1 GBP nije naplata. Za GBP priljev iz PDF-a s oznakom UTC provjerite datum, izvornik i preklapanje s CSV-om. Povežite uplatu kroz Revolut ili u kontroli objasnite izuzeće, primjerice istu uplatu iz drugog izvoda.
+3. Za naplatu iz 2026. evidentiranu prije prijenosa odaberite aktivan samostalni primitak istog broja računa, datuma, iznosa i valute. Provjerite dokaz. Ako nedostaje, prvo provjerite izvorne knjige. Jedan redak KPR-a može pokrivati samo jednu takvu naplatu. Spremanje pregleda čuva vezu bez promjene iznosa.
+4. Odaberite verziju PO-SD-a. Razlika je iznos na obrascu umanjen za odgovarajući iznos iz KPR-a ili evidencije predujmova. Pregledajte i stavke koje postoje samo u jednoj evidenciji. Primjerice, ako je primitak od 120 EUR storniran i zamijenjen drugim od 120 EUR, razlika je nula, a prikazuju se obje promjene. Ponovno spremite pregled nakon ispravaka.
+
+**Nastavak O05.6 i O05.8**
 
 Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
 

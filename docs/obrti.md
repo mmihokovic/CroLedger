@@ -4,7 +4,7 @@
 
 **Polazište od 17. prosinca 2026.** Pregled lokalne verzije `409a8d0`. Za paušalni obrt radi osnovni put od inozemnog računa do pripreme PO-SD-a. Dohodaš može koristiti dio funkcija za račune i naplate. Još nema svojih knjiga ni obračuna dohotka.
 
-**Stanje 19. prosinca 2026.** O01 je implementiran. O02 omogućuje procjenu poreza i doprinosa. Otvorene službene provjere navedene su uz O02. O03 ima završnu kontrolu 2026. i arhivu. O04 podržava lokalnu pripremu i evidenciju. Rad s ovlaštenim kanalom čeka provjeru. O05.1 i O05.2 omogućuju pregled i spremanje prijedloga uvoza. O05.3 omogućuje [prijenos povijesnih računa i početnih stanja](feature-book.md#uvoz-postojećeg-poslovanja). O05.4 omogućuje pregled i arhivu Revolut PDF i CSV izvoda. O05.5 povezuje GBP uplate s izdanim i povijesnim računima.
+**Stanje 20. prosinca 2026.** O01 je implementiran. O02 omogućuje procjenu poreza i doprinosa. Otvorene službene provjere navedene su uz O02. O03 ima završnu kontrolu 2026. i arhivu. O04 podržava lokalnu pripremu i evidenciju. Rad s ovlaštenim kanalom čeka provjeru. O05.1 i O05.2 omogućuju pregled i spremanje prijedloga uvoza. O05.3 omogućuje [prijenos povijesnih računa i početnih stanja](feature-book.md#uvoz-postojećeg-poslovanja). O05.4 omogućuje pregled i arhivu Revolut PDF i CSV izvoda. O05.5 povezuje GBP uplate s izdanim i povijesnim računima. O05.7 uspoređuje naplate s KPR-om i odabranim PO-SD-om za 2026.
 
 **Upozorenja, predmet i rokovi su dostupni.** [O03A · Izlazak iz paušala](#o03a-izlazak-iz-paušala) povezuje O01, O03 i knjige dohodaša. Dokumentacija je dostupna u O03A.3. O03A.4 omogućuje zasebnu potvrdu prijenosa i radnu evidenciju. Prijenos stavki treba koristiti isti postupak kao povijesni uvoz.
 
@@ -181,7 +181,9 @@ U KPR-u, na pregledu ili u poreznom kalendaru otvorite **Prijelaz na poslovne kn
 - [x] O05.3 · Prenijeti pregledane povijesne račune i početna stanja u odgovarajuće evidencije uz izvornike i zasebnu potvrdu. Zadržati izvorni broj i datum bez novog izdavanja.
 - [x] O05.4 · Pregled i arhiva hrvatskog Revolut Business PDF-a i proširenog engleskog CSV-a. Provjeriti salda kad su dostupna, ponovni uvoz i preklapanja. [Upute](feature-book.md#revolut-izvodi)
 - [x] O05.5 · Povezati GBP uplate s povijesnim računima i PDF stavkama.
-- [ ] O05.6–O05.8 · Dodati upute za konverziju uz ChatGPT, usklađenje KPR-a i PO-SD-a te opcionalnu AI obradu.
+- [ ] O05.6 · Dodati upute za konverziju uz ChatGPT.
+- [x] O05.7 · Uskladiti bankovne uplate, naplate povijesnih računa, KPR i spremljeni PO-SD. [Provjera 20. prosinca 2026.](implementation-status.md#o057-reconciliation)
+- [ ] O05.8 · Dodati opcionalnu AI obradu.
 
 - [ ] [Uvoz postojećeg poslovanja](feature-book.md#uvoz-postojećeg-poslovanja) iz ranijih računa i višegodišnjih izvoda uz potvrdu predloženih knjiženja.
 - [ ] Usporediti anonimizirani uzorak s [formatom uvoza](requirements/tax.md#revolut-gbp-statement). Zabilježiti razlike u stupcima, datumima, valutama, predznacima i naknadama. Napraviti potpuno sintetski test istog formata.

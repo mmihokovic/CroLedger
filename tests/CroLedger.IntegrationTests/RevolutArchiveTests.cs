@@ -61,6 +61,9 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(3, more.GetProperty("duplicates").GetInt32());
             await Confirm(overlapping, more);
             Assert.Empty((await http.GetFromJsonAsync<JsonElement>(path + "/2026", ct)).EnumerateArray());
+            var close = await http.GetFromJsonAsync<JsonElement>("/api/tax/close/2026", ct);
+            Assert.Equal(2, close.GetProperty("issues").EnumerateArray().Count(i => i.GetProperty("code").ValueEquals("bankUnmatched")));
+            Assert.Equal(0m, Amount(close.GetProperty("reconciliation"), "linkedEur"));
             var credits = (await http.GetFromJsonAsync<JsonElement>(path + "/pdf/2026", ct)).EnumerateArray().ToArray();
             Assert.Equal(2, credits.Length);
             var promote = new { identity = credits[0].GetProperty("identity").GetString(), receivedOn = "2026-01-03", confirmed = true };
@@ -68,6 +71,9 @@ public sealed partial class FlatRateTaxReportTests
             await CheckProblem(invalidDate, HttpStatusCode.BadRequest, "receivedOn", ct);
             var selected = await PostForJson(http, path + "/pdf", promote, ct);
             Assert.Equal(selected.GetGuid(), (await PostForJson(http, path + "/pdf", promote, ct)).GetGuid());
+            var afterPromotion = await http.GetFromJsonAsync<JsonElement>("/api/tax/close/2026", ct);
+            Assert.Equal(2, afterPromotion.GetProperty("data").GetProperty("bank").GetArrayLength());
+            Assert.NotEqual(close.GetProperty("source").GetString(), afterPromotion.GetProperty("source").GetString());
             const string text = """
                 Date completed (UTC);Transaction ID;Type;Currency;Amount;Fee;Total amount;Balance;State;Description
                 2026-01-02;A;TRANSFER;GBP;100;0;100;100;COMPLETED;"Synthetic; client"

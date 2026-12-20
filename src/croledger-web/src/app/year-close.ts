@@ -13,7 +13,11 @@ interface Entry {
   rateEvidence: string | null; exclusionReason: string | null; treatment: string; invoiceId: string | null;
   reversal: { reference: string; reason: string } | null;
 }
+interface Prior {
+  id:string; on:string; amount:string; evidence:string; candidates:string[];
+}
 interface Review {
+  priorReceipts: Record<string,string>;
   filer: Filer; units: { name: string; address: string }[];
   assignments: Record<string, number>; bankNotes: Record<string, string>;
   bankEur: string | null; cashEur: string | null; pkkEur: string | null; domesticEur: string | null;
@@ -22,7 +26,12 @@ interface Review {
   joint: { registration: string; email: string; partners: { name: string; oib: string; share: string }[] } | null;
 }
 interface View {
+  reconciliation: { linkedEur:string; otherNonCashEur:string; reports:{
+    id:string; cashDelta:string; nonCashDelta:string; advancesDelta:string; onlyBook:string[]; onlyReport:string[];
+  }[] };
   data: {
+    imported?: { id:string; number:string; issued:string; customer:string; currency:'EUR'|'GBP'|'USD'; total:string;
+      openingPaid:string; open:string; receipts:string[]; prior:Prior[] }[];
     electronic: { id: string; document: { number: string } }[];
     sales: { sale: { id: string }; number: string }[];
     oib: string; book: { totalEur: string; cashEur: string; nonCashEur: string; entries: Entry[] };
@@ -80,6 +89,10 @@ export class YearClosePage {
     reviewEvidence: 'bankEvidence' };
   readonly actions: Record<string, Message> = { review: 'closeReview', close: 'closeLock', reopen: 'closeReopen' };
   review!: Review;
+  entries = new Map<string,Entry>();
+  invoiceReceipts = new Map<string,Entry[]>();
+  readonly differences = [['kprCash','cashDelta'],['kprNonCash','nonCashDelta'],['advances','advancesDelta']] as const;
+  comparison(v:View) { return v.reconciliation.reports.find(r => r.id === this.review.reportId); }
   reason = '';
   dirty = false;
   constructor() { void this.state.run(() => this.reload()); }
@@ -91,10 +104,25 @@ export class YearClosePage {
       activityName: '', activityCode: '', activityAddress: '' };
     this.review = v.review ? structuredClone(v.review) : {
       filer: { ...filer }, units: [{ name: filer.activityName, address: filer.activityAddress }],
-      assignments: {}, bankNotes: {}, bankEur: null, cashEur: null, pkkEur: null, domesticEur: null,
+      priorReceipts: {}, assignments: {}, bankNotes: {}, bankEur: null, cashEur: null, pkkEur: null, domesticEur: null,
       vatChangeOn: null, bankEvidence: '', pkkEvidence: '', vatEvidence: '', reportId: report?.id ?? null,
       importResult: 'pending', checkResult: 'pending', portalEvidence: '', joint: null,
     };
+    this.entries = new Map(v.data.book.entries.map(e => [e.id, e]));
+    this.invoiceReceipts.clear();
+    for (const e of this.entries.values()) {
+      if (!e.invoiceId) continue;
+      const rows = this.invoiceReceipts.get(e.invoiceId) ?? [];
+      rows.push(e);
+      this.invoiceReceipts.set(e.invoiceId, rows);
+    }
+    const saved = this.review.priorReceipts ?? {};
+    this.review.priorReceipts = {};
+    for (const h of v.data.imported ?? []) {
+      for (const p of h.prior) {
+        if (p.candidates.includes(saved[p.id])) this.review.priorReceipts[p.id] = saved[p.id];
+      }
+    }
     if (v.data.tax.profile.periods.some(p => p.joint && (p.state === 'active' || p.state === 'seasonal'))) {
       this.review.joint ??= { registration: '', email: '', partners: [
         { name: '', oib: v.data.oib, share: '' }, { name: '', oib: '', share: '' }] };
@@ -121,6 +149,9 @@ export class YearClosePage {
       for (const [k] of this.totals) review[k] = decimalInput(review[k] ?? '') || null;
       review.vatChangeOn ||= null;
       for (const p of review.joint?.partners ?? []) p.share = decimalInput(p.share);
+      for (const key of Object.keys(review.priorReceipts)) {
+        if (!review.priorReceipts[key]) delete review.priorReceipts[key];
+      }
       for (const key of Object.keys(review.bankNotes)) {
         if (!review.bankNotes[key].trim() || !v.data.bank.some(b => key === b.id && !b.receiptId)) delete review.bankNotes[key];
       }

@@ -10,7 +10,9 @@ namespace CroLedger.Infrastructure;
 public sealed record YearReview(PosdFiler Filer, BookUnit[] Units, Dictionary<Guid, int> Assignments,
     Dictionary<Guid, string> BankNotes, decimal? BankEur, decimal? CashEur, decimal? PkkEur, decimal? DomesticEur,
     string BankEvidence, string PkkEvidence, string VatEvidence, DateOnly? VatChangeOn, Guid? ReportId,
-    string ImportResult, string CheckResult, string PortalEvidence, JointReturn? Joint = null);
+    string ImportResult, string CheckResult, string PortalEvidence, JointReturn? Joint = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    Dictionary<Guid, Guid>? PriorReceipts = null);
 
 public sealed record YearCommand(Guid Id, int Version, string Source, string Action, YearReview? Review = null,
     string? Reason = null);
@@ -24,12 +26,14 @@ public sealed record ClosingSources(string Oib, KprYear Book, FlatRateTaxYear Ta
     PosdSettlementYear Settlement, ClosingInvoice[] Invoices, BankLine[] Bank, ContributionYear Contributions,
     ElectronicInvoiceView[] Electronic, TradeSaleView[] Sales,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    SupplyConfirmation? SupplyReview = null);
+    SupplyConfirmation? SupplyReview = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    ClosingHistory[]? Imported = null);
 public sealed record CloseCheck(string Code, decimal? Difference = null, Guid? Item = null);
 public sealed record YearView(ClosingSources Data, string Source, YearEvent[] History, YearReview? Review,
-    CloseCheck[] Issues, DateOnly? LimitExceededOn, DateOnly? BooksFrom, bool Reviewed, bool Locked, bool Demo);
+    CloseCheck[] Issues, DateOnly? LimitExceededOn, DateOnly? BooksFrom, bool Reviewed, bool Locked, bool Demo, Reconciliation Reconciliation);
 
-public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, ReceiptService receipts,
+public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory directory, ReceiptService receipts,
     FlatRateTaxReports reports, FlatRateAdvances advances, FlatRateTaxPayments payments,
     BusinessClock clock, InstallationMode mode, FlatRateContributions contributions,
     ElectronicInvoicing electronic, TradeSales sales)
@@ -54,6 +58,8 @@ public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, Re
                     .Select(p => (Guid?)p.Id).FirstOrDefault() ??
                 db.StandaloneReceipts.Where(p => p.RevolutTransactionId == t.Id && p.ReversalId == null)
                     .Select(p => (Guid?)p.Id).FirstOrDefault())).ToArrayAsync(ct);
+        var pending = await PendingPdf(taxpayer.Oib, from, until, ct);
+        var history = await Imported(taxpayer.Oib, book, until, ct);
         var invoices = await db.Invoices.AsNoTracking()
             .Where(i => i.IssueDate < until && (i.IssueDate >= from ||
                 db.Payments.Any(p => p.InvoiceId == i.Id && p.ReceivedOn >= from && p.ReceivedOn < until) ||
@@ -64,8 +70,8 @@ public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, Re
                     .Sum(p => p.Amount), i.OriginalInvoiceId,
                 db.Documents.Where(d => d.InvoiceId == i.Id).Select(d => d.Sha256).FirstOrDefault())).ToArrayAsync(ct);
         return new(taxpayer.Oib, book, await reports.GetYear(year, ct), await advances.GetYear(year, ct),
-            await payments.GetAnnual(year, ct), invoices, transactions, await contributions.GetYear(year, ct),
-            await electronic.ForYear(year, ct), await sales.List(year, ct), await TurnoverMonitor.Latest(db, year, ct));
+            await payments.GetAnnual(year, ct), invoices, [.. transactions, .. pending], await contributions.GetYear(year, ct),
+            await electronic.ForYear(year, ct), await sales.List(year, ct), await TurnoverMonitor.Latest(db, year, ct), history);
     }
 
     private static void Validate(YearReview review, ClosingSources data)
@@ -88,6 +94,13 @@ public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, Re
             review.Assignments.Any(a => a.Value < 0 || a.Value >= review.Units.Length ||
                 !data.Book.Entries.Any(e => e.Id == a.Key)))
             throw Invalid();
+        if (review.PriorReceipts is { } links)
+        {
+            var prior = (data.Imported ?? []).SelectMany(h => h.Prior).ToDictionary(p => p.Id);
+            if (links.Values.Distinct().Count() != links.Count ||
+                links.Any(l => !prior.TryGetValue(l.Key, out var item) || !item.Candidates.Contains(l.Value)))
+                throw Invalid();
+        }
         if (PosdXml.ValidateFiler(review.Filer) != review.Filer) throw Invalid();
         review.Joint?.Validate(data);
     }
@@ -105,6 +118,9 @@ public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, Re
         foreach (var i in data.Invoices.Where(i => i.Sha256 is null)) yield return new("missingPdf", null, i.Id);
         foreach (var b in data.Bank.Where(b => b.AmountGbp > 0 && b.ReceiptId is null))
             if (review?.BankNotes.ContainsKey(b.Id) != true) yield return new("bankUnmatched", null, b.Id);
+        foreach (var prior in (data.Imported ?? []).SelectMany(h => h.Prior))
+            if (review?.PriorReceipts == null || !review.PriorReceipts.TryGetValue(prior.Id, out var linked) ||
+                !prior.Candidates.Contains(linked)) yield return new("priorUnlinked", null, prior.Id);
         foreach (var e in book.Entries)
         {
             if (e.Currency != "EUR" && e.Reversal is null && (e.RateDate is null || string.IsNullOrWhiteSpace(e.RateEvidence)))
@@ -183,7 +199,7 @@ public sealed class TradeClosing(CroLedgerDb db, BusinessDirectory directory, Re
         var issues = Check(data, review).ToList();
         if (await db.Conversions.AnyAsync(c => c.Year == year, ct)) issues.Add(new("conversionAnnual"));
         return new(data, source, history, review, issues.ToArray(), exceeded, books,
-            reviewed, history.FirstOrDefault()?.Action == "close", mode.IsDemo);
+            reviewed, history.FirstOrDefault()?.Action == "close", mode.IsDemo, Compare(data));
     }
 
     public async Task<int> Change(int year, YearCommand command, string actor, CancellationToken ct)

@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.7.** Reconcile pending GBP credits and prior settlements in the 2026 close. Trace imported balances and compare receipt IDs, cash, noncash and advances across saved PO-SD versions.
+
 - **O05.5.** Confirm PDF credits, rank open GBP invoices and allocate confirmed Revolut payments to issued or imported invoices. Preserve partial balances, KPR corrections and overlap checks. Back up PostgreSQL before applying RevolutAllocations.
 
 - **O05.4.** Preview and archive Croatian Revolut Business PDF and extended CSV statements. Check currency balances and duplicates before confirmation. [Usage](docs/feature-book.md#revolut-izvodi)

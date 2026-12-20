@@ -1254,6 +1254,14 @@ public sealed partial class FlatRateTaxReportTests
         Assert.Equal(reportId, correction.GetProperty("correctsId").GetGuid());
         Assert.Equal(original, await http.GetByteArrayAsync(tax + "/reports/" + reportId + "/xml", ct));
         var initial = await http.GetFromJsonAsync<JsonElement>(path, ct);
+        var summary = initial.GetProperty("reconciliation");
+        Assert.Equal(705m, Amount(summary, "linkedEur") + Amount(summary, "otherNonCashEur"));
+        Assert.All(summary.GetProperty("reports").EnumerateArray(), r =>
+        {
+            Assert.Equal(0m, Amount(r, "nonCashDelta"));
+            Assert.Empty(r.GetProperty("onlyReport").EnumerateArray());
+            Assert.Empty(r.GetProperty("onlyBook").EnumerateArray());
+        });
         var source = initial.GetProperty("source").GetString();
         var bankNotes = initial.GetProperty("issues").EnumerateArray().Where(i => i.GetProperty("code").GetString() == "bankUnmatched")
             .ToDictionary(i => i.GetProperty("item").GetGuid(), _ => "Synthetic non-business transfer");

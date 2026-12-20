@@ -144,6 +144,14 @@ public sealed partial class FlatRateTaxReportTests
             async Task<decimal> Remaining() => Amount(Assert.Single((await http.GetFromJsonAsync<JsonElement>(
                 path + "/invoices?page=1", ct)).EnumerateArray()), "open");
             Assert.Equal(0.25m, await Remaining());
+            const string closing = "/api/tax/close/2026";
+            Task<JsonElement> ReadClose() => http.GetFromJsonAsync<JsonElement>(closing, ct);
+            var partialClose = await ReadClose();
+            Assert.Equal(0.90m, Amount(partialClose.GetProperty("reconciliation"), "linkedEur"));
+            var previous = Assert.Single(partialClose.GetProperty("data").GetProperty("imported").EnumerateArray());
+            Assert.Equal(0.25m, Amount(previous, "open"));
+            Assert.Equal(receipt, Assert.Single(previous.GetProperty("receipts").EnumerateArray()).GetGuid());
+            Assert.Contains(partialClose.GetProperty("issues").EnumerateArray(), i => i.GetProperty("code").ValueEquals("priorUnlinked"));
             using var over = await Post(http, movements["SYN-OVER"] + "/match", match, ct);
             await CheckProblem(over, HttpStatusCode.Conflict, "revolutInvoice", ct);
             using var blocked = await Post(http, root + "/reverse", undo, ct);
@@ -218,6 +226,30 @@ public sealed partial class FlatRateTaxReportTests
             var item = Assert.Single(handover.GetProperty("items").EnumerateArray());
             Assert.Equal("history-" + identity, item.GetProperty("key").GetString());
             Assert.Equal(1, Amount(item, "open"));
+            var earlier = Guid.NewGuid();
+            await PostForJson(http, "/api/receipts/standalone", new { id = earlier, receivedOn = "2026-01-08",
+                channel = "nonCash", currency = "GBP", amount = "3999", documentNumber = "SYN-23", description = "Example",
+                reference = "SYN-T03", treatment = "turnover", euroPerUnit = "1.2", rateDate = "2026-01-08", rateEvidence = "Synthetic" }, ct);
+            var annual = await ReadClose();
+            var settlement = Assert.Single(annual.GetProperty("data").GetProperty("imported").EnumerateArray()
+                .SelectMany(h => h.GetProperty("prior").EnumerateArray()));
+            Assert.Equal(earlier, Assert.Single(settlement.GetProperty("candidates").EnumerateArray()).GetGuid());
+            var priorLinks = new Dictionary<Guid, Guid> { [settlement.GetProperty("id").GetGuid()] = receipt };
+            var review = new { filer = new { firstName = "Iva", lastName = "Primjer", town = "Zagreb", street = "Primjerna ulica",
+                houseNumber = "1", activityName = "Razvoj", activityCode = "6201", activityAddress = "Primjerna 1" },
+                units = new[] { new { name = "A", address = "A 1" } }, assignments = new Dictionary<Guid, int>(),
+                bankNotes = new Dictionary<Guid, string>(), priorReceipts = priorLinks,
+                bankEur = "4798.80", cashEur = "0", pkkEur = "0", domesticEur = "0",
+                vatChangeOn = (string?)null, reportId = (Guid?)null, bankEvidence = "Bank", pkkEvidence = "PKK",
+                vatEvidence = "Evidence", importResult = "pending", checkResult = "pending", portalEvidence = "" };
+            var command = new { id = Guid.NewGuid(), version = 0, source = annual.GetProperty("source").GetString(), action = "review", review };
+            using var invalidLink = await Post(http, closing, command, ct);
+            await CheckProblem(invalidLink, HttpStatusCode.BadRequest, "reviewInvalid", ct);
+            priorLinks[settlement.GetProperty("id").GetGuid()] = earlier;
+            await PostForJson(http, closing, command, ct);
+            var accepted = await ReadClose();
+            Assert.DoesNotContain(accepted.GetProperty("issues").EnumerateArray(), i => i.GetProperty("code").ValueEquals("priorUnlinked"));
+            Assert.Equal(4798.80m, Amount(accepted.GetProperty("data").GetProperty("book"), "totalEur"));
         }
         finally { Directory.Delete(statePath, recursive: true); }
     }

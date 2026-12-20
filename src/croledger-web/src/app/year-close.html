@@ -14,6 +14,26 @@
     <h2>{{ locale.t('receipts') }} · {{ d.oib }}</h2>
     <p class="sum">{{ locale.money(d.book.totalEur,'EUR') }} / 60.000 EUR</p>
     <p>{{ locale.t('kprNonCash') }} · {{ locale.money(d.book.nonCashEur,'EUR') }} &nbsp; {{ locale.t('kprCash') }} · {{ locale.money(d.book.cashEur,'EUR') }}</p>
+    <h3>{{ locale.t('reconcileTitle') }}</h3>
+    <p>{{ locale.t('bankToBook') }} · <strong>{{ locale.money(v.reconciliation.linkedEur,'EUR') }}</strong>
+      &nbsp; {{ locale.t('otherToBook') }} · <strong>{{ locale.money(v.reconciliation.otherNonCashEur,'EUR') }}</strong></p>
+    @if (comparison(v); as c) {
+      <p><a [href]="'/taxes/close#'+c.id">PO-SD · {{ c.id.slice(0,8) }}</a> · {{ locale.t('reconcileDelta') }}</p>
+      @for (pair of differences; track pair[0]) {
+        <div class="line" [class.warning]="amount(c[pair[1]])!==0">
+          {{ locale.t(pair[0]) }} <strong>{{ locale.money(c[pair[1]],'EUR') }}</strong>
+        </div>
+      }
+      @for (key of c.onlyBook; track key) {
+        <p class="warning">{{ locale.t('onlyBook') }} · <a [href]="'/taxes/close#'+key">{{ entries.get(key)?.documentNumber }} · {{ key.slice(0,8) }}</a></p>
+      }
+      @for (key of c.onlyReport; track key) {
+        <p class="warning">{{ locale.t('onlyReport') }} ·
+          @if (entries.get(key); as entry) { <a [href]="'/taxes/close#'+key">{{ entry.documentNumber }} · {{ key.slice(0,8) }}</a> }
+          @else { {{ key }} }
+        </p>
+      }
+    } @else { <p><a href="/taxes/close#reports">{{ locale.t('reportNeeded') }}</a></p> }
     @if (v.limitExceededOn) { <p class="warning">{{ locale.date(v.limitExceededOn) }} · {{ locale.t('closeFlatWarn') }} {{ locale.t('booksFrom') }} · {{ locale.date(v.booksFrom) }}</p> }
     @else if (amount(d.book.totalEur) >= 54000) { <p class="warning">{{ locale.t('closeWarn') }}</p> }
     @if (v.locked) { <p class="notice">{{ locale.t('yearLocked') }}</p> }
@@ -53,13 +73,50 @@
           <a [routerLink]="['/invoices',i.id]">{{ i.number }}</a>
           <span>{{ locale.date(i.issuedOn) }} · {{ i.customer }}</span>
           <strong>{{ i.paid }} / {{ i.total }} {{ i.currency }}</strong>
+          @for (entry of invoiceReceipts.get(i.id); track entry.id) {
+            <a [href]="'/taxes/close#'+entry.id">KPR · {{ locale.date(entry.receivedOn) }} {{ entry.reversal ? '· Storno' : '' }}</a>
+          }
           @if (i.originalId) { <a [routerLink]="['/invoices',i.originalId]">{{ locale.t('closeOriginal') }}</a> }
         </div>
+      }
+      @if (d.imported?.length) {
+        <h3>{{ locale.t('bankHistory') }}</h3>
+        <p>{{ locale.t('priorHelp') }}</p>
+        @for (h of d.imported; track h.id) {
+          <div class="line" [id]="h.id">
+            <strong>{{ h.number }} · {{ locale.date(h.issued) }} · {{ h.customer }}</strong>
+            <span>{{ locale.t('total') }} {{ locale.money(h.total,h.currency) }}
+              <small>{{ locale.t('openingPaid') }} {{ locale.money(h.openingPaid,h.currency) }}</small></span>
+            <strong>{{ locale.t('yearOutstanding') }} {{ locale.money(h.open,h.currency) }}</strong>
+            @for (id of h.receipts; track id) {
+              @if (entries.get(id); as row) {
+                <a [href]="'/taxes/close#'+id">KPR · {{ locale.date(row.receivedOn) }} · {{ locale.money(row.euroAmount,'EUR') }}</a>
+              }
+            }
+          </div>
+          @for (p of h.prior; track p.id) {
+            <div class="line" [id]="p.id">
+              <span>{{ locale.date(p.on) }} · {{ locale.money(p.amount,h.currency) }} · {{ p.evidence }}</span>
+              @if (p.candidates.length) {
+                <label>{{ locale.t('linkPrior') }}
+                  <select [(ngModel)]="review.priorReceipts[p.id]">
+                    <option [ngValue]="undefined">—</option>
+                    @for (id of p.candidates; track id) {
+                      <option [value]="id">{{ entries.get(id)?.reference }} · {{ id.slice(0,8) }}</option>
+                    }
+                  </select>
+                </label>
+                @if (review.priorReceipts[p.id]; as id) { <a [href]="'/taxes/close#'+id">KPR · {{ id.slice(0,8) }}</a> }
+              } @else { <a routerLink="/receipts">{{ locale.t('priorUnlinked') }}</a> }
+            </div>
+          }
+        }
       }
       <h3>{{ locale.t('closeBankRows') }} · <a routerLink="/receipts/revolut">Revolut GBP</a></h3>
       @for (b of d.bank; track b.id) {
         <div class="line" [id]="b.id">
-          <span>{{ locale.date(b.date) }} · {{ b.description }} <small>{{ b.transactionId }} · {{ b.reference }}</small></span>
+          <span>@if (b.transactionId.startsWith('PDF-UTC-')) { <strong>{{ locale.t('pendingPdf') }} · </strong> }
+            {{ locale.date(b.date) }} · {{ b.description }} <small>{{ b.transactionId }} · {{ b.reference }}</small></span>
           <strong>{{ locale.money(b.amountGbp,'GBP') }}</strong>
           @if (b.receiptId) { <a [href]="'/taxes/close#'+b.receiptId">KPR · {{ b.receiptId.slice(0,8) }}</a> }
           @else if (amount(b.amountGbp)>0) { <label>{{ locale.t('closeExplain') }}<input maxlength="500" [(ngModel)]="review.bankNotes[b.id]"></label> }
