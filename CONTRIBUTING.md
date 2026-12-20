@@ -32,6 +32,10 @@ The pinned .NET 10 SDK runs its built-in analyzers. CI treats warnings as errors
 
 Use GitHub's default CodeQL setup for the public repository. Keep standard GitHub-hosted Linux runners. Reassess costs and disable dependent automation before changing repository visibility or runner class. No paid review provider, AI model or deployment is configured by these workflows.
 
+## Financial review
+
+Follow the [financial review procedure](docs/financial-review.md) for every PR. The owner records the decision in a separate PR conversation comment for the current commit. Contributors should provide synthetic evidence and respond to findings. No paid subscription or second maintainer is required.
+
 ## Pull request workflow
 
 Follow [the development guide](docs/development.md) and [repository instructions](AGENTS.md). Use one linked issue per focused change and the PR template. The verification workflow checks the changed Git range for secrets, restores locked dependencies, builds, validates the EF model, runs unit and PostgreSQL integration tests, and checks Angular and a disposable browser demo. The two exact Gitleaks fingerprints are Java method and record declarations in the local AS4 test harness. Review new findings individually.
