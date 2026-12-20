@@ -8,6 +8,17 @@
 <section class="panel">
   <p>{{ locale.t('clifDescription') }}</p>
   <small>{{ locale.t('clifExampleNote') }}</small>
+  <details class="guide" (toggle)="copyResult.set(null)">
+    <summary>{{ locale.t('clifGuide') }}</summary>
+    <p class="notice">{{ locale.t('clifPrivacy') }}</p>
+    <p>{{ locale.t('clifSteps') }}</p>
+    <textarea #instructions rows="9" readonly [attr.aria-label]="locale.t('clifGuide')" [value]="locale.t('clifPrompt')"></textarea>
+    <div class="actions">
+      <button type="button" mat-stroked-button (click)="copyGuide(instructions)">{{ locale.t('clifCopy') }}</button>
+      @if (copyResult(); as result) { <span role="status">{{ locale.t(result) }}</span> }
+    </div>
+  </details>
+  @if (trade) { <a routerLink="/receipts/revolut">{{ locale.t('clifBank') }}</a> }
   <div class="upload">
     <label>{{ locale.t('clifChoose') }}
       <input #upload type="file" accept=".json,application/json" [disabled]="state.busy()" (change)="choose(upload.files?.item(0) ?? null)">

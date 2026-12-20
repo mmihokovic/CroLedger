@@ -112,7 +112,13 @@ Obrtnik za odabrano razdoblje vidi svoj način oporezivanja, pripadajuće knjige
 
 **[Plan završetka O05](requirements/o05-zavrsetak.md)**
 
-Prvo pripremiti upute za pretvorbu nestandardnih računa u CLIF (O05.6). Slijede provjere bankovnih formata, salda, naknada, raspodjela i povrata. Opcionalna AI obrada (O05.8) koristi isti pregled prijedloga.
+**O05.6 · priprema računa uz ChatGPT**
+
+1. U **Uvoz podataka** otvorite **Kako pripremiti Excel ili PDF račun uz ChatGPT?** Preuzmite shemu i kopirajte upute. Ako preglednik zabrani kopiranje, označeni tekst kopirajte ručno.
+2. U vanjskoj usluzi koristite samo dopuštenu kopiju bez osjetljivih podataka. CroLedger sam ništa ne šalje. Prije uvoza lokalno vratite izvorne vrijednosti i provjerite OIB, broj, datum, kupca, stavke i ukupan iznos.
+3. Učitajte UTF-8 JSON i provjerite izvore, pogreške i duplikate. Spremanje prijedloga ne izdaje račun i ne mijenja KPR. Za Revolut izvode koristite izravni uvoz.
+
+Slijedi provjera bankovnih formata O05.9. Opcionalna AI obrada u aplikaciji ostaje u O05.8.
 
 Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV izvode koji se mogu preklapati kroz više godina. Sačuvaj original, broj i datum izdavanja bez ponovnog izdavanja. Prije knjiženja prikaži prijedloge veza, pogreške izračuna stavki i razlike u naplati.
 

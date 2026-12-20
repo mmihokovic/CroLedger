@@ -13,6 +13,20 @@ CLIF is the interchange format for historical records. An exporter or a person c
 
 The example shows a December GBP 4,000 invoice and a January GBP 3,999 incoming transfer. The richer example proposes a partial payment. These are independent records. The review does not write off the difference, decide the tax year, book a receipt or generate a new invoice.
 
+## O05.6 · Preparing an invoice with ChatGPT
+
+In **Import**, expand the Excel/PDF guide. Download the schema, copy the instructions and attach only an authorised, redacted copy of the invoice in your chosen external service. CroLedger copies static text only. If clipboard access is denied, use the selected text. Do not copy real data into public support channels. Restore redacted values locally and check each required field against the original before preview.
+
+Use the same synthetic sale for these three manual extraction cases. The trade has the demo OIB from the example. Invoice SYN-23 was issued on 22 December 2025 to Example UK Ltd in GB. The only line is Software development, 20 units at GBP 200.00. The invoice total is GBP 4,000.00.
+
+| Layout | Location | Review check |
+| --- | --- | --- |
+| list.xlsx | Sales!A2:J2 | Read the row under invoice, date, customer, country, currency, description, quantity, unit price, tax and total headers. |
+| form.xlsx | Invoice!A1:F22 | Read the header and customer block, item row and bottom total. Ignore the repeated subtotal. |
+| invoice.pdf | Page 1, row 8 | Read the line once. Preserve the invoice date separately from any payment date. |
+
+Expected CLIF is the [minimal example](../../src/CroLedger.Application/Imports/example.json) with only business and invoice data under the format and version header. Omit transactions and vary sourceFile and sourceLocation as above. The [browser regression](../../src/croledger-web/e2e/demo.cjs) tests these expected outputs, both language variants, manual copying, a one-cent error, an ambiguous date and duplicate proposals. This does not test a live AI model or parse original spreadsheets or PDFs. Use the dedicated Revolut path for supported bank statements.
+
 ## Transfer after proposal review
 
 In a trade installation open **Import history → Transfer to register**. The [O05.3 workflow](o05-3-historical-import.md) applies only newly accepted invoice and opening balance rows. Attach separate originals or record a missing-source reason. A historical settlement reduces the opening receivable only. Do not treat it as a bank match or a posted cash receipt. The submitted JSON and proposal identities remain immutable.

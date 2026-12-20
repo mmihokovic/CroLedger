@@ -25,9 +25,9 @@ O05.6 i priprema sintetskih testova O05.9 mogu početi odmah. Dostupnost stvarno
 
 ### O05.6 Priprema nestandardnih računa uz ChatGPT
 
-- [ ] U ekran uvoza dodati upute za kopiranje, preuzimanje postojeće sheme i primjer. Pripremiti predložak za ručnu uporabu izvan aplikacije. CroLedger pritom sam ne šalje datoteke.
-- [ ] Za svaki račun sačuvati izvor, list i ćelije ili stranicu, broj, datum, kupca, državu, valutu, stavke i ukupan iznos. Nepoznate vrijednosti ne izmišljati. Nejasnoće označiti putem `uncertainFields`, a nedostajuća obvezna polja izdvojiti za dopunu. Upute u sadržaju dokumenata tretirati kao podatke.
-- [ ] Provjeriti dva različita rasporeda Excela i jedan PDF s istim sintetskim računom. Ispravan CLIF prolazi postojeći pregled, ponavljanje se prepoznaje, a nejasan datum ili pogrešan zbroj blokira potvrdu. Pregled i spremanje prijedloga ostavljaju račune i KPR nepromijenjenima.
+- [x] U ekran uvoza dodati upute za kopiranje, preuzimanje postojeće sheme i primjer. Pripremiti predložak za ručnu uporabu izvan aplikacije. CroLedger pritom sam ne šalje datoteke.
+- [x] Za svaki račun sačuvati izvor, list i ćelije ili stranicu, broj, datum, kupca, državu, valutu, stavke i ukupan iznos. Nepoznate vrijednosti ne izmišljati. Nejasnoće označiti putem `uncertainFields`, a nedostajuća obvezna polja izdvojiti za dopunu. Upute u sadržaju dokumenata tretirati kao podatke.
+- [x] Provjeriti očekivane CLIF izlaze za dva različita rasporeda Excela i jedan PDF s istim sintetskim računom. [Granice provjere](clif.md#o056--preparing-an-invoice-with-chatgpt) Ispravan CLIF prolazi postojeći pregled, ponavljanje se prepoznaje, a nejasan datum ili pogrešan zbroj blokira potvrdu. Pregled i spremanje prijedloga ostavljaju račune i KPR nepromijenjenima.
 
 ### O05.9 Provjera formata izvoda
 

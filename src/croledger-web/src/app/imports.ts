@@ -29,6 +29,9 @@ interface History extends Result { id: string; name: string; digest: string; sav
   imports: [RouterLink, JsonPipe, FormsModule, MatButtonModule],
   templateUrl: './imports.html',
   styles: [`
+    .guide { margin-block: 1rem; }
+    .guide textarea { box-sizing: border-box; width: 100%; font: inherit; padding: .8rem; }
+    .guide summary { cursor: pointer; font-weight: 600; }
     .panel, details { overflow-wrap: anywhere; min-width: 0; }
     .upload { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; margin: 1rem 0; }
     .upload label { flex: 1 1 18rem; min-width: 0; }
@@ -49,6 +52,19 @@ interface History extends Result { id: string; name: string; digest: string; sav
 })
 export class ImportsPage {
   private readonly api = inject(Api);
+  readonly copyResult = signal<'clifCopied' | 'clifManual' | null>(null);
+
+  async copyGuide(text: HTMLTextAreaElement) {
+    try {
+      await navigator.clipboard.writeText(text.value);
+      this.copyResult.set('clifCopied');
+    } catch {
+      text.focus();
+      text.select();
+      this.copyResult.set('clifManual');
+    }
+  }
+
   readonly trade = this.api.session()?.form === 'obrt';
   readonly locale = inject(Locale);
   readonly state = new RequestState();

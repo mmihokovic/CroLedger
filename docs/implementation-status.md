@@ -41,6 +41,10 @@ O05.4 adds local review, confirmation and verified downloads. [Format and bounda
 - The synthetic multi-currency PDF test covers equal payments, overlapping periods, an inconsistent running balance, idempotency and byte-exact archive downloads. CSV coverage includes quoted delimiters, fees, pending transactions, stable IDs, conflicts and possible overlap with PDF rows.
 - Edge at 390 px exercised Croatian PDF review, a repeated upload and English CSV confirmation. KPR remained unchanged. A real CSV sample is still needed for provider-specific export compatibility. O05.5 adds a separate confirmation step for PDF credits.
 
+### O05.6 Invoice preparation
+
+The bilingual import guide copies static instructions. Edge at 390 px exercised a simulated clipboard write and permission denial, invalid totals and uncertain dates. Equivalent CLIF proposals for a spreadsheet list, form and PDF produced one saved proposal and two duplicates. Issued and historical invoices and KPR remained unchanged. External extraction quality was not tested.
+
 ### O05.7 Reconciliation
 
 - A synthetic Edge run at 390 px linked GBP 100 on a December invoice to EUR 120 in January KPR. A second unconfirmed PDF credit was visible. Reversal showed a EUR 120 difference against the saved PO-SD. A replacement receipt brought the difference to zero while both changed IDs remained visible.
