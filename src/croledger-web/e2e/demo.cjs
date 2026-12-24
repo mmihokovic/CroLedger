@@ -81,6 +81,7 @@ async function run() {
     }
     assert.deepEqual(await book(), before);
     await require('./revolut.cjs')(page, get);
+    await require('./first-invoice.cjs')(page, get);
     console.log('Verified both languages, clipboard fallback, invalid rows, three layouts and unchanged registers.');
   } finally {
     await browser.close();

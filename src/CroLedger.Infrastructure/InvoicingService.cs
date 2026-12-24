@@ -48,10 +48,13 @@ public sealed class InvoicingService(
         {
             var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
             var customer = await directory.GetCustomer(invoice.CustomerId, ct);
-            var taxpayer = await directory.InvoiceSupplier(clock.Today, ct);
+            var today = clock.Today;
+            var taxpayer = await directory.InvoiceSupplier(today, ct);
+            var proposed = taxpayer?.Form == TaxpayerForm.Obrt
+                ? await ProposedNumber(taxpayer, today.Year, ct) : null;
             var totals = Money.Price(draft.Lines);
             return new(Summarize(invoice) with { CustomerName = customer.Details.Name }, invoice.Version,
-                draft, totals, Classify(draft, customer.Details, taxpayer), null, null, [], EuroTotal(draft, totals.Total));
+                draft, totals, Classify(draft, customer.Details, taxpayer), null, null, [], EuroTotal(draft, totals.Total), proposed);
         }
 
         var stored = await db.Documents.Where(row => row.InvoiceId == id)
@@ -162,7 +165,7 @@ public sealed class InvoicingService(
 
         var euroTotal = RequireEuroTotal(draft, totals.Total, today);
         var document = new InvoiceDocument(mode.IsDemo, supplier, customer, draft, totals,
-            await NextNumber(supplier, today.Year, ct), today, today.AddDays(draft.PaymentTermsDays), EuroTotal: euroTotal);
+            await NextNumber(supplier, today.Year, ct, input.ExpectedNumber), today, today.AddDays(draft.PaymentTermsDays), EuroTotal: euroTotal);
         StoreDocument(invoice, document, now, InvoiceStatus.Issued);
         if (supplier.Form == TaxpayerForm.Jdoo)
             await books.PostSale(invoice, document, actor, ct);
@@ -259,21 +262,29 @@ public sealed class InvoicingService(
         Version = 1, Status = InvoiceStatus.Draft, CreatedAt = clock.Now
     };
 
-    private async Task<string> NextNumber(TaxpayerDetails supplier, int year, CancellationToken ct)
+    private async Task<string?> ProposedNumber(TaxpayerDetails supplier, int year, CancellationToken ct)
     {
+        var last = await db.InvoiceSequences.Where(s => s.Year == year && s.Series == supplier.Series)
+            .Select(s => (int?)s.LastNumber).SingleOrDefaultAsync(ct) ?? supplier.FirstNumber - 1;
+        if (last >= 999_999) return null;
+        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == supplier.Series)
+            .Select(m => m.Suffix).FirstOrDefaultAsync(ct) ?? "";
+        return HistoricalNumbering.Format(year, supplier.Series, last + 1, suffix);
+    }
+
+    private async Task<string> NextNumber(TaxpayerDetails supplier, int year, CancellationToken ct, string? expected = null)
+    {
+        // The installation lock is held here. A draft preview never reserves a number.
+        var number = await ProposedNumber(supplier, year, ct) ?? throw new RuleViolation("numberLimit", 409);
+        if (expected != null && expected != number) throw new RuleViolation("invoiceNumberChanged", 409);
+        if (await db.Taken(year, number, ct)) throw new RuleViolation("duplicateCompanyInvoice", 409);
         var sequence = await db.InvoiceSequences.FindAsync([year, supplier.Series], ct);
         if (sequence is null)
         {
             sequence = new() { Year = year, Series = supplier.Series, LastNumber = supplier.FirstNumber - 1 };
             db.InvoiceSequences.Add(sequence);
         }
-        if (sequence.LastNumber >= 999_999)
-            throw new RuleViolation("numberLimit", 409);
         sequence.LastNumber++;
-        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == sequence.Series)
-            .Select(m => m.Suffix).FirstOrDefaultAsync(ct) ?? "";
-        var number = HistoricalNumbering.Format(year, sequence.Series, sequence.LastNumber, suffix);
-        if (await db.Taken(year, number, ct)) throw new RuleViolation("duplicateCompanyInvoice", 409);
         return number;
     }
 

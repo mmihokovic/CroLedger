@@ -588,7 +588,15 @@ public sealed partial class FlatRateTaxReportTests
         var draft = await invoices.Create(new(customer.Id, "GBP", "en", date, 30, CroatianVatScope.OutsideScope, "GB",
             "Synthetic B2B classification", [new("Software services", "hour", 1m, 600m, 0m)],
             true, CrossBorderVatTreatment.NonEuReverseCharge, new(1.175m, date, "Synthetic rate"), GbpPaymentRoute: GbpPaymentRoute.Local), ct);
-        var issued = await invoices.Issue(draft.Summary.Id, new(draft.Version), "admin", ct);
+        Assert.Equal("2026-GBP-000001", draft.ProposedNumber);
+        var stale = await Assert.ThrowsAsync<RuleViolation>(() => invoices.Issue(draft.Summary.Id,
+            new(draft.Version, "2026-GBP-000002"), "admin", ct));
+        Assert.Equal("invoiceNumberChanged", stale.Code);
+        var issue = new IssueInvoice(draft.Version, draft.ProposedNumber);
+        var issued = await invoices.Issue(draft.Summary.Id, issue, "admin", ct);
+        Assert.Equal(draft.ProposedNumber, issued.Summary.Number);
+        Assert.Null(issued.ProposedNumber);
+        Assert.Equal(issued.DocumentSha256, (await invoices.Issue(draft.Summary.Id, issue, "admin", ct)).DocumentSha256);
         var before = await invoices.GetPdf(issued.Summary.Id, ct);
         await directory.UpdateTaxpayer(taxpayer with { GbpBank = taxpayer.GbpBank! with { AccountNumber = "00005678" } }, ct);
         var after = await invoices.GetPdf(issued.Summary.Id, ct);

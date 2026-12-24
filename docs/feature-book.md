@@ -130,6 +130,16 @@ Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV 
 - Provjeri račun iz prosinca naplaćen u siječnju, preračun prema primjenjivom tečaju i prijenos otvorene stavke. Djelomična uplata ostavlja otvorenu razliku do zasebne odluke. Ponovljeni uvoz ne mijenja knjige.
 - U repozitoriju koristi samo sintetske podatke. [Provjera formata](obrti.md#uzorak-za-provjeru-formata)
 
+## O01.1 Prvi račun za poslovnog kupca u UK-u
+
+1. Koristite zasebnu instalaciju u načinu `Local` s vlastitom bazom, mapom stanja i jedinstvenim lozinkama. Demo je samo za vježbu. Prije prijenosa provjerite sigurnosnu kopiju i probnu obnovu u praznoj bazi.
+2. U postavkama potvrdite naziv i adresu obrta, OIB, status paušalca i odvojeno PDV status i PDV ID. Provjerite adresu, poslovni identifikator i porezni status kupca te koja poslovna jedinica prima uslugu.
+3. Uvezite stare račune kao povijesne dokumente. Priložite izvornike i provjerite godinu, zadnji broj i nastavak serije prema internom aktu. Ako se serija razlikuje ili nedostaje broj, zaustavite izdavanje i provjerite evidenciju. Ne izdajte ponovno uvezene račune.
+4. Odaberite GBP, engleski i lokalnu uplatu u UK-u. Usporedite primatelja, sort code i broj računa s podacima banke. Za međunarodnu uplatu zasebno provjerite IBAN i BIC.
+5. Potvrdite mjesto usluge, vrstu poreznog tretmana i odgovarajuću napomenu prema [provjerenom scenariju](implementation-status.md#o011-first-uk-invoice). Provjerite opis, količinu i cijenu svake usluge, popuste, datum usluge, rok plaćanja, iznos GBP i protuvrijednost EUR te datum, smjer i dokaz tečaja. Ogledni tečaj nije tečaj za stvarni račun.
+6. Na nacrtu usporedite predloženi broj i način uplate. Otvorite PDF nacrta. Broj nije rezerviran. Nakon upozorenja o promjeni ponovno učitajte nacrt i provjerite seriju. Vlasnik potvrđuje sve navedeno prije stvarnog izdavanja.
+7. Izdani PDF sadrži konačni broj i referencu. Spremite izvornik i sigurnosnu kopiju. Naplatu evidentirajte tek nakon zasebne provjere primitka.
+
 ## Upute za uplatu na Revolut GBP
 **Redoslijed.** Prvo upute za uplatu na GBP računu i provjera s izvodom.
 
