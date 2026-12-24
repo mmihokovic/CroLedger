@@ -57,14 +57,25 @@ public static class FlatRateTax
         if (index < 0)
             throw new RuleViolation("flatRateAnnualisedLimit");
 
-        var annualBase = (year, index) switch
-        {
-            (2027, 5) => 15_000m,
-            (2027, 6) => 27_000m,
-            _ => Brackets[index].Base
-        };
+        var annualBase = AnnualBase(year, index);
         var taxBase = Money.Round(annualBase * months / 12m);
         return Tax(months, index + 1, Money.Round(annualised), taxBase, paid, relief);
+    }
+
+    private static decimal AnnualBase(int year, int index) => (year, index) switch
+    {
+        (2027, 5) => 15_000m,
+        (2027, 6) => 27_000m,
+        _ => Brackets[index].Base
+    };
+
+    // The 2026 PO-SD monthly field sets the next year's advance. Preserve the assessed
+    // year and use the exact bracket already determined before annualisation rounding.
+    public static decimal PosdMonthly(int year, FlatRateAmounts assessment, FlatRateRelief relief, bool joint)
+    {
+        if (year != 2026 || joint || relief != FlatRateRelief.None || assessment.Bracket is not (6 or 7))
+            return assessment.MonthlyTaxEur;
+        return Money.Round(AnnualBase(2027, assessment.Bracket - 1) * 0.12m / 12m);
     }
 
     public static FlatRateAmounts HolderTax(FlatRateAmounts joint, decimal assessedIncome, decimal paid, FlatRateRelief relief)

@@ -137,9 +137,12 @@
         <div><dt>{{ locale.t('posdBase') }}</dt><dd>{{ locale.money(result.amounts.taxBaseEur, 'EUR') }}</dd></div>
         <div><dt>{{ locale.t('posdGrossTax') }}</dt><dd>{{ locale.money(result.amounts.grossTaxEur, 'EUR') }}</dd></div>
         <div><dt>{{ locale.t('posdReliefAmount') }}</dt><dd>{{ locale.money(result.amounts.reliefEur, 'EUR') }}</dd></div>
-        <div><dt>{{ locale.t('posdMonthly') }}</dt><dd>{{ locale.money(result.amounts.monthlyTaxEur, 'EUR') }}</dd></div>
+        <div><dt>{{ locale.t(view.year === 2026 && result.facts.relief === 'none' && !result.facts.holderIncomeEur ? 'posdNextAdvance' : 'posdMonthly') }}</dt><dd>{{ locale.money(result.amounts.monthlyTaxEur, 'EUR') }}</dd></div>
       </dl>
 
+      @if (view.year === 2026 && result.amounts.bracket >= 6) {
+        <p class="notice">{{ locale.t('posdVerifyAdvance') }}</p>
+      }
       @if (saved(); as report) {
         <a mat-flat-button [href]="'/api' + reportPath(report) + '/xml'">{{ locale.t('posdDownload') }}</a>
       } @else if (result.canSave) {
@@ -185,6 +188,9 @@
                 <td>{{ report.filer.firstName }} {{ report.filer.lastName }} · {{ report.filer.activityName }}</td>
                 <td>
                   {{ locale.money(report.preview.amounts.taxEur, 'EUR') }}
+                  @if (view.year === 2026 && report.preview.amounts.bracket >= 6) {
+                    <br><small>{{ locale.t('posdArchivedAdvance') }} {{ locale.money(report.preview.amounts.monthlyTaxEur, 'EUR') }}</small>
+                  }
                   @if (report.kprChanged) { <br><small>{{ locale.t('posdKprChanged') }}</small> }
                   @if (report.advancePaymentsChanged) { <br><small>{{ locale.t('posdAdvancesChanged') }}</small> }
                 </td>

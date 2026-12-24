@@ -71,6 +71,8 @@ Na dan pregleda prošlo je 58 jediničnih i 9 PostgreSQL integracijskih testova 
 
 ### O03 KPR i zatvaranje 2026.
 
+- [x] [Mjesečni predujam za 2027.](feature-book.md#po-sd-za-2026-i-predujam-za-2027) za pojedinačni obrt bez olakšica. Provjera prihvata u ePoreznoj ostaje otvorena.
+
 **17. prosinca 2026.** [Provjera O03](implementation-status.md#2026-year-close) · [Upute i ograničenja](requirements/tax.md#2026-closing). Usporedba s bankom, PKK-om i domaćim prometom koristi ručno potvrđene iznose. Za zajednički obrt pokriven je nositelj jedne djelatnosti s potvrđenom raspodjelom. Mješoviti režimi i obustava cijele godine zahtijevaju dodatnu provjeru.
 
 - [x] Izraditi propisani ispis i PDF KPR-a po poslovnoj jedinici gdje je potrebno te zajednički godišnji pregled.

@@ -61,7 +61,7 @@ public static class PosdXml
                     Amount("UkupniPorezIPrirez", amounts.GrossTaxEur), Amount("UmanjenjePorezaIPrireza", amounts.ReliefEur),
                     Amount("UkupnaObvezaPorezaIPrireza", amounts.TaxEur), Amount("UkupniUplaceniPorezIPrirez", facts.PaidTaxEur),
                     Amount("RazlikaZaUplatu", amounts.ToPayEur), Amount("RazlikaZaPovrat", amounts.OverpaidEur),
-                    Amount("MjesecniPausalniPorezIPrirez", amounts.MonthlyTaxEur)),
+                    Amount("MjesecniPausalniPorezIPrirez", FlatRateTax.PosdMonthly(year, amounts, facts.Relief, joint))),
                 Node("DostavaPrilogaPOSD30DaNe", "NE"), Node("Prilozi")));
 
         using var buffer = new MemoryStream();

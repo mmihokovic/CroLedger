@@ -1,5 +1,15 @@
 # CroLedger implementation status
 
+## PO-SD monthly advance for 2027
+
+Checked 24 December 2026 against the [transition rules and limits](requirements/tax.md#po-sd-for-2025-and-2026). Synthetic full-year tests cover all seven bands in 2025 and 2026. In the Croatian Taxes screen, preview, save and XML download with EUR 1,000 paid produced the following results. All three files validated offline against the published PO-SD v3-0 XSD. No external portal validation, login or filing.
+
+| Year | Receipts EUR | Annual tax EUR | Due EUR | Overpaid EUR | Monthly field EUR |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2026 | 55,000 | 1,080 | 80 | 0 | 270 |
+| 2026 | 45,000 | 900 | 0 | 100 | 150 |
+| 2025 | 55,000 | 1,080 | 80 | 0 | 90 |
+
 ## O01.1 First UK invoice
 
 Checked 24 December 2026. [Owner checklist](feature-book.md#o011-prvi-račun-za-poslovnog-kupca-u-uk-u) · [Browser rehearsal](../src/croledger-web/e2e/first-invoice.cjs) · [Source register](compliance/sources.md)

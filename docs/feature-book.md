@@ -130,6 +130,10 @@ Uvezi ranije izdane račune iz Excela i PDF-a te viševalutne Revolut PDF i CSV 
 - Provjeri račun iz prosinca naplaćen u siječnju, preračun prema primjenjivom tečaju i prijenos otvorene stavke. Djelomična uplata ostavlja otvorenu razliku do zasebne odluke. Ponovljeni uvoz ne mijenja knjige.
 - U repozitoriju koristi samo sintetske podatke. [Provjera formata](obrti.md#uzorak-za-provjeru-formata)
 
+## PO-SD za 2026. i predujam za 2027.
+
+U **Porezi** odaberite 2026. i izračunajte PO-SD. Kod pojedinačne djelatnosti bez olakšica VI. razred prikazuje mjesečni predujam od 150 EUR, a VII. od 270 EUR. Godišnji obračun i razlika za uplatu ili povrat ostaju prema pravilima 2026. Prije izvoza provjerite predujam s računovođom. Ranije spremljeni XML ostaje isti. Za nepredani obrazac po potrebi spremite novu verziju. Za već predani obrazac prvo provjerite treba li ispravak. [Provjere i ograničenja](requirements/tax.md#po-sd-for-2025-and-2026)
+
 ## O01.1 Prvi račun za poslovnog kupca u UK-u
 
 1. Koristite zasebnu instalaciju u načinu `Local` s vlastitom bazom, mapom stanja i jedinstvenim lozinkama. Demo je samo za vježbu. Prije prijenosa provjerite sigurnosnu kopiju i probnu obnovu u praznoj bazi.
