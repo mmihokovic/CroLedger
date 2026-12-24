@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O01.1.** Sole traders can review the proposed number and GBP payment route on a draft. If another invoice takes that number, reload and review before issuing. No migration. Existing API clients may supply `expectedNumber` alongside the draft version.
+
 - **O05.6.** Copy Croatian or English instructions to prepare CLIF proposals from spreadsheet and PDF invoices. Review sensitive fields locally before importing. No automated upload or posting.
 
 - **O05.7.** Reconcile pending GBP credits and prior settlements in the 2026 close. Trace imported balances and compare receipt IDs, cash, noncash and advances across saved PO-SD versions.

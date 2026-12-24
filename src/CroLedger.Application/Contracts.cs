@@ -33,7 +33,7 @@ public sealed record DraftInput(
 public sealed record InvoiceExchangeRate(decimal? EuroPerUnit, DateOnly? EffectiveOn, string? Evidence);
 
 public sealed record UpdateDraft(int Version, DraftInput Draft);
-public sealed record IssueInvoice(int Version);
+public sealed record IssueInvoice(int Version, string? ExpectedNumber = null);
 public sealed record CreditInvoice(string Reason, InvoiceExchangeRate? ExchangeRate = null);
 
 public sealed record InvoiceSummary(
@@ -42,7 +42,8 @@ public sealed record InvoiceSummary(
 
 public sealed record InvoiceView(
     InvoiceSummary Summary, int Version, DraftInput Draft, InvoiceTotals Totals, InvoiceRoute Route,
-    Guid? RelatedInvoiceId, string? DocumentSha256, IReadOnlyList<PaymentView> Payments, decimal? EuroTotal = null);
+    Guid? RelatedInvoiceId, string? DocumentSha256, IReadOnlyList<PaymentView> Payments, decimal? EuroTotal = null,
+    string? ProposedNumber = null);
 
 public sealed record InvoiceDocument(
     bool IsDemo, TaxpayerDetails Supplier, CustomerDetails Customer, DraftInput Draft, InvoiceTotals Totals,

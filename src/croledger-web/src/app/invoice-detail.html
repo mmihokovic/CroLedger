@@ -28,6 +28,16 @@
   @if (isDraft) {
     <p [class.notice]="invoice.route !== 'ordinary'" [class.muted]="invoice.route === 'ordinary'">{{ locale.t(routeMessage(invoice.route)) }}</p>
   }
+  @if (isDraft && invoice.route === 'ordinary' && invoice.proposedNumber) {
+    <section class="panel">
+      <strong>{{ locale.t('invoiceNext') }} · {{ invoice.proposedNumber }}</strong>
+      <p>{{ locale.t('invoiceCheck') }}</p>
+      @if (row.currency === 'GBP') {
+        <p>{{ locale.t('gbpPaymentRoute') }} · {{ locale.t(invoice.draft.gbpPaymentRoute === 'local' ? 'gbpLocal' :
+          invoice.draft.gbpPaymentRoute === 'swift' ? 'gbpSwift' : 'gbpStandard') }}</p>
+      }
+    </section>
+  }
   <section class="panel">
     <dl class="summary-grid">
       <div><dt>{{ locale.t('customer') }}</dt><dd>{{ row.customerName }}</dd></div>

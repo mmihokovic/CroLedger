@@ -1,5 +1,15 @@
 # CroLedger implementation status
 
+## O01.1 First UK invoice
+
+Checked 24 December 2026. [Owner checklist](feature-book.md#o011-prvi-račun-za-poslovnog-kupca-u-uk-u) · [Browser rehearsal](../src/croledger-web/e2e/first-invoice.cjs) · [Source register](compliance/sources.md)
+
+A Croatian sole trader outside the VAT register supplies ordinary custom development to a taxable business receiving it at its UK establishment. Verify business evidence, establishment and exceptions first. Under [VAT Act Arts. 17(1), 78 and 79](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2013_06_73_1451.html), the assumed place of supply is the UK, outside Croatian VAT. Use the reverse charge designation when the recipient accounts for VAT, checking [HMRC Notice 741A, sections 5–6](https://www.gov.uk/guidance/vat-place-of-supply-of-services-notice-741a) and the customer’s circumstances. The scenario is neither a consumer sale nor a domestic eInvoice transaction under [Fiscalisation Act Arts. 2 and 38](https://narodne-novine.nn.hr/clanci/sluzbeni/2025_06_89_1233.html). Reassess domestic, consumer and exceptional services separately.
+
+Compared the earlier spreadsheet-derived layout locally with a synthetic one-page English PDF. Checked supplier, OIB, customer and business identifier, number, dates, two hourly lines, discounts, GBP total, [EUR equivalent](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2022_09_113_1660.html), rate direction, date and evidence, tax note and bank reference. Local UK beneficiary, sort code and account replace generic international bank instructions. The demo has fictitious values and does not validate the owner's details.
+
+The isolated test imported 21-1-1 and 22-1-1 without reissuing them. The next draft showed 23-1-1. Issuance on 24 December gave 23 January 2027 after 30 days. (8 + 4) × 100 = GBP 1,200 and 1,200 × 1.175 = EUR 1,410. KPR stayed unchanged. A dump restored into an empty PostgreSQL database yielded the same PDF SHA-256 as the downloaded archive. A stale number failed without consuming the counter. Retrying the issued version returned the same document. No production installation, delivery or filing was performed.
+
 ## Confirmed profile change and working register
 
 O03A.4, checked locally on 19 December 2026. [Usage](obrti.md#prijelaz-i-knjige) · [Conversion](../src/CroLedger.Infrastructure/TradeConversions.cs) · [Boundary tests](../tests/CroLedger.UnitTests/ConversionTests.cs)

@@ -133,6 +133,7 @@ export interface FlatRateTaxPayment {
 }
 
 export interface InvoiceView {
+  proposedNumber: string | null;
   summary: InvoiceSummary;
   draft: Draft;
   version: number;

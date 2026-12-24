@@ -44,7 +44,7 @@ export class InvoiceDetail {
 
   issue(invoice: InvoiceView): Promise<void> {
     return this.state.run(async () => this.data.set(
-      await this.api.post<InvoiceView>('/invoices/' + invoice.summary.id + '/issue', { version: invoice.version })));
+      await this.api.post<InvoiceView>('/invoices/' + invoice.summary.id + '/issue', { version: invoice.version, expectedNumber: invoice.proposedNumber })));
   }
 
   duplicate(invoice: InvoiceView, nextMonth: boolean): Promise<void> {

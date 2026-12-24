@@ -51,6 +51,8 @@ Na dan pregleda prošlo je 58 jediničnih i 9 PostgreSQL integracijskih testova 
 
 ### O01 Porezni profil obrta
 
+- [x] [O01.1 · Probno izdavanje prvog GBP računa](feature-book.md#o011-prvi-račun-za-poslovnog-kupca-u-uk-u). Vlasnik posebno provjerava stvarne podatke.
+
 - [x] Razdvojiti pravni oblik, način oporezivanja (paušal, dohodak, dobit), PDV status i PDV ID. Voditi datume primjene, dokaz promjene i podatke iz RPO-a.
 - [x] Obuhvatiti djelatnosti, poslovne jedinice, glavnu ili drugu osnovu osiguranja, samostalnu ili zajedničku djelatnost, prebivalište i olakšice.
 - [x] Evidentirati početak, mirovanje, nastavak, sezonska razdoblja i prestanak rada. Omogućiti ručnu promjenu režima po razdobljima. Priprema prijelaznih stavki ostaje u O03A.
