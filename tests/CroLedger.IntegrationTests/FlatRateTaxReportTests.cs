@@ -81,6 +81,13 @@ public sealed partial class FlatRateTaxReportTests
             using var outside = await Post(http, path + "/preview", facts with { to = "2026-11-30" }, ct);
             await CheckProblem(outside, HttpStatusCode.Conflict, "flatRateReceiptPeriod", ct);
 
+            foreach (var (receipts, monthly, annual) in new[] { ("45000", "150.00", "900.00"), ("55000", "270.00", "1080.00") })
+            {
+                var high = await PostForJson(http, path + "/preview", facts with { cashEur = "0", nonCashEur = receipts }, ct);
+                Assert.Equal(monthly, high.GetProperty("amounts").GetProperty("monthlyTaxEur").GetString());
+                Assert.Equal(annual, high.GetProperty("amounts").GetProperty("taxEur").GetString());
+            }
+
             using var previewResponse = await Post(http, path + "/preview", facts, ct);
             previewResponse.EnsureSuccessStatusCode();
             var preview = await previewResponse.Content.ReadFromJsonAsync<JsonElement>(ct);

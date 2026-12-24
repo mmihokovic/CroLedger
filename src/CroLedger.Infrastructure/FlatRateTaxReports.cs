@@ -74,6 +74,7 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
                 throw new RuleViolation("advancePaymentsChanged", 409);
         }
 
+        amounts = amounts with { MonthlyTaxEur = FlatRateTax.PosdMonthly(year, amounts, facts.Relief, jointDigest != null) };
         return new(confirmed, book.NonCashEur, included.Select(row => row.Id).ToArray(), amounts, FlatRateTax.RulesFor(year),
             year <= FlatRateTax.LastExportYear && (mode.IsDemo || clock.Today > facts.To) &&
                 !await db.Conversions.AnyAsync(c => c.Year == year, ct), book.CashEur,

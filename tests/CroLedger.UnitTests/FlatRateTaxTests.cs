@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Xml.Linq;
+using CroLedger.Application;
 using CroLedger.Domain;
 using Xunit;
 
@@ -5,6 +8,49 @@ namespace CroLedger.UnitTests;
 
 public sealed class FlatRateTaxTests
 {
+    [Theory]
+    [InlineData(11300, 20340, 1695, 1695)]
+    [InlineData(15300, 27540, 2295, 2295)]
+    [InlineData(19900, 35820, 2985, 2985)]
+    [InlineData(30600, 55080, 4590, 4590)]
+    [InlineData(40000, 72000, 6000, 6000)]
+    [InlineData(40001, 90000, 7500, 15000)]
+    [InlineData(50000, 90000, 7500, 15000)]
+    [InlineData(50001, 108000, 9000, 27000)]
+    [InlineData(55000, 108000, 9000, 27000)]
+    [InlineData(60000, 108000, 9000, 27000)]
+    public void PosdAdvanceDoesNotRepriceTheReportedYear(int receipts, int annual, int oldMonthly, int nextMonthly)
+    {
+        foreach (var year in new[] { 2025, 2026 })
+        {
+            var facts = new FlatRateTaxFacts(new(year, 1, 1), new(year, 12, 31), 0, receipts, 1000,
+                FlatRateRelief.None, "Synthetic KPR", "Synthetic payments", true);
+            var assessment = FlatRateTax.Calculate(year, facts.From, facts.To, 0, receipts, 1000, facts.Relief);
+            Assert.Equal(oldMonthly / 100m, assessment.MonthlyTaxEur);
+            var preview = new FlatRateTaxPreview(facts, receipts, [], assessment, FlatRateTax.RulesFor(year), true);
+            var xml = PosdXml.Render(Guid.NewGuid(), year, DateTimeOffset.UnixEpoch, "00000000000",
+                new("Iva", "Primjer", "Zagreb", "Primjerna", "1", "Razvoj", "6201", "Primjerna 1"), preview);
+            using var stream = new MemoryStream(xml);
+            var root = XDocument.Load(stream);
+            decimal Read(string field) => decimal.Parse(root.Descendants().Single(n => n.Name.LocalName == field).Value,
+                CultureInfo.InvariantCulture);
+            Assert.Equal((year == 2026 ? nextMonthly : oldMonthly) / 100m, Read("MjesecniPausalniPorezIPrirez"));
+            Assert.Equal(annual / 100m, Read("UkupnaObvezaPorezaIPrireza"));
+            Assert.Equal(1000m, Read("UkupniUplaceniPorezIPrirez"));
+            Assert.Equal(Math.Max(annual / 100m - 1000, 0), Read("RazlikaZaUplatu"));
+            Assert.Equal(Math.Max(1000 - annual / 100m, 0), Read("RazlikaZaPovrat"));
+        }
+    }
+
+    [Fact]
+    public void TransitionPreservesReliefAndJointAssessments()
+    {
+        var reduced = FlatRateTax.Calculate(2026, new(2026, 1, 1), new(2026, 12, 31), 0, 55000, 0, FlatRateRelief.Vukovar);
+        Assert.Equal(22.50m, FlatRateTax.PosdMonthly(2026, reduced, FlatRateRelief.Vukovar, false));
+        var holder = FlatRateTax.HolderTax(reduced, 4500, 0, FlatRateRelief.None);
+        Assert.Equal(45m, FlatRateTax.PosdMonthly(2026, holder, FlatRateRelief.None, true));
+    }
+
     [Theory]
     [InlineData(0, 1, 20340)]
     [InlineData(1130000, 1, 20340)]
