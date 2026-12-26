@@ -75,7 +75,7 @@ module.exports = async function firstInvoice(page, get) {
     name: 'split.csv', mimeType: 'text/csv',
     buffer: Buffer.from('Date completed (UTC),ID,Type,Currency,Amount,Fee\n' + today + ',SPLIT37,TRANSFER,GBP,1000,0')
   });
-  await button('Preview statement').click();
+  await page.locator('form:has(input[type=file])').getByRole('button', { name: 'Preview statement', exact: true }).click();
   await page.getByLabel(/I checked the account/).check();
   await button('Import statement').click();
   const row = page.locator('tr').filter({ hasText: 'SPLIT37' });
