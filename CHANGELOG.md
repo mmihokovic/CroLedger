@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **UAT-003.** Preview Croatian trade extracts or optionally request company data from the Court Register. Apply selected details in setup, customer and partner forms. No credentials are needed for local extracts.
+
 - **O05.13.** Link an existing credit note, standalone advance or CSV refund from an issued invoice for a flat-rate trade outside VAT. Open balances and linked evidence update without a second KPR entry. Invoice CSV gains adjusted and open columns. Back up before InvoiceAdjustments. Rollback is guarded after use.
 
 - **O05.12.** Split a reviewed GBP credit across issued and imported invoices or link an existing receipt. The remaining balance stays visible. Back up and verify restore before applying SplitBankReceipts. Downgrade is blocked after allocations.

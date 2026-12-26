@@ -3,9 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, Customer, CustomerView, INVOICE_CURRENCIES, Page, RequestState } from './api';
 import { Locale } from './locale';
+import { RegistryLookup } from './registry-lookup';
 
 @Component({
-  imports: [FormsModule, MatButtonModule],
+  imports: [RegistryLookup, FormsModule, MatButtonModule],
   templateUrl: './customers.html',
 })
 export class CustomersPage {

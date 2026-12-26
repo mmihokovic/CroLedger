@@ -27,7 +27,12 @@
         <input name="taxEstablishment" maxlength="2" pattern="[A-Za-z]{2}" [(ngModel)]="customer.taxEstablishment">
         <small>{{ locale.t('countryFormat') }}</small>
       </label>
-      <label>{{ locale.t('businessIdentifier') }}<input name="businessId" maxlength="80" [(ngModel)]="customer.businessIdentifier"></label>
+      <label>{{ locale.t(customer.billingCountry?.toUpperCase() === 'HR' ? 'regBusinessId' : 'businessIdentifier') }}<input name="businessId" maxlength="80" [(ngModel)]="customer.businessIdentifier"></label>
+      @if (customer.billingCountry?.toUpperCase() === 'HR' && customer.kind !== 'consumer') {
+        <app-registry-lookup class="wide" [oib]="customer.businessIdentifier" [excluding]="editingId"
+          [currentName]="customer.name" [currentAddress]="customer.address"
+          (applyEntry)="customer.name=$event.name;customer.address=$event.address" />
+      }
       <label>{{ locale.t('vatIdentifier') }}<input name="vatId" maxlength="80" [(ngModel)]="customer.vatIdentifier"></label>
       <label>{{ locale.t('currency') }}
         <select name="currency" [(ngModel)]="customer.currency">

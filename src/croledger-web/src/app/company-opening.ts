@@ -6,11 +6,12 @@ import { Api, decimalInput, INVOICE_CURRENCIES, RequestState } from './api';
 import type { Account, CompanyBooks, OpeningLine } from './company-api';
 import { CompanyUsers } from './company-users';
 import { Locale } from './locale';
+import { RegistryLookup } from './registry-lookup';
 
 const emptyLine = (): OpeningLine => ({ account: '', debit: '0', credit: '0', openItem: null });
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink, CompanyUsers],
+  imports: [RegistryLookup, FormsModule, MatButtonModule, RouterLink, CompanyUsers],
   templateUrl: './company-opening.html',
 })
 export class CompanyOpeningPage {

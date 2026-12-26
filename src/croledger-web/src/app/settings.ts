@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Taxpayer, TaxpayerForm } from './api';
 import { Locale } from './locale';
+import { RegistryLookup } from './registry-lookup';
 
 interface NumberPreview {
   year: number; series: string; previous: string | null; next: string | null; taken: boolean;
 }
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink],
+  imports: [RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   template: `
     <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
       @if (api.session()?.form === 'obrt' && api.session()?.isAdmin && !firstSetup() && details()?.oib) {
@@ -43,6 +44,10 @@ interface NumberPreview {
             </label>
             <label>{{ locale.t('name') }}<input name="name" required maxlength="150" [(ngModel)]="taxpayer.name"></label>
             <label>{{ locale.t('oib') }}<input name="oib" required maxlength="11" pattern="[0-9]{11}" [(ngModel)]="taxpayer.oib"></label>
+            @if (taxpayer.form === 'obrt' && !api.session()?.isDemo && api.session()?.isAdmin) {
+              <app-registry-lookup class="wide" [owner]="true" [oib]="taxpayer.oib" [currentName]="taxpayer.name"
+                [currentAddress]="taxpayer.address" (applyEntry)="taxpayer.name=$event.name;taxpayer.address=$event.address" />
+            }
             <label>{{ locale.t('supplierVatIdentifier') }}
               <input name="vatIdentifier" maxlength="32" [(ngModel)]="taxpayer.vatIdentifier">
               <small>{{ locale.t('supplierVatHelp') }}</small>

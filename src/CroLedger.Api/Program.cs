@@ -51,6 +51,14 @@ builder.Services.AddScoped<BusinessDirectory>();
 builder.Services.AddScoped<InvoicingService>();
 builder.Services.AddScoped<ReceiptService>();
 builder.Services.AddScoped<RevolutStatements>();
+builder.Services.AddHttpClient<RegistryLookup>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.MaxResponseContentBufferSize = 1024 * 1024;
+}).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false, UseCookies = false
+});
 builder.Services.AddHttpClient<HnbRates>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(6);
@@ -105,6 +113,8 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("registry", _ => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        "installation", _ => new() { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     options.AddPolicy("admin-auth", _ => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
         "installation", _ => new() { PermitLimit = 12, Window = TimeSpan.FromMinutes(1) }));
 });

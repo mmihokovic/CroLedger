@@ -2,6 +2,8 @@
 
 Planning baseline 6 December 2026. CroLedger Community and CroLedger Cloud share the same open-source accounting application. The [implementation status](implementation-status.md) records completed work and verification. The stages below describe the remaining delivery gates. [Cloud requirements](requirements/cloud.md) · [Accounting requirements](compliance/requirements.md)
 
+[UAT-003](requirements/registry-lookup.md) provides trade extract and partner previews in 0.10. Verify real extract layouts and optional Court Register access before relying on live results. Direct owner lookup depends on a documented Trade Register service.
+
 The [feature book](feature-book.md) records the scope and acceptance checks for the next implementation changes.
 
 ## Delivery order · 25 December 2026
