@@ -22,8 +22,22 @@ async function run() {
         const file = request.resourceType() === 'document' ? 'index.html' : path;
         return route.fulfill({path: join(__dirname, '../dist/croledger-web/browser', file)});
       }
+      if (path === '/api/registry/preview') {
+        assert.equal(request.method(), 'POST');
+        assert.equal(url.search, '');
+        if (session.form === 'jdoo') {
+          assert.deepEqual(request.postDataJSON(), {oib:'00000000010',register:'court',excluding:null});
+          return route.fulfill({ json:{ duplicate:false, entries:[{ name:'Supplier Test', number:'001234567', street:'Test 1',
+            postal:'10000', place:'Zagreb', status:'1', activity:'62.10', started:'2026-01-01' }] } });
+        }
+        assert.equal(request.postDataJSON().register, 'trade');
+        return route.fulfill({ json:{ duplicate:false, entries:[{ name:'Test obrt', number:'12345678', street:'Test 1',
+          postal:'10000', place:'Zagreb', status:'U radu', activity:'62.10', started:'01.01.2026.' }] } });
+      }
       if (request.method() !== 'GET') writes.push(path);
       if (path === '/api/session') return route.fulfill({json: session});
+      if (path === '/api/company/books') return route.fulfill({json:{openedOn:'2026-01-01',accounts:[]}});
+      if (path === '/api/company/items') return route.fulfill({json:[]});
       if (path === '/api/dashboard') return route.fulfill({json: {balances: [], recentPayments: []}});
       if (path === '/api/taxpayer/continue-series') {
         assert.deepEqual(request.postDataJSON(), {year: 2026, series: 'INV', previous: '23-1-1', expectedNext: '24-1-1', confirmed: true});
@@ -57,6 +71,19 @@ async function run() {
     await field('firstNumber').fill('24');
     await expect(page.getByText('2026-INV-000024')).toBeVisible();
     await fill({name: 'Test', address: 'Test', email: 'test@example.invalid', oib: '00000000000'});
+    await field('oib').fill('00000000010');
+    const registry = page.locator('app-registry-lookup');
+    await registry.locator('summary').click();
+    await expect(registry.locator('select')).toHaveCount(0);
+    await registry.locator('textarea').fill('Synthetic fixture');
+    await registry.getByText('Dohvati podatke').click();
+    await expect(registry.getByText(/MBO 12345678/)).toBeVisible();
+    await expect(field('name')).toHaveValue('Test');
+    await registry.getByText('Primijeni na obrazac').click();
+    await expect(field('name')).toHaveValue('Test obrt');
+    await expect(field('address')).toHaveValue('Test 1, 10000 Zagreb');
+    await expect(field('vat')).toHaveValue('unknown');
+    assert.equal(taxpayer,null);
     await field('vat').selectOption('outsideRegister');
     await page.locator('form button[type=submit]').first().click();
     await field('previous').fill('23-1-1');
@@ -89,6 +116,17 @@ async function run() {
       await expect(page.locator('a[href="/invoices/new"]').first()).toBeVisible();
       await expect(guide).toHaveCount(0);
     }
+    await page.goto('https://test.invalid/company/items');
+    await page.getByRole('button',{name:'Evidentiraj ulazni račun'}).click();
+    await fill({partner:'Manual',partnerOib:'00000000010'});
+    await registry.locator('summary').click();
+    await registry.locator('select').selectOption('court');
+    await registry.getByText('Dohvati podatke').click();
+    await expect(registry.getByText(/MBS 001234567/)).toBeVisible();
+    await expect(field('partner')).toHaveValue('Manual');
+    await registry.getByText('Primijeni na obrazac').click();
+    await expect(field('partner')).toHaveValue('Supplier Test');
+    assert.equal(writes.length,3);
   } finally { await browser.close(); }
 }
 

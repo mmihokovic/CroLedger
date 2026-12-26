@@ -1,0 +1,52 @@
+<details (toggle)="!panel.open && clear(true)" #panel>
+  <summary>{{ locale.t('regTitle') }}</summary>
+  @if (panel.open) {
+    @if (!owner()) {
+      <label>{{ locale.t('legalForm') }}
+        <select [ngModelOptions]="standalone" [ngModel]="register" (ngModelChange)="register=$event;clear(true)">
+          <option value="trade">{{ locale.t('regTrade') }}</option>
+          <option value="court">{{ locale.t('regCourt') }}</option>
+        </select>
+      </label>
+    }
+    @if (register === 'trade') {
+      <p>{{ locale.t('regHint') }} <a href="https://portor.gov.hr/index.php/pretrazivanje-obrta/" target="_blank" rel="noopener noreferrer">{{ locale.t('regTrade') }}</a></p>
+      <label>{{ locale.t('regFile') }}
+        <input type="file" accept=".pdf,application/pdf" multiple #picker (change)="choose(picker.files);picker.value=''">
+      </label>
+      @for (f of files; track $index) { <small>{{ f.name }} </small> }
+      <label>{{ locale.t('regPaste') }}
+        <textarea maxlength="120000" [ngModelOptions]="standalone" [ngModel]="text" (ngModelChange)="clear();files=[];text=$event"></textarea>
+      </label>
+    } @else {
+      <p>{{ locale.t('regSend') }}</p>
+    }
+    <button mat-stroked-button type="button" [disabled]="busy()" (click)="load()">{{ locale.t(busy() ? 'loading' : 'regLoad') }}</button>
+    @if (error()) { <p class="error" role="alert">{{ locale.error(error()) }}</p> }
+    @if (result(); as preview) {
+      @if (preview.duplicate && !owner()) { <p class="notice" role="alert">{{ locale.t('regDuplicate') }}</p> }
+      @if (!preview.entries.length) { <p role="status">{{ locale.t('regMissing') }}</p> }
+      @if (preview.entries.length > 1) {
+        <p>{{ locale.t('regChoose') }}</p>
+        @for (e of preview.entries; track e.number) {
+          <button type="button" mat-button (click)="selected.set(e)">{{ e.number }} · {{ e.name }} · {{ e.place }} · {{ e.status }}</button>
+        }
+      }
+      @if (selected(); as e) {
+        <section class="panel">
+          <strong>{{ locale.t(register === 'court' ? 'regCourt' : 'regTrade') }} · {{ register === 'court' ? 'MBS' : 'MBO' }} {{ e.number }}</strong>
+          @if (e.status) { <p>{{ locale.t('status') }} · {{ e.status }}</p> }
+          @if (e.started) { <p>{{ locale.t('regDate') }} · {{ e.started }}</p> }
+          @if (e.activity) { <p>{{ locale.t('regActivity') }} · {{ e.activity }}</p> }
+          <p>{{ locale.t('name') }} · {{ currentName() || '—' }} → <strong>{{ e.name }}</strong></p>
+          @if (address(e)) {
+            <p>{{ locale.t('address') }} · @if (currentAddress() !== null) { {{ currentAddress() || '—' }} → }<strong>{{ address(e) }}</strong></p>
+          }
+          <p>{{ locale.t(currentAddress() === null ? 'regNameOnly' : 'regConfirm') }}</p>
+          <button mat-flat-button type="button" (click)="use(e);panel.open=false">{{ locale.t('regUse') }}</button>
+          <button mat-button type="button" (click)="clear(true);panel.open=false">{{ locale.t('cancel') }}</button>
+        </section>
+      }
+    }
+  }
+</details>

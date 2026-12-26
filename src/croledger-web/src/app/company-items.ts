@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, ApiError, decimalInput, RequestState } from './api';
 import type { CompanyBooks, OpenItem, OpenItemKind } from './company-api';
 import { Locale } from './locale';
+import { RegistryLookup } from './registry-lookup';
 
 interface DocumentForm {
   id: string;
@@ -30,7 +31,7 @@ interface DocumentForm {
 }
 
 @Component({
-  imports: [FormsModule, MatButtonModule, RouterLink],
+  imports: [RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   templateUrl: './company-items.html',
 })
 export class CompanyItemsPage {

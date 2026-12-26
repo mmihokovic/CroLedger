@@ -1,5 +1,9 @@
 # CroLedger implementation status
 
+## UAT-003 · Registry previews
+
+[Registry lookup](requirements/registry-lookup.md) reads trade extracts locally and supports opt-in authenticated Court Register lookup for Croatian partners. No owner OIB is automatically forwarded. Synthetic tests cover matching, two PDFs, duplicate warnings, invalidation, disabled access, mocked OAuth and setup, customer and supplier forms. Live Court Register credentials and real trade PDF layouts remain unverified. No schema change.
+
 ## UAT-004 · Number preview
 
 The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A non-demo administrator may also confirm the last external number for an unused series in the current open year. ManualContinuation stores the original number, suffix and UTC timestamp on the counter. Back up before upgrade. Downgrading after manual continuation loses the suffix and must not be used to resume invoicing. No historical invoices, payments or books are created. Domestic fiscal numbering is outside this change.

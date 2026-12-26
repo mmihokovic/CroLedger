@@ -17,6 +17,7 @@
     <form class="form-grid" #documentForm="ngForm" (ngSubmit)="record(item)">
       <label>{{ locale.t('partner') }}<input name="partner" required maxlength="150" [(ngModel)]="item.partner"></label>
       <label>{{ locale.t('oib') }}<input name="partnerOib" [required]="item.receipt?.audience !== 'consumer'" maxlength="11" pattern="[0-9]{11}" [(ngModel)]="item.partnerOib"></label>
+      @if (item.receipt?.audience !== 'consumer') { <app-registry-lookup class="wide" [oib]="item.partnerOib" [currentName]="item.partner" (applyEntry)="item.partner=$event.name" /> }
       <label>{{ locale.t('documentNumber') }}<input name="documentNumber" required maxlength="100" [(ngModel)]="item.number"></label>
       <label>{{ locale.t('documentDate') }}<input type="date" name="documentDate" required [max]="today" [(ngModel)]="item.documentDate"></label>
       <label>{{ locale.t('bookDate') }}<input type="date" name="accountingDate" required [max]="today" [attr.min]="books()?.openedOn" [(ngModel)]="item.accountingDate"></label>

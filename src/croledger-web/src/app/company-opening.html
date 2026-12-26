@@ -33,6 +33,7 @@
                 <p class="muted wide">{{ locale.t('openingOpenItem') }}</p>
                 <label>{{ locale.t('partner') }}<input [name]="'partner' + index" required maxlength="150" [(ngModel)]="item.partner"></label>
                 <label>{{ locale.t('businessIdentifier') }}<input [name]="'partnerId' + index" required maxlength="80" [(ngModel)]="item.partnerIdentifier"></label>
+                <app-registry-lookup class="wide" [oib]="item.partnerIdentifier" [currentName]="item.partner" (applyEntry)="item.partner=$event.name" />
                 <label>{{ locale.t('documentNumber') }}<input [name]="'documentNumber' + index" required maxlength="100" [(ngModel)]="item.number"></label>
                 <label>{{ locale.t('documentDate') }}<input type="date" [name]="'documentDate' + index" required [max]="date" [(ngModel)]="item.documentDate"></label>
                 <label>{{ locale.t('due') }}<input type="date" [name]="'due' + index" required [min]="item.documentDate" [(ngModel)]="item.dueDate"></label>

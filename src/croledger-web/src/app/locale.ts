@@ -23,6 +23,18 @@ import { closeEn, closeHr } from './close-messages';
 import { tradeEn, tradeHr } from './trade-messages';
 
 const en = {
+  regTitle: 'Look up by OIB', regTrade: 'Trade Register', regCourt: 'Court Register', regBusinessId: 'OIB or business identifier',
+  regHint: 'Enter the owner’s OIB above. Download a free extract and read it on this CroLedger installation. The file is not saved or sent to the register.',
+  regFile: 'Text PDFs (up to 6, 1 MB combined)', regPaste: 'Or paste the extract text',
+  regSend: 'Only use the company OIB. Lookup sends it to the Croatian Court Register.',
+  regLoad: 'Get details', regDuplicate: 'This OIB is already listed in customers or partner records. Check for a duplicate.',
+  regMissing: 'No matching record. Check the OIB or enter the details manually.', regChoose: 'Select the correct trade.',
+  regDate: 'Start or incorporation date', regActivity: 'Activity', regUse: 'Apply to form',
+  regNameOnly: 'Only the partner name will change. Check the original document before saving.',
+  regConfirm: 'Check the source first. Only the name and available address change. Confirm VAT, tax regime and bank details separately.',
+  registerUnavailable: 'Registry unavailable. Retry later or enter the details manually.',
+  registerNotConfigured: 'Court Register lookup needs server credentials and is disabled in demo. Manual entry remains available.',
+  registerExtractInvalid: 'Check the PDF size, owner OIB and extract format. Try pasting the extract text or enter the details manually.',
   linkTitle: 'Credit notes, advances and refunds', linkOpen: 'Still to collect', linkDue: 'Due to customer',
   linkValue: 'Credit amount', linkedAmount: 'Adjusted', linkType: 'Action', linkCredit: 'Existing credit note',
   linkAdvance: 'Recorded advance', linkRefund: 'Bank refund', linkCorrect: 'Correct a link', linkCorrected: 'Corrected',
@@ -171,6 +183,18 @@ const en = {
 export type Message = keyof typeof en;
 
 const hr: Record<Message, string> = {
+  regTitle: 'Dohvat po OIB-u', regTrade: 'Obrtni registar', regCourt: 'Sudski registar', regBusinessId: 'OIB ili poslovni identifikator',
+  regHint: 'Gore unesite OIB vlasnika. Preuzmite besplatan izvadak i učitajte ga u ovu instalaciju CroLedgera. Datoteka se ne sprema niti šalje registru.',
+  regFile: 'Tekstualni PDF izvadci (do 6, ukupno 1 MB)', regPaste: 'Ili zalijepite tekst izvatka',
+  regSend: 'Koristite samo OIB društva. Dohvat šalje taj OIB Sudskom registru.',
+  regLoad: 'Dohvati podatke', regDuplicate: 'Ovaj OIB već postoji među kupcima ili partnerima. Provjerite radi li se o duplikatu.',
+  regMissing: 'Nema podudaranja. Provjerite OIB ili unesite podatke ručno.', regChoose: 'Odaberite odgovarajući obrt.',
+  regDate: 'Datum početka rada ili osnivanja', regActivity: 'Djelatnost', regUse: 'Primijeni na obrazac',
+  regNameOnly: 'Promijenit će se samo naziv partnera. Prije spremanja provjerite izvornu ispravu.',
+  regConfirm: 'Provjerite izvor. Mijenjaju se samo naziv i dostupna adresa. PDV, porezni režim i bankovne podatke potvrdite zasebno.',
+  registerUnavailable: 'Registar nije dostupan. Pokušajte kasnije ili unesite podatke ručno.',
+  registerNotConfigured: 'Sudski registar zahtijeva pristupne podatke na poslužitelju. U demonstraciji je isključen. Podatke možete unijeti ručno.',
+  registerExtractInvalid: 'Provjerite veličinu PDF-a, OIB vlasnika i oblik izvatka. Pokušajte zalijepiti tekst izvatka ili unesite podatke ručno.',
   linkTitle: 'Odobrenja, predujmovi i povrati', linkOpen: 'Preostalo za naplatu', linkDue: 'Za povrat kupcu',
   linkValue: 'Iznos odobrenja', linkedAmount: 'Usklađeno', linkType: 'Radnja', linkCredit: 'Postojeće odobrenje',
   linkAdvance: 'Evidentirani predujam', linkRefund: 'Povrat po izvodu', linkCorrect: 'Ispravi vezu', linkCorrected: 'Ispravljeno',

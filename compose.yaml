@@ -24,6 +24,8 @@ services:
         condition: service_healthy
     environment:
       CroLedger__Mode: ${CROLEDGER_MODE:-${CROCRAP_MODE:-Demo}}
+      CroLedger__Sudreg__ClientId: ${CROLEDGER_SUDREG_CLIENT_ID:-}
+      CroLedger__Sudreg__ClientSecret: ${CROLEDGER_SUDREG_CLIENT_SECRET:-}
       ConnectionStrings__CroLedger: ${CROLEDGER_CONNECTION_STRING:-Host=db;Database=croledger;Username=croledger;Password=croledger-demo-fixture}
     volumes:
       - app-state:/var/lib/croledger/state
