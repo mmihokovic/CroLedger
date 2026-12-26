@@ -1,5 +1,9 @@
 # CroLedger implementation status
 
+## UAT-004 · Number preview
+
+The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A historical suffix still needs a confirmed transfer. Domestic fiscal numbering is outside this change.
+
 ## UAT-001 · Administrator password guidance
 
 The setup-only hint explains the existing 14–128 character range. The disposable demo regression exercises the form at 13 and 14 characters before creating its synthetic administrator. No migration or authentication API changes.

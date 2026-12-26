@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **UAT-004.** Trade administrators can preview the next cross-border invoice number in settings. Existing sequences override the starting value. Preview does not reserve a number.
+
 - **UAT-002.** Administrators can resume business and tax setup from the dashboard after saving business details. No migration.
 
 - **O01.1.** Sole traders can review the proposed number and GBP payment route on a draft. If another invoice takes that number, reload and review before issuing. No migration. Existing API clients may supply `expectedNumber` alongside the draft version.

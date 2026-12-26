@@ -4,6 +4,10 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 [Paušalni obrt i obrt dohodaš](obrti.md) · Pregled postojećih funkcija, otvoreni zadaci O01–O14 i kriteriji završetka.
 
+## UAT-004 · Pregled numeracije
+
+Za prekogranični račun prikazati godinu, seriju, zadnji broj postojećeg brojača i prijedlog. Promjena serije ili prvog broja pokreće novi pregled bez rezervacije. Provjeriti promjenu 1 → 24, postojeći brojač, prijenos povijesnog slijeda, zauzet broj i iscrpljeni raspon. Ručno postavljanje nastavka bez prijenosa ostaje otvoreno.
+
 ## UAT-001 · Prva prijava
 
 Prvo postavljanje objašnjava čemu služe jednokratni kod i administratorska lozinka. Za 13 znakova prikazati da nedostaje jedan znak. Uz unesen kod 14 znakova omogućuje slanje. Politika lozinki ostaje ista.
