@@ -89,11 +89,11 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
     {
         var source = await RequireTransaction(id, ct);
         var invoices = await db.Invoices.AsNoTracking().Where(invoice => invoice.Status == InvoiceStatus.Issued &&
-                invoice.Currency == "GBP" && invoice.IssueDate <= source.ReceivedOn && invoice.Total - invoice.Paid > 0m)
+                invoice.Currency == "GBP" && invoice.IssueDate <= source.ReceivedOn && invoice.Total - invoice.Paid - invoice.Adjusted > 0m)
             .OrderByDescending(invoice => source.Reference != null && invoice.Number == source.Reference)
             .ThenByDescending(invoice => invoice.IssueDate).ThenBy(invoice => invoice.Number)
             .Select(invoice => new RevolutInvoice(invoice.Id, invoice.Number!, invoice.CustomerName, invoice.IssueDate!.Value,
-                invoice.Total - invoice.Paid, source.Reference != null && invoice.Number == source.Reference)).ToListAsync(ct);
+                invoice.Total - invoice.Paid - invoice.Adjusted, source.Reference != null && invoice.Number == source.Reference)).ToListAsync(ct);
         invoices.AddRange(await db.OpenGbpHistory(source.ReceivedOn, ct));
         return invoices.Where(i => split || i.OutstandingGbp >= source.AmountGbp)
             .Select(i => i with { MatchesReference = string.Equals(i.Number, source.Reference, StringComparison.OrdinalIgnoreCase) ||

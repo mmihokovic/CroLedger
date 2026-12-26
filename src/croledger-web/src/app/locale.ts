@@ -23,6 +23,16 @@ import { closeEn, closeHr } from './close-messages';
 import { tradeEn, tradeHr } from './trade-messages';
 
 const en = {
+  linkTitle: 'Credit notes, advances and refunds', linkOpen: 'Still to collect', linkDue: 'Due to customer',
+  linkValue: 'Credit amount', linkedAmount: 'Adjusted', linkType: 'Action', linkCredit: 'Existing credit note',
+  linkAdvance: 'Recorded advance', linkRefund: 'Bank refund', linkCorrect: 'Correct a link', linkCorrected: 'Corrected',
+  linkNumber: 'Credit note number', linkSource: 'Source', linkEvidence: 'Evidence or correction reason',
+  linkSave: 'Save link or correction', linkConfirm: 'I verified the customer, date, currency, document and amount.',
+  linkNone: 'Check the standalone receipt or import a matching outgoing CSV transfer. Refunds require a credit balance.',
+  linkHelp: 'For flat-rate trades outside VAT. Link existing documents only. No new document or payment is issued. Review the tax year and rate for refunds separately. KPR and PO-SD will not change.',
+  adjustmentPeriod: 'Check the active flat-rate profile outside VAT for each document and payment date.',
+  adjustmentInvalid: 'Check the document, available amount, date and source. Refresh to see current links. Only issued trade invoices outside VAT are supported.',
+  adjustmentLinked: 'Correct the related refund or advance link first.',
   ...tradeEn,
   ...closeEn,
   ...importEn, ...transferEn,
@@ -161,6 +171,16 @@ const en = {
 export type Message = keyof typeof en;
 
 const hr: Record<Message, string> = {
+  linkTitle: 'Odobrenja, predujmovi i povrati', linkOpen: 'Preostalo za naplatu', linkDue: 'Za povrat kupcu',
+  linkValue: 'Iznos odobrenja', linkedAmount: 'Usklađeno', linkType: 'Radnja', linkCredit: 'Postojeće odobrenje',
+  linkAdvance: 'Evidentirani predujam', linkRefund: 'Povrat po izvodu', linkCorrect: 'Ispravi vezu', linkCorrected: 'Ispravljeno',
+  linkNumber: 'Broj odobrenja', linkSource: 'Izvor', linkEvidence: 'Dokaz ili razlog ispravka',
+  linkSave: 'Spremi vezu ili ispravak', linkConfirm: 'Provjerio sam kupca, datum, valutu, dokument i iznos.',
+  linkNone: 'Provjerite zasebni primitak ili uvezite odgovarajući odljev iz CSV izvoda. Za povrat mora postojati dug prema kupcu.',
+  linkHelp: 'Za paušalni obrt izvan PDV-a. Povezujete postojeće dokumente. Aplikacija neće izdati dokument ni izvršiti uplatu. Za povrat zasebno provjerite poreznu godinu i tečaj. KPR i PO-SD ostaju nepromijenjeni.',
+  adjustmentPeriod: 'Provjerite aktivni paušalni profil izvan PDV-a za svaki datum dokumenta i plaćanja.',
+  adjustmentInvalid: 'Provjerite dokument, raspoloživi iznos, datum i izvor. Osvježite veze. Podržani su izdani računi obrta izvan PDV-a.',
+  adjustmentLinked: 'Prvo ispravite vezu s povratom ili predujmom.',
   ...tradeHr,
   ...closeHr,
   ...importHr, ...transferHr,

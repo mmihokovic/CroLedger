@@ -149,7 +149,7 @@
           <option value="">—</option>
           @for (i of items(); track i.identity) {
             <option [value]="i.identity">{{ i.line.date }} · {{ i.account }} · {{ i.line.type }} · {{ i.line.amount }} {{ i.line.currency }} · {{ i.line.bankId }}
-              {{ i.kind ? locale.t(kindLabels[i.kind]) : '' }}
+              {{ i.refundInvoiceId ? locale.t('linkRefund') : i.kind ? locale.t(kindLabels[i.kind]) : '' }}
               {{ !i.pair && (i.kind === 'own' || i.kind === 'exchange' || i.line.type === 'EXCHANGE') ? locale.t('bankIncomplete') : '' }}
             </option>
           }
@@ -165,34 +165,38 @@
             @if (p.identity === i.pair) { <p>↔ {{ p.account }} · {{ p.line.bankId }} · {{ p.line.net }} {{ p.line.currency }}</p> }
           }
         }
-        <form (ngSubmit)="saveReview(i)" class="form-grid">
-          @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
-          <label>{{ locale.t('bankClassify') }}
-            <select name="kind" [(ngModel)]="kind" (ngModelChange)="pair=''; verified=false">
-              <option value="review">{{ locale.t('bankInspect') }}</option>
-              @if (!i.pair && i.line.type === 'EXCHANGE') { <option value="exchange">{{ locale.t('bankExchange') }}</option> }
-              @if (!i.pair && (i.line.type === 'TRANSFER' || i.line.type === 'TOPUP')) {
-                <option value="own">{{ locale.t('bankOwn') }}</option>
-                @if (i.line.currency === 'GBP' && +i.line.amount > 0) { <option value="customer">{{ locale.t('bankClient') }}</option> }
-              }
-            </select>
-          </label>
-          @if (kind === 'exchange' || kind === 'own') {
-            <label>{{ locale.t('bankPair') }}
-              <select name="pair" [(ngModel)]="pair" (ngModelChange)="verified=false">
-                <option value="">{{ locale.t('bankIncomplete') }}</option>
-                @for (p of candidates(i); track p.identity) {
-                  <option [value]="p.identity">{{ p.line.date }} · {{ p.account }} · {{ p.line.bankId }} · {{ p.line.net }} {{ p.line.currency }}</option>
+        @if (i.refundInvoiceId) {
+          <a [routerLink]="['/invoices', i.refundInvoiceId]">{{ locale.t('linkRefund') }} · {{ locale.t('open') }}</a>
+        } @else {
+          <form (ngSubmit)="saveReview(i)" class="form-grid">
+            @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+            <label>{{ locale.t('bankClassify') }}
+              <select name="kind" [(ngModel)]="kind" (ngModelChange)="pair=''; verified=false">
+                <option value="review">{{ locale.t('bankInspect') }}</option>
+                @if (!i.pair && i.line.type === 'EXCHANGE') { <option value="exchange">{{ locale.t('bankExchange') }}</option> }
+                @if (!i.pair && (i.line.type === 'TRANSFER' || i.line.type === 'TOPUP')) {
+                  <option value="own">{{ locale.t('bankOwn') }}</option>
+                  @if (i.line.currency === 'GBP' && +i.line.amount > 0) { <option value="customer">{{ locale.t('bankClient') }}</option> }
                 }
               </select>
             </label>
-          }
-          <label>{{ locale.t('bankProof') }}
-            <input name="proof" maxlength="250" required [(ngModel)]="proof" (ngModelChange)="verified=false">
-          </label>
-          <label class="check"><input name="verified" type="checkbox" [(ngModel)]="verified">{{ locale.t('bankVerified') }}</label>
-          <button mat-stroked-button type="submit" [disabled]="state.busy() || !verified || !proof.trim()">{{ locale.t('bankDecision') }}</button>
-        </form>
+            @if (kind === 'exchange' || kind === 'own') {
+              <label>{{ locale.t('bankPair') }}
+                <select name="pair" [(ngModel)]="pair" (ngModelChange)="verified=false">
+                  <option value="">{{ locale.t('bankIncomplete') }}</option>
+                  @for (p of candidates(i); track p.identity) {
+                    <option [value]="p.identity">{{ p.line.date }} · {{ p.account }} · {{ p.line.bankId }} · {{ p.line.net }} {{ p.line.currency }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label>{{ locale.t('bankProof') }}
+              <input name="proof" maxlength="250" required [(ngModel)]="proof" (ngModelChange)="verified=false">
+            </label>
+            <label class="check"><input name="verified" type="checkbox" [(ngModel)]="verified">{{ locale.t('bankVerified') }}</label>
+            <button mat-stroked-button type="submit" [disabled]="state.busy() || !verified || !proof.trim()">{{ locale.t('bankDecision') }}</button>
+          </form>
+        }
       }
     </section>
   }

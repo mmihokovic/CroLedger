@@ -129,6 +129,8 @@ public sealed partial class ReceiptService
 
             await db.RequireOpenYear(payment.ReceivedOn.Year, ct);
             affectedYear = payment.ReceivedOn.Year;
+            if (await db.ActiveAdjustments.AnyAsync(a => a.InvoiceId == source && a.Kind == "refund", ct))
+                throw new RuleViolation("adjustmentLinked", 409);
             payment.Reversal = reversal;
             invoice.Paid -= payment.Amount;
             invoice.Version++;
@@ -145,6 +147,8 @@ public sealed partial class ReceiptService
             var reversal = await CreateReversal(receipt.Reversal, input.Id, reference, reason, actor, ct);
             if (reversal is null)
                 return;
+            if (await db.ActiveAdjustments.AnyAsync(a => a.ReceiptId == receiptId, ct))
+                throw new RuleViolation("adjustmentLinked", 409);
             if (await db.FiscalEvidence.AnyAsync(e => e.ReceiptId == receiptId && !e.Failed, ct))
                 throw new RuleViolation("reportedReceipt", 409);
             await db.RequireOpenYear(receipt.ReceivedOn.Year, ct);

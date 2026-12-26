@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.13.** Link an existing credit note, standalone advance or CSV refund from an issued invoice for a flat-rate trade outside VAT. Open balances and linked evidence update without a second KPR entry. Invoice CSV gains adjusted and open columns. Back up before InvoiceAdjustments. Rollback is guarded after use.
+
 - **O05.12.** Split a reviewed GBP credit across issued and imported invoices or link an existing receipt. The remaining balance stays visible. Back up and verify restore before applying SplitBankReceipts. Downgrade is blocked after allocations.
 
 - **O05.11.** Classify archived CSV movements, pair exchanges and own transfers, and review evidenced GBP TOPUPs. Optional HNB quotes use an explicit application date. Back up before the BankDecisions migration. Downgrade is blocked once decisions exist.

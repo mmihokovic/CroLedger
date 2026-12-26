@@ -50,9 +50,10 @@ interface Historical {
                 <tr>
                   <td><a [routerLink]="['/invoices', row.id]">{{ row.number ?? locale.t('draft') }}</a></td>
                   <td>{{ row.customerName }}</td>
-                  <td><span class="status" [attr.data-status]="row.paymentStatus ?? row.status">{{ locale.t(row.paymentStatus ?? row.status) }}</span></td>
+                  <td><span class="status" [attr.data-status]="row.paymentStatus ?? row.status">{{ +row.adjusted ? locale.t('linkedAmount') : locale.t(row.paymentStatus ?? row.status) }}</span></td>
                   <td>{{ locale.date(row.dueDate) }}</td>
-                  <td class="numeric">{{ locale.money(row.total, row.currency) }}</td>
+                  <td class="numeric">{{ locale.money(row.total, row.currency) }}
+                    @if (+row.adjusted) { <br><small>{{ locale.t('linkOpen') }} {{ locale.money(row.open,row.currency) }}</small> }</td>
                 </tr>
               }
               </tbody>

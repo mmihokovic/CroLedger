@@ -73,6 +73,11 @@
           <a [routerLink]="['/invoices',i.id]">{{ i.number }}</a>
           <span>{{ locale.date(i.issuedOn) }} · {{ i.customer }}</span>
           <strong>{{ i.paid }} / {{ i.total }} {{ i.currency }}</strong>
+          @for (a of i.adjustments; track a.id) {
+            <small>{{ locale.t(a.kind === 'refund' ? 'linkRefund' : a.kind === 'advance' ? 'linkAdvance' : 'linkCredit') }}
+              · {{ locale.date(a.date) }} · {{ a.document }} · {{ a.amount }} {{ i.currency }}</small>
+            @if (a.kind === 'refund') { <small>{{ locale.t('linkHelp') }}</small> }
+          }
           @for (entry of invoiceReceipts.get(i.id); track entry.id) {
             <a [href]="'/taxes/close#'+entry.id">KPR · {{ locale.date(entry.receivedOn) }} {{ entry.reversal ? '· Storno' : '' }}</a>
           }

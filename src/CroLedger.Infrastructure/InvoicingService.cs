@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroLedger.Infrastructure;
 
-public sealed class InvoicingService(
+public sealed partial class InvoicingService(
     CroLedgerDb db, BusinessDirectory directory, BusinessClock clock, InstallationMode mode, IInvoicePdf pdf, CompanyLedger books)
 {
     public async Task<Page<InvoiceSummary>> Find(string? search, InvoiceStatus? status, int? page, CancellationToken ct)
@@ -181,7 +181,7 @@ public sealed class InvoicingService(
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.LockInstallation(ct);
         var original = await LockInvoice(id, ct);
-        if (original.Status != InvoiceStatus.Issued || original.Paid != 0m)
+        if (original.Status != InvoiceStatus.Issued || original.Paid != 0m || original.Adjusted != 0m)
             throw new RuleViolation("creditUnavailable", 409);
 
         var supplier = await RequireTaxpayer(ct);
@@ -403,5 +403,5 @@ public sealed class InvoicingService(
                 InvoiceStatus.Issued when invoice.Paid > 0m => PaymentStatus.PartiallyPaid,
                 InvoiceStatus.Issued => PaymentStatus.Unpaid,
                 _ => null
-            }, invoice.IssueDate, invoice.DueDate, invoice.CreatedAt);
+            }, invoice.IssueDate, invoice.DueDate, invoice.CreatedAt, invoice.Adjusted);
 }

@@ -116,6 +116,7 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
         ConfigureKpr(builder);
         ConfigureRevolut(builder);
         ConfigureStatements(builder);
+        ConfigureAdjustments(builder);
     }
 
     internal Task<Installation> LockInstallation(CancellationToken ct) =>
@@ -159,6 +160,7 @@ internal sealed class InvoiceRecord
     public Guid? OriginalInvoiceId { get; set; }
     public decimal Total { get; set; }
     public decimal Paid { get; set; }
+    public decimal Adjusted { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? IssuedAt { get; set; }
     public DateOnly? IssueDate { get; set; }

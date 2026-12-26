@@ -19,7 +19,7 @@ O05.1–5 daju [CLIF 1.0](clif.md), pregled prijedloga, [prijenos povijesnih ra�
 | 7 | O05.8 | O05.6 | Opcionalno prepoznavanje dokumenata unutar aplikacije priprema iste prijedloge. |
 | 8 | O05.14 | Prethodni koraci | Cijeli prijenos i usklađenje provjereni su kroz korisničko sučelje. |
 
-O05.6 i O05.9 su provjereni. [O05.10](statement-coverage.md) uvodi kontrolu pokrivenosti. O05.11 pokriva razvrstavanje, a O05.12 raspodjelu GBP uplata. Slijedi O05.13. Ručni put mora raditi i kada je AI isključen.
+O05.6 i O05.9 su provjereni. [O05.10](statement-coverage.md) uvodi kontrolu pokrivenosti. O05.11 pokriva razvrstavanje, a O05.12 raspodjelu GBP uplata. O05.13 povezuje odobrenja, predujmove i povrate. Slijedi O05.14. Ručni put mora raditi i kada je AI isključen.
 
 ## Zadaci i kriteriji završetka
 
@@ -61,9 +61,11 @@ Provjera na sintetskim podacima u [BankSplitTests](../../tests/CroLedger.Integra
 
 ### O05.13 Odobrenja, povrati i predujmovi
 
-- [ ] Prije knjiženja dokumentirati provjerena pravila za pojedini režim, godinu i vrstu dokumenta. Uskladiti izdavanje s O04, PDV s O09 i buduće knjige s O07. Otvorena pitanja označiti i zadržati ručnu provjeru.
-- [ ] Povezati djelomično odobrenje ili odobrenje plaćenog računa s izvornikom, a stvarni povrat s izlaznom transakcijom. Razlikovati datum dokumenta, datum povrata i ispravak pogrešnog unosa. Ograničiti kumulativne iznose.
-- [ ] Povezati predujam s konačnim računom i prikazati preostalo za naplatu. Provjeriti djelomični povrat, povrat u idućoj godini, ponovljeni uvoz i zatvoreno razdoblje. Arhivirani izvornici ostaju nepromijenjeni.
+- [x] Prije knjiženja dokumentirati provjerena pravila za pojedini režim, godinu i vrstu dokumenta. Uskladiti izdavanje s O04, PDV s O09 i buduće knjige s O07. Otvorena pitanja označiti i zadržati ručnu provjeru.
+- [x] Povezati djelomično odobrenje ili odobrenje plaćenog računa s izvornikom, a stvarni povrat s izlaznom transakcijom. Razlikovati datum dokumenta, datum povrata i ispravak pogrešnog unosa. Ograničiti kumulativne iznose.
+- [x] Povezati predujam s konačnim računom i prikazati preostalo za naplatu. Provjeriti djelomični povrat, povrat u idućoj godini, ponovljeni uvoz i zatvoreno razdoblje. Arhivirani izvornici ostaju nepromijenjeni.
+
+[Opseg i pravila](invoice-adjustments.md) · [Provjera](../implementation-status.md#o0513--existing-document-links). Porezni učinak povrata ostaje za ručnu provjeru.
 
 ### O05.8 Opcionalna AI obrada u aplikaciji
 

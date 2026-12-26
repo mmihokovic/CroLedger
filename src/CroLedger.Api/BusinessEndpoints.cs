@@ -39,10 +39,10 @@ internal static class BusinessEndpoints
             InstallationMode mode, CancellationToken ct) =>
         {
             var rows = await invoices.Export(search, status, ct);
-            var csv = new Csv("mode,invoice_id,number,customer,status,issue_date,due_date,currency,total,paid");
+            var csv = new Csv("mode,invoice_id,number,customer,status,issue_date,due_date,currency,total,paid,adjusted,open");
             foreach (var row in rows)
                 csv.Add(Mode(mode), row.Id, row.Number, row.CustomerName, row.Status, row.IssueDate, row.DueDate,
-                    row.Currency, row.Total, row.Paid);
+                    row.Currency, row.Total, row.Paid, row.Adjusted, row.Open);
             return csv.File("invoices", mode);
         });
         api.MapPost("/invoices", (DraftInput draft, InvoicingService invoices, CancellationToken ct) => invoices.Create(draft, ct));
@@ -53,6 +53,12 @@ internal static class BusinessEndpoints
             invoices.Update(id, input, ct));
         api.MapPost("/invoices/{id:guid}/issue", (Guid id, IssueInvoice input, InvoicingService invoices, HttpContext http, CancellationToken ct) =>
             invoices.Issue(id, input, http.User.Identity!.Name!, ct));
+        api.MapGet("/invoices/{id:guid}/adjustments", (Guid id, InvoicingService invoices, CancellationToken ct) =>
+            invoices.Links(id, ct));
+        api.MapPost("/invoices/{id:guid}/adjustments", (Guid id, InvoiceLinkInput input, InvoicingService invoices, HttpContext http, CancellationToken ct) =>
+            invoices.Link(id, input, http.User.Identity!.Name!, ct));
+        api.MapPost("/invoices/{id:guid}/adjustments/{link:guid}/correct", (Guid id, Guid link, AdjustmentCorrection input, InvoicingService invoices, HttpContext http, CancellationToken ct) =>
+            invoices.Unlink(id, link, input.Reason, http.User.Identity!.Name!, ct));
         api.MapPost("/invoices/{id:guid}/credit", (Guid id, CreditInvoice input, InvoicingService invoices, HttpContext http, CancellationToken ct) =>
             invoices.Credit(id, input, http.User.Identity!.Name!, ct));
         api.MapPost("/invoices/{id:guid}/duplicate", (Guid id, bool? nextMonth, InvoicingService invoices, CancellationToken ct) =>

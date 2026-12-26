@@ -38,7 +38,10 @@ public sealed record CreditInvoice(string Reason, InvoiceExchangeRate? ExchangeR
 
 public sealed record InvoiceSummary(
     Guid Id, string? Number, string CustomerName, InvoiceStatus Status, string Currency, decimal Total,
-    decimal Paid, PaymentStatus? PaymentStatus, DateOnly? IssueDate, DateOnly? DueDate, DateTimeOffset CreatedAt);
+    decimal Paid, PaymentStatus? PaymentStatus, DateOnly? IssueDate, DateOnly? DueDate, DateTimeOffset CreatedAt, decimal Adjusted = 0)
+{
+    public decimal Open => Status == InvoiceStatus.Issued ? Math.Max(0, Total - Paid - Adjusted) : 0;
+}
 
 public sealed record InvoiceView(
     InvoiceSummary Summary, int Version, DraftInput Draft, InvoiceTotals Totals, InvoiceRoute Route,

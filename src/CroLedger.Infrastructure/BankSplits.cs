@@ -138,7 +138,7 @@ public sealed partial class RevolutStatements
             {
                 var invoice = await db.LockInvoice(target.Id, ct) ?? throw Invalid();
                 if (invoice.Status != InvoiceStatus.Issued || invoice.Currency != "GBP" ||
-                    invoice.Total - invoice.Paid < part.Amount || invoice.IssueDate > bank.ReceivedOn) throw Invalid();
+                    invoice.Total - invoice.Paid - invoice.Adjusted < part.Amount || invoice.IssueDate > bank.ReceivedOn) throw Invalid();
                 ReceiptService.AddPayment(db, invoice, new()
                 {
                     Id = receipt, InvoiceId = target.Id, RevolutTransactionId = id, ReceivedOn = bank.ReceivedOn,
