@@ -4,6 +4,10 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 [Paušalni obrt i obrt dohodaš](obrti.md) · Pregled postojećih funkcija, otvoreni zadaci O01–O14 i kriteriji završetka.
 
+## UAT-001 · Prva prijava
+
+Prvo postavljanje objašnjava čemu služe jednokratni kod i administratorska lozinka. Za 13 znakova prikazati da nedostaje jedan znak. Uz unesen kod 14 znakova omogućuje slanje. Politika lozinki ostaje ista.
+
 ## Izlazak iz paušala i prijelaz na dohodaša
 
 **O03A.1–4 dostupni lokalno · 19. prosinca 2026. · [O03A](obrti.md#o03a-izlazak-iz-paušala)**

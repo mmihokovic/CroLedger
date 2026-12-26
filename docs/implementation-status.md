@@ -1,5 +1,9 @@
 # CroLedger implementation status
 
+## UAT-001 · Administrator password guidance
+
+The setup-only hint explains the existing 14–128 character range. The disposable demo regression exercises the form at 13 and 14 characters before creating its synthetic administrator. No migration or authentication API changes.
+
 ## PO-SD monthly advance for 2027
 
 Checked 24 December 2026 against the [transition rules and limits](requirements/tax.md#po-sd-for-2025-and-2026). Synthetic full-year tests cover all seven bands in 2025 and 2026. In the Croatian Taxes screen, preview, save and XML download with EUR 1,000 paid produced the following results. All three files validated offline against the published PO-SD v3-0 XSD. No external portal validation, login or filing.

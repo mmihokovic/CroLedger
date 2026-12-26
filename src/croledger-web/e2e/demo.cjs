@@ -16,11 +16,19 @@ async function run() {
     };
     const session = await get('session');
     assert(session.isDemo && session.form === 'obrt' && session.setupRequired);
-    const setup = await page.request.post('/api/session/setup', {
-      headers: { 'X-CroLedger-CSRF': session.csrf },
-      data: { password: randomUUID(), setupCode: readFileSync(join(process.env.CroLedger__StatePath, 'setup-code'), 'utf8').trim() }
-    });
-    assert.equal(setup.status(), 204);
+    await page.goto('/');
+    await page.locator('[name=setupCode]').fill(readFileSync(join(process.env.CroLedger__StatePath, 'setup-code'), 'utf8').trim());
+    const password = page.locator('[name=password]');
+    const submit = page.locator('form button[type=submit]');
+    const secret = randomUUID();
+    await password.fill(secret.slice(0, 13));
+    assert.match(await page.locator('#password-progress').innerText(), /· 1$/);
+    assert(await submit.isDisabled());
+    await password.fill(secret.slice(0, 14));
+    assert(await submit.isEnabled());
+    await password.fill(secret);
+    await submit.click();
+    await page.locator('.sign-out').waitFor();
     // Capture only writes from this synthetic page and leave the system clipboard untouched.
     await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: async text => { window.demoCopy = text; } }
