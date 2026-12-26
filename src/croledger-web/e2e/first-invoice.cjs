@@ -70,5 +70,23 @@ module.exports = async function firstInvoice(page, get) {
   assert.equal(createHash('sha256').update(pdf).digest('hex'), invoice.documentSha256);
   assert.deepEqual(await kpr(), before);
   console.log('Verified prior invoices, numbering, UK GBP issuance, PDF archive and unchanged KPR.');
+  await page.goto('/receipts/revolut');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'split.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Date completed (UTC),ID,Type,Currency,Amount,Fee\n' + today + ',SPLIT37,TRANSFER,GBP,1000,0')
+  });
+  await page.locator('form:has(input[type=file])').getByRole('button', { name: 'Preview statement', exact: true }).click();
+  await page.getByLabel(/I checked the account/).check();
+  await button('Import statement').click();
+  const row = page.locator('tr').filter({ hasText: 'SPLIT37' });
+  await row.getByRole('button', { name: 'Allocate or link' }).click();
+  await page.locator('label').filter({ hasText: expected + ' ·' }).locator('input').fill('900');
+  await page.locator('[name="splitRate"]').fill('1.175');
+  await page.locator('[name="splitEvidence"]').fill('Synthetic quote');
+  await page.locator('[name="splitConfirmed"]').check();
+  await button('Confirm allocation').click();
+  await row.getByText(/Unallocated 100(?:\.00)? GBP/).waitFor();
+  assert.equal(Number((await kpr()).nonCashEur), Number(before.nonCashEur) + 1057.50);
+  console.log('Verified partial bank allocation, KPR and unallocated GBP.');
   return { path, pdf };
 };

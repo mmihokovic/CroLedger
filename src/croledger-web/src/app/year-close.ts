@@ -40,7 +40,7 @@ interface View {
     advances: { paidEur: string; quarters: { number: number; payments: {
       id: string; amountEur: string; pkkReference: string; correction: { reason: string } | null }[] }[] };
     bank: { id: string; date: string; transactionId: string; description: string; reference: string;
-      amountGbp: string; receiptId: string | null }[];
+      amountGbp: string; receiptId: string | null; shares?: { receiptId:string; amountGbp:string }[]; remainingGbp?:string }[];
     invoices: { id: string; number: string; issuedOn: string; customer: string; currency: string;
       total: string; paid: string; originalId: string | null }[];
   };

@@ -32,11 +32,11 @@ public sealed partial class CroLedgerDb
     }
 
     // Called under the installation lock after checking for an idempotent retry.
-    internal async Task CheckBankAllocation(Guid id, CancellationToken ct, bool reviewing = false)
+    internal async Task CheckBankAllocation(Guid id, CancellationToken ct, bool reviewing = false, bool splitting = false)
     {
         var bank = await RevolutTransactions.SingleAsync(t => t.Id == id, ct);
-        if (await Payments.AnyAsync(p => p.RevolutTransactionId == id && p.ReversalId == null, ct) ||
-            await StandaloneReceipts.AnyAsync(p => p.RevolutTransactionId == id && p.ReversalId == null, ct))
+        if (!splitting && (await Payments.AnyAsync(p => p.RevolutTransactionId == id && p.ReversalId == null, ct) ||
+            await StandaloneReceipts.AnyAsync(p => p.RevolutTransactionId == id && p.ReversalId == null, ct)))
             throw new RuleViolation("revolutAlreadyMatched", 409);
         if (!reviewing)
         {

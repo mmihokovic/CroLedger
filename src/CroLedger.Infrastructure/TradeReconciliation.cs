@@ -77,7 +77,8 @@ public sealed partial class TradeClosing
     {
         var book = data.Book;
         var active = book.Entries.Where(e => e.Included).ToDictionary(e => e.Id);
-        var linked = data.Bank.Where(b => b.ReceiptId != null).Select(b => b.ReceiptId!.Value).ToHashSet();
+        var linked = data.Bank.SelectMany(b => b.Shares?.Select(s => s.ReceiptId) ??
+            (b.ReceiptId.HasValue ? new[] { b.ReceiptId.Value } : Array.Empty<Guid>())).ToHashSet();
         var bankEur = active.Values.Where(e => linked.Contains(e.Id) && e.Channel == ReceiptChannel.NonCash)
             .Sum(e => e.EuroAmount);
         return new(bankEur, book.NonCashEur - bankEur, data.Tax.Reports.Select(r =>

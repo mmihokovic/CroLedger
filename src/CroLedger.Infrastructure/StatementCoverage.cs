@@ -32,9 +32,9 @@ public sealed partial class RevolutStatements
             db.AppliedImports.Any(a => a.Id == o.ApplicationId)).Select(o => new { o.Account, o.On, o.Amount }).ToListAsync(ct);
         var entries = await db.StatementEntries.Where(e => e.Account == account && e.Currency == currency &&
             archives.Any(a => a.Id == e.ArchiveId)).Select(e => new { e.On, e.Net, e.Data, e.Format, e.Identity }).ToListAsync(ct);
-        var linked = await db.RevolutTransactions.Where(t =>
-                db.Payments.Any(p => p.RevolutTransactionId == t.Id && p.ReversalId == null) ||
-                db.StandaloneReceipts.Any(r => r.RevolutTransactionId == t.Id && r.ReversalId == null))
+        var linked = await db.RevolutTransactions.Where(t => t.AmountGbp > 0 &&
+                db.Payments.Where(p => p.RevolutTransactionId == t.Id && p.ReversalId == null).Sum(p => p.Amount) +
+                db.StandaloneReceipts.Where(r => r.RevolutTransactionId == t.Id && r.ReversalId == null).Sum(r => r.Amount) == t.AmountGbp)
             .Select(t => new { t.TransactionId, t.PdfIdentity }).ToListAsync(ct);
         var csv = linked.Select(t => t.TransactionId).ToHashSet();
         var pdf = linked.Select(t => t.PdfIdentity).ToHashSet();

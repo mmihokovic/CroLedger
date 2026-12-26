@@ -75,20 +75,27 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
                 InvoiceId = db.Payments.Where(payment => payment.RevolutTransactionId == row.Id && payment.ReversalId == null)
                     .Select(payment => (Guid?)payment.InvoiceId).FirstOrDefault()
             }).ToListAsync(ct);
-        return rows.Select(row => View(row.Transaction, row.InvoiceId, row.History, row.Superseded, row.Kind)).ToArray();
+        var shares = await db.BankShares(rows.Select(r => r.Transaction.Id).ToArray(), ct);
+        return rows.Select(row =>
+        {
+            var view = View(row.Transaction, row.InvoiceId, row.History, row.Superseded, row.Kind);
+            if (!shares.TryGetValue(row.Transaction.Id, out var parts)) return view;
+            var remaining = row.Transaction.AmountGbp - parts.Sum(p => p.AmountGbp);
+            return view with { RemainingGbp = remaining, EligibleForMatch = false };
+        }).ToArray();
     }
 
-    public async Task<IReadOnlyList<RevolutInvoice>> Invoices(Guid id, CancellationToken ct)
+    public async Task<IReadOnlyList<RevolutInvoice>> Invoices(Guid id, CancellationToken ct, bool split = false)
     {
         var source = await RequireTransaction(id, ct);
         var invoices = await db.Invoices.AsNoTracking().Where(invoice => invoice.Status == InvoiceStatus.Issued &&
-                invoice.Currency == "GBP" && invoice.IssueDate <= source.ReceivedOn && invoice.Total - invoice.Paid >= source.AmountGbp)
+                invoice.Currency == "GBP" && invoice.IssueDate <= source.ReceivedOn && invoice.Total - invoice.Paid > 0m)
             .OrderByDescending(invoice => source.Reference != null && invoice.Number == source.Reference)
             .ThenByDescending(invoice => invoice.IssueDate).ThenBy(invoice => invoice.Number)
             .Select(invoice => new RevolutInvoice(invoice.Id, invoice.Number!, invoice.CustomerName, invoice.IssueDate!.Value,
                 invoice.Total - invoice.Paid, source.Reference != null && invoice.Number == source.Reference)).ToListAsync(ct);
         invoices.AddRange(await db.OpenGbpHistory(source.ReceivedOn, ct));
-        return invoices.Where(i => i.OutstandingGbp >= source.AmountGbp)
+        return invoices.Where(i => split || i.OutstandingGbp >= source.AmountGbp)
             .Select(i => i with { MatchesReference = string.Equals(i.Number, source.Reference, StringComparison.OrdinalIgnoreCase) ||
                 (source.Description ?? "").Split([' ', ',', ';', ':', '\n'], StringSplitOptions.RemoveEmptyEntries)
                     .Contains(i.Number, StringComparer.OrdinalIgnoreCase) })

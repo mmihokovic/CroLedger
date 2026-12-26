@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.12.** Split a reviewed GBP credit across issued and imported invoices or link an existing receipt. The remaining balance stays visible. Back up and verify restore before applying SplitBankReceipts. Downgrade is blocked after allocations.
+
 - **O05.11.** Classify archived CSV movements, pair exchanges and own transfers, and review evidenced GBP TOPUPs. Optional HNB quotes use an explicit application date. Back up before the BankDecisions migration. Downgrade is blocked once decisions exist.
 
 - **O05.10.** Check statement coverage and balances against active imported openings. Optional inclusive dates on new Revolut archives and a limited MT940 reconciliation format. Existing archives remain readable with unknown periods. No schema change.

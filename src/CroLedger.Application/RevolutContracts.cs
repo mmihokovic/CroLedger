@@ -9,4 +9,4 @@ public sealed record RevolutInvoice(Guid Id, string Number, string Customer, Dat
 
 public sealed record RevolutTransactionView(Guid Id, string TransactionId, DateOnly ReceivedOn, string Type,
     string? Description, string? Reference, decimal AmountGbp, decimal FeeGbp, decimal? TotalGbp, bool EligibleForMatch,
-    Guid? InvoiceId, Guid? HistoricalInvoiceId = null);
+    Guid? InvoiceId, Guid? HistoricalInvoiceId = null, decimal? RemainingGbp = null);

@@ -21,7 +21,7 @@ public sealed partial class CroLedgerDb
             entity.ToTable("standalone_receipts");
             entity.HasOne<HistoricalInvoice>().WithMany().HasForeignKey(r => r.HistoricalInvoiceId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<RevolutTransaction>().WithMany().HasForeignKey(r => r.RevolutTransactionId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(r => r.RevolutTransactionId).IsUnique().HasFilter("\"ReversalId\" IS NULL");
+            entity.HasIndex(r => r.RevolutTransactionId).HasFilter("\"ReversalId\" IS NULL");
             entity.Property(row => row.Id).ValueGeneratedNever();
             entity.Property(row => row.EuroPerUnit).HasPrecision(12, 8);
             entity.HasIndex(row => row.ReceivedOn);
@@ -35,7 +35,7 @@ public sealed partial class CroLedgerDb
 internal sealed class StandaloneReceipt
 {
     public Guid? HistoricalInvoiceId { get; init; }
-    public Guid? RevolutTransactionId { get; init; }
+    public Guid? RevolutTransactionId { get; set; }
     public Guid Id { get; set; }
     public DateOnly ReceivedOn { get; set; }
     public ReceiptChannel Channel { get; set; }
