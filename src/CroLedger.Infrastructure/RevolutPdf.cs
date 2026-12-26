@@ -9,7 +9,7 @@ public sealed record StatementLine(int Page, DateOnly Date, string Currency, str
     decimal Net, decimal? Balance, string? BankId = null, decimal? Amount = null, decimal? Fee = null,
     string? Reference = null, DateTimeOffset? Completed = null, string? OriginalCurrency = null, decimal? Total = null);
 public sealed record StatementBalance(string Currency, decimal? Opening, decimal In, decimal Out, decimal? Closing);
-public sealed record ParsedStatement(List<StatementLine> Lines, List<StatementBalance> Balances, int Skipped);
+public sealed record ParsedStatement(List<StatementLine> Lines, List<StatementBalance> Balances, int Skipped, DateOnly? From = null, DateOnly? To = null);
 
 public static partial class RevolutPdf
 {

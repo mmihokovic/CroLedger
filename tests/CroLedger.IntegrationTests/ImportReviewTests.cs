@@ -202,6 +202,11 @@ public sealed partial class FlatRateTaxReportTests
             await CheckProblem(wrongDate, HttpStatusCode.BadRequest, "transferInvalid", ct);
             Assert.Empty((await Transfer(seriesRoot)).GetProperty("results").EnumerateArray());
             await PostForJson(http, seriesRoot + "/apply", seriesApply, ct);
+            using var coverage = JsonDocument.Parse(await http.GetStringAsync(
+                "/api/receipts/revolut/coverage?account=syn-gbp&currency=GBP", ct));
+            Assert.Equal(1, coverage.RootElement.GetProperty("openingCount").GetInt32());
+            Assert.Equal(5000m, decimal.Parse(coverage.RootElement.GetProperty("check").GetProperty("opening").ToString(),
+                System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(before, await http.GetStringAsync("/api/receipts/2026/kpr", ct));
             await using (var scope = app.Services.CreateAsyncScope())
             {

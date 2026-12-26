@@ -11,6 +11,8 @@ internal static class RevolutEndpoints
         statements.MapGet("/pdf/{year:int}", (int year, RevolutStatements service, CancellationToken ct) => service.Credits(year, ct));
         statements.MapPost("/pdf", (ConfirmPdfCredit input, RevolutStatements service, HttpContext http, CancellationToken ct) =>
             service.Promote(input, http.User.Identity!.Name!, ct));
+        statements.MapGet("/coverage", (string account, string currency, RevolutStatements service, CancellationToken ct) =>
+            service.Coverage(account, currency, ct));
         statements.MapPost("/preview", (RevolutFileInput input, RevolutStatements service, CancellationToken ct) =>
             service.Preview(input, ct));
         statements.MapPost("/confirm", (ConfirmStatement input, RevolutStatements service, HttpContext http, CancellationToken ct) =>

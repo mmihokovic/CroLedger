@@ -8,11 +8,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroLedger.Infrastructure;
 
-public sealed record RevolutFileInput(AttachmentInput File, string Account);
+public sealed record RevolutFileInput(AttachmentInput File, string Account, DateOnly? From = null, DateOnly? To = null);
 public sealed record ConfirmStatement(RevolutFileInput Input, string Review, bool Confirmed);
 public sealed record ReviewedLine(StatementLine Line, string Status);
 public sealed record StatementPreview(string Digest, string Account, string Format, List<StatementBalance> Balances,
-    List<ReviewedLine> Rows, int Skipped, int Added, int Duplicates, int Linked, string Review);
+    List<ReviewedLine> Rows, int Skipped, int Added, int Duplicates, int Linked, string Review, DateOnly? From = null, DateOnly? To = null);
 public sealed record StatementFile(Guid Id, string Name, string Account, string Digest, DateTimeOffset SavedAt, string Actor);
 
 public sealed partial class RevolutStatements
@@ -34,6 +34,7 @@ public sealed partial class RevolutStatements
         {
             parsed = format switch
             {
+                "mt940" => Mt940.Read(new UTF8Encoding(false, true).GetString(file.Content), account),
                 "pdf" => RevolutPdf.Read(file.Content, ct),
                 "csv" => ParseCsv(new UTF8Encoding(false, true).GetString(file.Content), clock.Now),
                 _ => throw new RuleViolation("statementFile")
@@ -41,6 +42,13 @@ public sealed partial class RevolutStatements
         }
         catch (DecoderFallbackException) { throw new RuleViolation("revolutCsv"); }
         if (parsed.Lines.Any(r => r.Date.Year < 2000 || r.Date > clock.Today)) throw new RuleViolation("revolutDate");
+        if (input.From.HasValue != input.To.HasValue || input.From > input.To || input.From?.Year < 2000 ||
+            input.To > clock.Today || parsed.Lines.Any(r => BankDay(r) < input.From || BankDay(r) > input.To) ||
+            format == "mt940" && (input.From != parsed.From || input.To != parsed.To))
+            throw new RuleViolation("coverageInvalid");
+        if (format == "mt940") account = "MT940:" + account;
+        else if (account.StartsWith("MT940:", StringComparison.Ordinal)) throw new RuleViolation("statementAccount");
+        parsed = parsed with { From = input.From, To = input.To };
         return (account, ClifReader.Digest(file.Content), format, parsed);
     }
 
@@ -79,7 +87,8 @@ public sealed partial class RevolutStatements
         }
         // Preserve the original bank key for the first leg, including archives created before O05.9.
         static string SecondLeg(string id) => Hash(new { id, leg = 2 });
-        var bankKeys = ids.SelectMany(id => new[] { Hash(new { id }), SecondLeg(id) }).ToArray();
+        string BankKey(string id) => format == "mt940" ? Hash(new { format, account, id }) : Hash(new { id });
+        var bankKeys = ids.SelectMany(id => new[] { BankKey(id), SecondLeg(id) }).ToArray();
         var prior = await db.StatementEntries.AsNoTracking().Where(e => bankKeys.Contains(e.Identity) ||
             e.Account == account && e.On >= from && e.On <= to).ToListAsync(ct);
         var keys = prior.ToDictionary(e => e.Identity);
@@ -100,7 +109,7 @@ public sealed partial class RevolutStatements
                 fee = MoneyText(line.Fee), line.OriginalCurrency, description = format == "pdf" ? line.Description : null });
             var index = occurrences.GetValueOrDefault(fingerprint);
             occurrences[fingerprint] = index + 1;
-            var key = line.BankId is { } id ? Hash(new { id }) : Hash(new { fingerprint, index });
+            var key = line.BankId is { } id ? BankKey(id) : Hash(new { fingerprint, index });
             if (line.BankId != null && keys.TryGetValue(key, out var first) && first.Currency != line.Currency)
             {
                 if (first.Account != account || !ExchangePair(BusinessDirectory.FromJson<StatementLine>(first.Data), line))
@@ -130,7 +139,7 @@ public sealed partial class RevolutStatements
                 fresh.Add(entry);
                 keys.Add(key, entry);
             }
-            if (line.BankId is { } bankId)
+            if (format != "mt940" && line.BankId is { } bankId)
             {
                 if (!known.TryGetValue(bankId, out var previous))
                 {
@@ -154,9 +163,9 @@ public sealed partial class RevolutStatements
         }
         foreach (var year in rows.Where(r => r.Status != "duplicate").Select(r => r.Line.Date.Year).Distinct())
             await db.RequireOpenYear(year, ct);
-        var review = Hash(new { account, digest, rows, linked = gbp.Count });
+        var review = Hash(new { account, digest, parsed.From, parsed.To, rows, linked = gbp.Count });
         return (new(digest, account, format, parsed.Balances, rows, parsed.Skipped,
-            rows.Count(r => r.Status == "new"), rows.Count(r => r.Status == "duplicate"), gbp.Count, review), fresh, gbp);
+            rows.Count(r => r.Status == "new"), rows.Count(r => r.Status == "duplicate"), gbp.Count, review, parsed.From, parsed.To), fresh, gbp);
     }
 
     public async Task<Guid> Confirm(ConfirmStatement command, string actor, CancellationToken ct)
@@ -168,8 +177,14 @@ public sealed partial class RevolutStatements
         await db.LockInstallation(ct);
         var owner = await directory.RequireObrtProfile(ct);
         var saved = await db.Statements.AsNoTracking().Where(s => s.Oib == owner.Oib && s.Digest == source.Digest)
-            .Select(s => new { s.Id, s.Account }).SingleOrDefaultAsync(ct);
-        if (saved != null) return saved.Account == source.Account ? saved.Id : throw Conflict();
+            .Select(s => new { s.Id, s.Account, s.Snapshot }).SingleOrDefaultAsync(ct);
+        if (saved != null)
+        {
+            var prior = BusinessDirectory.FromJson<StatementPreview>(saved.Snapshot);
+            if (saved.Account != source.Account || prior.From != source.Parsed.From || prior.To != source.Parsed.To)
+                throw Conflict();
+            return saved.Id;
+        }
         var id = Guid.CreateVersion7();
         var result = await Inspect(source, id, actor, ct);
         if (command.Review != result.Preview.Review) throw new RuleViolation("statementChanged", 409);
