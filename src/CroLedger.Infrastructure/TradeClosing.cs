@@ -23,7 +23,11 @@ public sealed record ClosingInvoice(Guid Id, string Number, DateOnly IssuedOn, s
 public sealed record BankLine(Guid Id, string TransactionId, DateOnly Date, string? Description, string? Reference,
     decimal AmountGbp, decimal FeeGbp, string StatementSha256, Guid? ReceiptId,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Guid? DecisionId = null);
+    Guid? DecisionId = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    BankShare[]? Shares = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    decimal? RemainingGbp = null);
 public sealed record ClosingSources(string Oib, KprYear Book, FlatRateTaxYear Tax, FlatRateAdvanceYear Advances,
     PosdSettlementYear Settlement, ClosingInvoice[] Invoices, BankLine[] Bank, ContributionYear Contributions,
     ElectronicInvoiceView[] Electronic, TradeSaleView[] Sales,
@@ -62,6 +66,7 @@ public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory direc
                     .Select(p => (Guid?)p.Id).FirstOrDefault(),
                 db.CurrentDecisions.Where(d => d.BankId == t.TransactionId && d.Currency == "GBP")
                     .Select(d => (Guid?)d.Id).FirstOrDefault())).ToArrayAsync(ct);
+        await db.AttachBankShares(transactions, ct);
         var pending = await PendingPdf(taxpayer.Oib, from, until, ct);
         var history = await Imported(taxpayer.Oib, book, until, ct);
         var invoices = await db.Invoices.AsNoTracking()

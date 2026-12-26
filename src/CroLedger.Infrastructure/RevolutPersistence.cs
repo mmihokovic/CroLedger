@@ -4,10 +4,14 @@ namespace CroLedger.Infrastructure;
 
 public sealed partial class CroLedgerDb
 {
+    internal DbSet<AllocationRequest> AllocationRequests => Set<AllocationRequest>();
     internal DbSet<RevolutTransaction> RevolutTransactions => Set<RevolutTransaction>();
 
     private static void ConfigureRevolut(ModelBuilder builder)
     {
+        var requests = builder.Entity<AllocationRequest>();
+        requests.ToTable("bank_allocation_requests").HasKey(r => r.Id);
+        requests.HasOne<RevolutTransaction>().WithMany().HasForeignKey(r => r.BankId).OnDelete(DeleteBehavior.Restrict);
         var decisions = builder.Entity<BankDecision>();
         decisions.ToTable("bank_decisions").HasKey(d => d.Id);
         decisions.HasOne<StatementEntry>().WithMany().HasForeignKey(d => d.Identity).OnDelete(DeleteBehavior.Restrict);
@@ -23,6 +27,16 @@ public sealed partial class CroLedgerDb
             entity.HasIndex(r => r.PdfIdentity).IsUnique();
         });
     }
+}
+
+internal sealed class AllocationRequest
+{
+    public Guid Id { get; init; }
+    public Guid BankId { get; init; }
+    public required string Command { get; init; }
+    public required string Result { get; init; }
+    public required string Actor { get; init; }
+    public DateTimeOffset SavedAt { get; init; }
 }
 
 internal sealed class RevolutTransaction

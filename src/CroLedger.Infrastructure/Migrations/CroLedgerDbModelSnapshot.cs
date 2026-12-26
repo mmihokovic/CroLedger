@@ -62,6 +62,37 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("flat_rate_advance_assessments", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.AllocationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("BankId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Command")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankId");
+
+                    b.ToTable("bank_allocation_requests", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.AnnualCloseRecord", b =>
                 {
                     b.Property<int>("Year")
@@ -1465,7 +1496,6 @@ namespace CroLedger.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("RevolutTransactionId")
-                        .IsUnique()
                         .HasFilter("\"RevolutTransactionId\" IS NOT NULL AND \"ReversalId\" IS NULL");
 
                     b.HasIndex("InvoiceId", "BankReference")
@@ -1837,7 +1867,6 @@ namespace CroLedger.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("RevolutTransactionId")
-                        .IsUnique()
                         .HasFilter("\"ReversalId\" IS NULL");
 
                     b.HasIndex("Channel", "Reference")
@@ -2272,6 +2301,15 @@ namespace CroLedger.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("trade_year_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.AllocationRequest", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.RevolutTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("BankId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.AnnualFilingRecord", b =>

@@ -34,6 +34,10 @@ internal static class RevolutEndpoints
             service.Import(input, http.User.Identity!.Name!, ct));
         statements.MapGet("/{year:int}", (int year, RevolutStatements service, CancellationToken ct) => service.Year(year, ct));
         statements.MapGet("/{id:guid}/invoices", (Guid id, RevolutStatements service, CancellationToken ct) => service.Invoices(id, ct));
+        statements.MapGet("/{id:guid}/allocations", (Guid id, RevolutStatements service, CancellationToken ct) =>
+            service.AllocationOptions(id, ct));
+        statements.MapPost("/{id:guid}/allocations", (Guid id, SplitCommand input, RevolutStatements service,
+            HttpContext http, CancellationToken ct) => service.Allocate(id, input, http.User.Identity!.Name!, ct));
         statements.MapPost("/{id:guid}/match", (Guid id, RevolutMatchInput input, RevolutStatements service, HttpContext http, CancellationToken ct) =>
             service.Match(id, input, http.User.Identity!.Name!, ct));
     }

@@ -4,6 +4,12 @@
 
 The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A non-demo administrator may also confirm the last external number for an unused series in the current open year. ManualContinuation stores the original number, suffix and UTC timestamp on the counter. Back up before upgrade. Downgrading after manual continuation loses the suffix and must not be used to resume invoicing. No historical invoices, payments or books are created. Domestic fiscal numbering is outside this change.
 
+## O05.12 · GBP payment allocation
+
+One reviewed GBP credit supports several receipts. Only active links count. Same-day manual non-cash GBP turnover can be linked in full at the same rate and rate date. Its original evidence and KPR amount remain unchanged. New shares use cumulative EUR rounding. Incompatible totals are rejected. Surplus requires review, with no automatic advance or refund.
+
+Before SplitBankReceipts, restore a backup on a separate database and compare active and reversed receipt IDs and values. The migration relaxes the two unique bank indexes and records confirmed requests. After allocations restore the backup for rollback, accounting for later activity separately. Synthetic rehearsal covered existing standalone receipts and a bank movement. Live data and filing were excluded.
+
 ## O05.11 · Bank review
 
 [CSV review](requirements/bank-review.md) records superseding decisions for archived entries. Undated legacy imports need the matching CSV archive. Only evidenced, confirmed, fee-free GBP TOPUP customer credits can enter the existing match process. Fee-bearing credits remain on hold. HNB lookup is opt-in. The application date is not a determination of the tax date. No automatic postings.

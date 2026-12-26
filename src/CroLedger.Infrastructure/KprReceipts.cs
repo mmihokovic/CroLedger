@@ -56,10 +56,10 @@ public sealed partial class ReceiptService
         if (transactionId is { } source)
         {
             var linked = await db.StandaloneReceipts.AsNoTracking()
-                .SingleOrDefaultAsync(r => r.RevolutTransactionId == source && r.ReversalId == null, ct);
+                .FirstOrDefaultAsync(r => r.RevolutTransactionId == source && r.ReversalId == null, ct);
             if (linked != null)
             {
-                if (linked.HistoricalInvoiceId != historicalId || linked.EuroPerUnit != rate ||
+                if (linked.Amount != input.Amount || linked.HistoricalInvoiceId != historicalId || linked.EuroPerUnit != rate ||
                     linked.RateDate != input.RateDate || linked.RateEvidence != evidence)
                     throw new RuleViolation("revolutAlreadyMatched", 409);
                 return await StandaloneViews(db.StandaloneReceipts.Where(r => r.Id == linked.Id)).SingleAsync(ct);

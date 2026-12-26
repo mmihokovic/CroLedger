@@ -64,6 +64,7 @@ public sealed partial class TradeHandovers(CroLedgerDb db, BusinessDirectory dir
                     .Select(p => (Guid?)p.Id).FirstOrDefault(),
                 db.CurrentDecisions.Where(d => d.BankId == r.TransactionId && d.Currency == "GBP")
                     .Select(d => (Guid?)d.Id).FirstOrDefault())).ToArrayAsync(ct);
+        await db.AttachBankShares(bank, ct);
         var items = rows.OrderBy(r => r.Issued).ThenBy(r => r.Key, StringComparer.Ordinal).ToArray();
         var files = db.Handovers.AsNoTracking().Where(h => h.Year == year && h.Oib == owner.Oib).OrderByDescending(h => h.Version);
         var versions = await files.Select(h => new HandoverFile(h.Version, h.SavedAt, h.Reviewed, h.Digest, h.Source)).ToArrayAsync(ct);

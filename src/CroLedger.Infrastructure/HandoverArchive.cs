@@ -87,7 +87,13 @@ public sealed partial class TradeHandovers
                 r.DocumentNumber, r.Reference, r.Currency, r.Amount, r.EuroPerUnit, r.RateDate, r.RateEvidence, r.EuroAmount,
                 r.Included ? "da" : "ne", r.ExclusionReason, r.Reversal?.Reason }));
         files["Dokazi/Revolut.csv"] = Csv("ID;Datum;GBP;Naknada;Referenca;ID primitka;SHA256",
-            data.Bank.Select(b => new object?[] { b.TransactionId, b.Date, b.AmountGbp, b.FeeGbp, b.Reference, b.ReceiptId, b.StatementSha256 }));
+            data.Bank.Select(b => new object?[] { b.TransactionId, b.Date, b.AmountGbp, b.FeeGbp, b.Reference,
+                b.Shares == null ? b.ReceiptId?.ToString() : string.Join(", ", b.Shares.Select(p => p.ReceiptId)), b.StatementSha256 }));
+        if (data.Bank.Any(b => b.Shares != null))
+            files["Dokazi/Raspodjele.csv"] = Csv("ID;ID primitka;Dokument;GBP;EUR;Neraspoređeno GBP",
+                data.Bank.Where(b => b.Shares != null).SelectMany(b => b.Shares!.Select((p, index) =>
+                    new object?[] { b.TransactionId, p.ReceiptId, p.Document, p.AmountGbp, p.EuroAmount,
+                        index == 0 ? b.RemainingGbp : null })));
         files["Dokazi/Predujmovi.csv"] = Csv("ID;Datum;EUR;PKK;Banka;Ispravak", data.Payments.Select(p =>
             new object?[] { p.Id, p.PaidOn, p.AmountEur, p.PkkReference, p.BankReference, p.Correction?.Reason }));
         files["Dokazi/Doprinosi.csv"] = Csv("ID;Verzija;Mjesec;Dospijeće;Zaduženje EUR;Stanje na;Plaćeno EUR;Dokaz",

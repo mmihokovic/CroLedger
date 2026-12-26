@@ -18,6 +18,7 @@ interface Transaction {
   feeGbp: string;
   totalGbp: string | null;
   eligibleForMatch: boolean;
+  remainingGbp: string|null;
   invoiceId: string | null;
   historicalInvoiceId: string | null;
 }
@@ -48,6 +49,17 @@ interface BankItem {
   line:{bankId:string; type:string; currency:string; date:string; description:string; amount:string; fee:string; net:string};
 }
 interface Quote { date:string; gbpPerEuro:string; euroPerGbp:string; evidence:string }
+
+interface Share {
+  receiptId:string; document:string; reference:string; amountGbp:string; euroAmount:string;
+  rate:string; rateDate:string; evidence:string; selected?:boolean;
+}
+interface Allocation {
+  applied:Share[]; remaining:string; manual:Share[]; invoices:(Invoice & {portion?:string})[];
+}
+interface AllocationForm extends Allocation {
+  row:Transaction; id:string; rate:string; date:string; evidence:string; confirmed:boolean;
+}
 
 interface Match {
   transaction: Transaction;
@@ -233,6 +245,60 @@ export class RevolutPage {
     entry.confirmedCustomerPayment = false;
   }
 
+  readonly allocation = signal<AllocationForm|null>(null);
+
+  openAllocation(row:Transaction) {
+    return this.state.run(async () => {
+      this.match.set(null);
+      const data = await this.api.get<Allocation>(this.transactionPath(row)+'/allocations');
+      const prior = data.applied[0];
+      this.allocation.set({...data, row, id:crypto.randomUUID(), rate:prior?.rate ?? '',
+        date:prior?.rateDate ?? row.receivedOn, evidence:prior?.evidence ?? '', confirmed:false});
+    });
+  }
+
+  selectManual(form:AllocationForm, item:Share) {
+    form.confirmed = false;
+    if (item.selected && !form.applied.length && !form.manual.some(m => m !== item && m.selected)) {
+      form.rate = item.rate;
+      form.date = item.rateDate;
+      form.evidence = item.evidence;
+    }
+  }
+
+  parts(form:AllocationForm) {
+    return [
+      ...form.manual.filter(m => m.selected).map(m => ({target:m.receiptId, amount:m.amountGbp, existing:true})),
+      ...form.invoices.filter(i => i.portion?.trim()).map(i => ({target:i.id, amount:i.portion!.trim().replace(',', '.'), existing:false})),
+    ];
+  }
+
+  remaining(form:AllocationForm): string {
+    function pennies(value:string) {
+      const [whole, fraction=''] = value.split('.');
+      return BigInt(whole)*100n + BigInt(fraction.padEnd(2,'0'));
+    }
+    let rest = pennies(form.remaining);
+    for (const p of this.parts(form)) {
+      if (!/^[0-9]{1,15}([.][0-9]{1,2})?$/.test(p.amount) || pennies(p.amount) <= 0n) return '—';
+      rest -= pennies(p.amount);
+    }
+    if (rest < 0n) return '—';
+    return String(rest/100n)+'.'+String(rest%100n).padStart(2,'0');
+  }
+
+  saveAllocation(form:AllocationForm) {
+    return this.state.run(async () => {
+      if (!form.confirmed || this.remaining(form) === '—' || !this.parts(form).length) return;
+      await this.api.post(this.transactionPath(form.row)+'/allocations',{
+        id:form.id, remaining:form.remaining, parts:this.parts(form), euroPerUnit:decimalInput(form.rate),
+        rateDate:form.date, rateEvidence:form.evidence, confirmed:true,
+      });
+      this.allocation.set(null);
+      await this.fetch(this.loadedYear()!);
+    });
+  }
+
   startMatch(transaction: Transaction): Promise<void> {
     return this.state.run(async () => {
       const invoices = await this.api.get<Invoice[]>(this.transactionPath(transaction) + '/invoices');
@@ -259,6 +325,7 @@ export class RevolutPage {
   }
 
   private async fetch(year: number): Promise<void> {
+    this.allocation.set(null);
     this.coverage.set(null);
     this.selectItem('');
     const [items, rows, credits] = await Promise.all([this.api.get<BankItem[]>(this.root+'/review/'+year),this.api.get<Transaction[]>(this.root+'/'+year),

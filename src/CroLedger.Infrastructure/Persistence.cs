@@ -71,7 +71,7 @@ public sealed partial class CroLedgerDb(DbContextOptions<CroLedgerDb> options) :
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<RevolutTransaction>().WithMany().HasForeignKey(row => row.RevolutTransactionId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasIndex(row => row.RevolutTransactionId).IsUnique()
+            entity.HasIndex(row => row.RevolutTransactionId)
                 .HasFilter("\"RevolutTransactionId\" IS NOT NULL AND \"ReversalId\" IS NULL");
             entity.Property(row => row.EuroPerUnit).HasPrecision(12, 8);
         });

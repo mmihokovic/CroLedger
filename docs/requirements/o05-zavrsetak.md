@@ -19,7 +19,7 @@ O05.1–5 daju [CLIF 1.0](clif.md), pregled prijedloga, [prijenos povijesnih ra�
 | 7 | O05.8 | O05.6 | Opcionalno prepoznavanje dokumenata unutar aplikacije priprema iste prijedloge. |
 | 8 | O05.14 | Prethodni koraci | Cijeli prijenos i usklađenje provjereni su kroz korisničko sučelje. |
 
-O05.6 i O05.9 su provjereni. [O05.10](statement-coverage.md) uvodi kontrolu pokrivenosti. Slijedi O05.11. Ručni put mora raditi i kada je AI isključen.
+O05.6 i O05.9 su provjereni. [O05.10](statement-coverage.md) uvodi kontrolu pokrivenosti. O05.11 pokriva razvrstavanje, a O05.12 raspodjelu GBP uplata. Slijedi O05.13. Ručni put mora raditi i kada je AI isključen.
 
 ## Zadaci i kriteriji završetka
 
@@ -52,10 +52,12 @@ O05.6 i O05.9 su provjereni. [O05.10](statement-coverage.md) uvodi kontrolu pokr
 
 ### O05.12 Raspodjela naplate i već evidentirani primici
 
-- [ ] Projektirati jednu bankovnu uplatu s više raspodjela na izdane i povijesne račune. Postojeće jedinstvene veze u [Payments](../../src/CroLedger.Infrastructure/Persistence.cs) i [StandaloneReceipts](../../src/CroLedger.Infrastructure/KprPersistence.cs) treba migrirati uz očuvanje identiteta primitaka, storna, dokaza i spremljenih obračuna. Prije migracije provjeriti sigurnosnu kopiju i obnovu.
-- [ ] Za već ručno evidentiranu naplatu ponuditi vezu s postojećim primitkom nakon provjere korisnika. Podudaranje datuma i iznosa je prijedlog. Jedan iznos ne smije biti iskorišten dvaput. Nepokriveni dio pokazati zasebno.
-- [ ] U jednoj transakciji provjeriti otvorene iznose, valutu, datum, potvrđeni tečaj, zaključana razdoblja i ponovljene zahtjeve. Zbroj raspodjela i ostatka mora odgovarati iznosu za raspodjelu. Osigurati da zaokruživanje ne stvara razliku u EUR.
-- [ ] Testirati 4.000 GBP na dva računa od 2.500 i 1.500 GBP, dvije uplate za jedan račun, jednu ručnu naplatu, preplatu, dvostruku potvrdu i storno. Nakon svake promjene provjeriti KPR, otvorene stavke, prijenos na dohodaša i razlike prema PO-SD-u.
+- [x] Projektirati jednu bankovnu uplatu s više raspodjela na izdane i povijesne račune. Postojeće jedinstvene veze u [Payments](../../src/CroLedger.Infrastructure/Persistence.cs) i [StandaloneReceipts](../../src/CroLedger.Infrastructure/KprPersistence.cs) treba migrirati uz očuvanje identiteta primitaka, storna, dokaza i spremljenih obračuna. Prije migracije provjeriti sigurnosnu kopiju i obnovu.
+- [x] Za već ručno evidentiranu naplatu ponuditi vezu s postojećim primitkom nakon provjere korisnika. Podudaranje datuma i iznosa je prijedlog. Jedan iznos ne smije biti iskorišten dvaput. Nepokriveni dio pokazati zasebno.
+- [x] U jednoj transakciji provjeriti otvorene iznose, valutu, datum, potvrđeni tečaj, zaključana razdoblja i ponovljene zahtjeve. Zbroj raspodjela i ostatka mora odgovarati iznosu za raspodjelu. Osigurati da zaokruživanje ne stvara razliku u EUR.
+- [x] Testirati 4.000 GBP na dva računa od 2.500 i 1.500 GBP, dvije uplate za jedan račun, jednu ručnu naplatu, preplatu, dvostruku potvrdu i storno. Nakon svake promjene provjeriti KPR, otvorene stavke, prijenos na dohodaša i razlike prema PO-SD-u.
+
+Provjera na sintetskim podacima u [BankSplitTests](../../tests/CroLedger.IntegrationTests/BankSplitTests.cs) i [pregledniku](../../src/croledger-web/e2e/first-invoice.cjs). Provjera obuhvaća iznose za PO-SD, bez predaje obrasca.
 
 ### O05.13 Odobrenja, povrati i predujmovi
 

@@ -272,7 +272,44 @@
     </section>
   }
 
-  @if (rows().length) {
+  @if (allocation(); as form) {
+    <section class="book-fields">
+      <h3>{{ locale.t('splitOpen') }} · {{ form.row.transactionId }} · {{ form.row.amountGbp }} GBP</h3>
+      @for (share of form.applied; track share.receiptId) {
+        <p>{{ share.document }} · {{ share.reference }} · {{ share.amountGbp }} GBP · {{ share.euroAmount }} EUR</p>
+      }
+      @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+      @if (+form.remaining > 0) {
+        <form #splitForm="ngForm" (ngSubmit)="saveAllocation(form)">
+          @if (form.manual.length) {
+            <h4>{{ locale.t('splitManual') }}</h4>
+            @for (m of form.manual; track m.receiptId) {
+              <label class="check">
+                <input type="checkbox" [name]="'manual-'+m.receiptId" [(ngModel)]="m.selected" (ngModelChange)="selectManual(form,m)">
+                {{ m.document }} · {{ m.reference }} · {{ m.amountGbp }} GBP · {{ m.euroAmount }} EUR
+              </label>
+            }
+          }
+          <h4>{{ locale.t('splitNew') }}</h4>
+          <div class="form-grid" (input)="form.confirmed=false">
+            @for (i of form.invoices; track i.id) {
+              <label>{{ i.number }} · {{ i.customer }} · {{ i.outstandingGbp }} GBP
+                @if (i.historical) { {{ locale.t('bankHistory') }} }
+                <input [name]="'portion-'+i.id" inputmode="decimal" maxlength="18" [(ngModel)]="i.portion">
+              </label>
+            }
+            <label>{{ locale.t('rate') }}<input required name="splitRate" inputmode="decimal" [(ngModel)]="form.rate"></label>
+            <label>{{ locale.t('rateDate') }}<input required type="date" name="splitDate" [max]="form.row.receivedOn" [(ngModel)]="form.date"></label>
+            <label>{{ locale.t('rateEvidence') }}<input required name="splitEvidence" maxlength="250" [(ngModel)]="form.evidence"></label>
+          </div>
+          <p aria-live="polite">{{ locale.t('unallocatedGbp') }} {{ remaining(form) }} GBP</p>
+          <label class="check"><input type="checkbox" name="splitConfirmed" [(ngModel)]="form.confirmed">{{ locale.t('splitConfirm') }}</label>
+          <button mat-flat-button type="submit" [disabled]="state.busy() || splitForm.invalid || !form.confirmed || !parts(form).length || remaining(form)==='—'">{{ locale.t('splitSave') }}</button>
+        </form>
+      }
+      <button type="button" mat-stroked-button [disabled]="state.busy()" (click)="allocation.set(null)">{{ locale.t('cancel') }}</button>
+    </section>
+  } @else if (rows().length) {
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -297,6 +334,14 @@
               </td>
               <td class="numeric">{{ locale.money(row.feeGbp, 'GBP') }}</td>
               <td>
+                @if (row.remainingGbp !== null) {
+                  <small>{{ locale.t('unallocatedGbp') }} {{ row.remainingGbp }} GBP</small>
+                }
+                @if (row.eligibleForMatch || row.remainingGbp !== null) {
+                  <button type="button" mat-stroked-button [disabled]="state.busy() || !!match()" (click)="openAllocation(row)">
+                    {{ locale.t('splitOpen') }}
+                  </button>
+                }
                 @if (row.invoiceId) {
                   <a [routerLink]="['/invoices', row.invoiceId]">{{ locale.t('revolutLinked') }}</a>
                 } @else if (row.historicalInvoiceId) {

@@ -118,8 +118,12 @@
           <span>@if (b.transactionId.startsWith('PDF-UTC-')) { <strong>{{ locale.t('pendingPdf') }} · </strong> }
             {{ locale.date(b.date) }} · {{ b.description }} <small>{{ b.transactionId }} · {{ b.reference }}</small></span>
           <strong>{{ locale.money(b.amountGbp,'GBP') }}</strong>
-          @if (b.receiptId) { <a [href]="'/taxes/close#'+b.receiptId">KPR · {{ b.receiptId.slice(0,8) }}</a> }
-          @else if (amount(b.amountGbp)>0) { <label>{{ locale.t('closeExplain') }}<input maxlength="500" [(ngModel)]="review.bankNotes[b.id]"></label> }
+          @for (s of b.shares; track s.receiptId) {
+            <a [href]="'/taxes/close#'+s.receiptId">KPR · {{ locale.money(s.amountGbp,'GBP') }} · {{ s.receiptId.slice(0,8) }}</a>
+          }
+          @if (b.remainingGbp && amount(b.remainingGbp)>0) { <strong>{{ locale.t('unallocatedGbp') }} {{ b.remainingGbp }} GBP</strong> }
+          @if (b.receiptId && !b.shares) { <a [href]="'/taxes/close#'+b.receiptId">KPR · {{ b.receiptId.slice(0,8) }}</a> }
+          @else if (!b.receiptId && amount(b.amountGbp)>0) { <label>{{ locale.t('closeExplain') }}<input maxlength="500" [(ngModel)]="review.bankNotes[b.id]"></label> }
         </div>
       }
       <h3>{{ locale.t('advances') }} · {{ locale.money(d.advances.paidEur,'EUR') }}</h3>

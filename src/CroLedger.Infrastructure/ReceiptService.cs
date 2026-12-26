@@ -29,7 +29,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
         var (rate, euroAmount, evidence) = ConvertReceipt(invoice.Currency, input.ReceivedOn, input.Amount,
             input.EuroPerUnit, input.RateDate, input.RateEvidence);
         var existing = revolutTransactionId is { } source
-            ? await db.Payments.AsNoTracking().SingleOrDefaultAsync(row => row.RevolutTransactionId == source && row.ReversalId == null, ct)
+            ? await db.Payments.AsNoTracking().FirstOrDefaultAsync(row => row.RevolutTransactionId == source && row.ReversalId == null, ct)
             : await db.Payments.AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.Id, ct);
         if (existing is not null)
         {
@@ -138,7 +138,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
         });
     }
 
-    private static (decimal Rate, decimal EuroAmount, string? Evidence) ConvertReceipt(string currency, DateOnly receivedOn,
+    internal static (decimal Rate, decimal EuroAmount, string? Evidence) ConvertReceipt(string currency, DateOnly receivedOn,
         decimal amount, decimal? euroPerUnit, DateOnly? rateDate, string? rateEvidence)
     {
         var evidence = Validation.Optional(rateEvidence, 250, "rateEvidence");
