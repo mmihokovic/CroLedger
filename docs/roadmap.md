@@ -4,6 +4,17 @@ Planning baseline 6 December 2026. CroLedger Community and CroLedger Cloud share
 
 The [feature book](feature-book.md) records the scope and acceptance checks for the next implementation changes.
 
+## Delivery order · 25 December 2026
+
+The [0.10 release](https://github.com/mmihokovic/CroLedger/issues/79) targets a flat-rate sole trader working independently. The owner should be able to issue an invoice, explain every receipt and identify outstanding obligations. The technical stages below span multiple releases.
+
+1. **First invoice.** Guide business and tax setup ([#86](https://github.com/mmihokovic/CroLedger/issues/86)), preview the next number before issuing ([#88](https://github.com/mmihokovic/CroLedger/issues/88)) and clarify administrator credentials ([#85](https://github.com/mmihokovic/CroLedger/issues/85)). Keep manual entry available when registry lookup ([#87](https://github.com/mmihokovic/CroLedger/issues/87)) fails.
+2. **Reconcile GBP receipts.** Check statement continuity ([#35](https://github.com/mmihokovic/CroLedger/issues/35)), fees and transfers ([#36](https://github.com/mmihokovic/CroLedger/issues/36)), allocations ([#37](https://github.com/mmihokovic/CroLedger/issues/37)), refunds and advances ([#38](https://github.com/mmihokovic/CroLedger/issues/38)). Repeat the migration and reconcile the annual totals ([#40](https://github.com/mmihokovic/CroLedger/issues/40)).
+3. **Check the books.** Trace PO-SD amounts back to receipts and corrections ([#90](https://github.com/mmihokovic/CroLedger/issues/90)). Show monthly obligations, evidence and unresolved differences ([#91](https://github.com/mmihokovic/CroLedger/issues/91)). Verify dated rules ([#12](https://github.com/mmihokovic/CroLedger/issues/12)) and keep external checks ([#14](https://github.com/mmihokovic/CroLedger/issues/14)) open until evidenced.
+4. **Hand over.** Verify opening balances on transition ([#78](https://github.com/mmihokovic/CroLedger/issues/78)). Complete actual-income books and annual reporting in [0.11](https://github.com/mmihokovic/CroLedger/issues/16).
+
+Track production fiscal channels ([#18](https://github.com/mmihokovic/CroLedger/issues/18)), portal automation ([#31](https://github.com/mmihokovic/CroLedger/issues/31)), optional AI ([#39](https://github.com/mmihokovic/CroLedger/issues/39)) and a standalone demo ([#92](https://github.com/mmihokovic/CroLedger/issues/92)) separately from 0.10. Publish reproducible tests and reviewed changes without business data.
+
 ## Community and shared accounting
 
 | Stage | Remaining outcome | Verification gate |
