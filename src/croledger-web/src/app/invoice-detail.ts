@@ -9,6 +9,15 @@ import { InvoiceExchangeRateFields } from './invoice-exchange-rate';
 import { Locale, Message } from './locale';
 import { PaymentTable } from './payment-table';
 
+interface SourceChoice { source:string; date:string; amount:string; description:string }
+interface DocumentLink {
+  id:string; kind:'credit'|'advance'|'refund'; document:string; evidence:string; date:string;
+  amount:string; correction:string|null; creditId:string|null;
+}
+interface DocumentLinks {
+  customerBalance:string; rows:DocumentLink[]; advances:SourceChoice[]; debits:SourceChoice[];
+}
+
 @Component({
   imports: [LimitsPanel, FormsModule, MatButtonModule, RouterLink, PaymentTable, InvoiceExchangeRateFields],
   templateUrl: './invoice-detail.html',
@@ -27,11 +36,50 @@ export class InvoiceDetail {
   reason = '';
   creditRate: InvoiceExchangeRate = { euroPerUnit: null, effectiveOn: null, evidence: null };
 
+  readonly links = signal<DocumentLinks|null>(null);
+  link = this.blankLink();
+
+  blankLink(kind = 'credit') {
+    return { id:crypto.randomUUID(), kind, source:'', amount:'', date:this.today,
+      evidence:'', creditId:'', confirmed:false };
+  }
+
+  selectLink(kind:string) { this.link = this.blankLink(kind); }
+
+  loadLinks(invoice:InvoiceView) {
+    return this.state.run(async () => {
+      const links = await this.api.get<DocumentLinks>('/invoices/'+invoice.summary.id+'/adjustments');
+      if (this.data() === invoice) {
+        this.selectLink('credit');
+        this.links.set(links);
+      }
+    });
+  }
+
+  saveLink(invoice:InvoiceView, links:DocumentLinks) {
+    return this.state.run(async () => {
+      const path = '/invoices/'+invoice.summary.id+'/adjustments';
+      const form = this.link;
+      if (!form.confirmed) return;
+      const chosen = (form.kind === 'refund' ? links.debits : links.advances).find(i => i.source === form.source);
+      const next = form.kind === 'correct'
+        ? await this.api.post<InvoiceView>(path+'/'+form.source+'/correct', { reason:form.evidence })
+        : await this.api.post<InvoiceView>(path, { ...form, version:invoice.version, creditId:form.creditId || null,
+            amount:form.kind === 'credit' ? decimalInput(form.amount) : chosen?.amount,
+            date:form.kind === 'credit' ? form.date : chosen?.date });
+      this.data.set(next);
+      this.links.set(null);
+      this.selectLink('credit');
+      this.links.set(await this.api.get<DocumentLinks>(path));
+    });
+  }
+
   constructor() {
     inject(ActivatedRoute).paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
       const id = params.get('id');
       if (id && id !== this.data()?.summary.id) {
         this.data.set(null);
+        this.links.set(null);
         this.postedYear.set(null);
         this.receipt.set(null);
         this.showCredit.set(false);
@@ -88,6 +136,7 @@ export class InvoiceDetail {
         ...input, amount: decimalInput(input.amount),
         euroPerUnit: input.euroPerUnit ? decimalInput(input.euroPerUnit) : null,
       });
+      this.links.set(null);
       this.postedYear.set(Number(input.receivedOn.slice(0, 4)));
       this.data.set(await this.api.get<InvoiceView>(path));
       this.receipt.set(null);

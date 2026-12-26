@@ -119,6 +119,8 @@ export interface InvoiceSummary {
   paymentStatus: PaymentStatus | null;
   total: string;
   paid: string;
+  open: string;
+  adjusted: string;
   issueDate: string | null;
   dueDate: string | null;
 }

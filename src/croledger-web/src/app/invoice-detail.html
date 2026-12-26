@@ -14,7 +14,7 @@
       <h1>{{ row.number ?? locale.t('draft') }}</h1>
       <span class="status" [attr.data-status]="row.status">{{ locale.t(row.status) }}</span>
       @if (row.paymentStatus) {
-        <span class="status" style="margin-inline-start:.35rem" [attr.data-status]="row.paymentStatus">{{ locale.t(row.paymentStatus) }}</span>
+        <span class="status" style="margin-inline-start:.35rem" [attr.data-status]="row.paymentStatus">{{ +row.adjusted ? locale.t('linkedAmount') : locale.t(row.paymentStatus) }}</span>
       }
     </div>
     <div class="actions">
@@ -48,6 +48,7 @@
       @if (invoice.draft.vatTreatment !== 'unconfirmed' && invoice.draft.vatScope === 'outsideScope') {
         <div><dt>{{ locale.t('vatTreatment') }}</dt><dd>{{ locale.t(invoice.draft.vatTreatment) }}</dd></div>
       }
+      @if (row.status === 'issued') { <div><dt>{{ locale.t('linkOpen') }}</dt><dd>{{ locale.money(row.open,row.currency) }}</dd></div> }
       @if (row.paymentStatus) { <div><dt>{{ locale.t('paidAmount') }}</dt><dd>{{ locale.money(row.paid, row.currency) }}</dd></div> }
     </dl>
   </section>
@@ -82,11 +83,79 @@
     @if (row.status !== 'creditNote') { <p class="muted">{{ locale.t('bankTransfer') }}</p> }
   </section>
 
+  @if (row.status === 'issued' && !isCompany()) {
+    <section class="panel">
+      @if (links(); as details) {
+        <h2>{{ locale.t('linkTitle') }}</h2>
+        <p>{{ locale.t('linkHelp') }}</p>
+        <strong>{{ locale.t('linkDue') }} {{ locale.money(details.customerBalance,row.currency) }}</strong>
+        @for (item of details.rows; track item.id) {
+          <p>
+            {{ locale.t(item.kind === 'credit' ? 'linkCredit' : item.kind === 'advance' ? 'linkAdvance' : 'linkRefund') }}
+            · {{ locale.date(item.date) }} · {{ item.document }} · {{ locale.money(item.amount,row.currency) }} · {{ item.evidence }}
+            @if (item.creditId) {
+              @for (note of details.rows; track note.id) { @if (note.id === item.creditId) { · {{ note.document }} } }
+            }
+            @if (item.correction) { <strong>{{ locale.t('linkCorrected') }} · {{ item.correction }}</strong> }
+          </p>
+        }
+        <form class="form-grid" #linkForm="ngForm" (ngSubmit)="saveLink(invoice,details)" (input)="link.confirmed=false">
+          <label>{{ locale.t('linkType') }}
+            <select name="linkKind" [ngModel]="link.kind" (ngModelChange)="selectLink($event)">
+              <option value="credit">{{ locale.t('linkCredit') }}</option>
+              <option value="advance">{{ locale.t('linkAdvance') }}</option>
+              <option value="refund">{{ locale.t('linkRefund') }}</option>
+              <option value="correct">{{ locale.t('linkCorrect') }}</option>
+            </select>
+          </label>
+          @if (link.kind === 'credit') {
+            <label>{{ locale.t('linkNumber') }}<input required maxlength="100" name="linkNumber" [(ngModel)]="link.source"></label>
+            <label>{{ locale.t('issueDate') }}<input required type="date" name="linkDate" [min]="row.issueDate" [max]="today" [(ngModel)]="link.date"></label>
+            <label>{{ locale.t('linkValue') }} ({{ row.currency }})<input required name="linkAmount" inputmode="decimal" [(ngModel)]="link.amount"></label>
+          } @else {
+            @if (link.kind === 'refund') {
+              <label>{{ locale.t('linkCredit') }}
+                <select required name="linkCredit" [(ngModel)]="link.creditId">
+                  <option value=""></option>
+                  @for (i of details.rows; track i.id) {
+                    @if (i.kind === 'credit' && !i.correction) { <option [value]="i.id">{{ i.document }} · {{ i.amount }} {{ row.currency }}</option> }
+                  }
+                </select>
+              </label>
+            }
+            <label class="wide">{{ locale.t('linkSource') }}
+              <select required name="linkSource" [(ngModel)]="link.source">
+                <option value=""></option>
+                @if (link.kind === 'correct') {
+                  @for (i of details.rows; track i.id) {
+                    @if (!i.correction) { <option [value]="i.id">{{ i.document }} · {{ i.amount }} {{ row.currency }} · {{ locale.date(i.date) }}</option> }
+                  }
+                } @else {
+                  @for (i of link.kind === 'refund' ? details.debits : details.advances; track i.source) {
+                    <option [value]="i.source">{{ locale.date(i.date) }} · {{ i.amount }} {{ row.currency }} · {{ i.description }}</option>
+                  }
+                }
+              </select>
+            </label>
+            @if ((link.kind === 'advance' && !details.advances.length) || (link.kind === 'refund' && !details.debits.length)) {
+              <p class="wide">{{ locale.t('linkNone') }}</p>
+            }
+          }
+          <label class="wide">{{ locale.t('linkEvidence') }}<input required maxlength="250" name="linkEvidence" [(ngModel)]="link.evidence"></label>
+          <label class="wide check"><input type="checkbox" name="linkConfirmed" [(ngModel)]="link.confirmed" (input)="$event.stopPropagation()">{{ locale.t('linkConfirm') }}</label>
+          <button mat-flat-button type="submit" [disabled]="state.busy() || linkForm.invalid || !link.confirmed">{{ locale.t('linkSave') }}</button>
+          <button mat-button type="button" (click)="links.set(null)">{{ locale.t('cancel') }}</button>
+        </form>
+      } @else {
+        <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="loadLinks(invoice)">{{ locale.t('linkTitle') }}</button>
+      }
+    </section>
+  }
   @if (row.status === 'issued' || invoice.payments.length) {
     <section class="panel">
       <div class="items-head">
         <h2>{{ locale.t('paymentHistory') }}</h2>
-        @if (row.paymentStatus === 'unpaid' || row.paymentStatus === 'partiallyPaid') {
+        @if (row.status === 'issued' && +row.open > 0) {
           @if (isCompany()) {
             <a mat-flat-button routerLink="/company/bank">{{ locale.t('bankStatements') }}</a>
           } @else {
@@ -145,7 +214,7 @@
       }
     }
     @if (invoice.relatedInvoiceId) { <a mat-stroked-button [routerLink]="['/invoices', invoice.relatedInvoiceId]">{{ locale.t('relatedInvoice') }}</a> }
-    @if (row.paymentStatus === 'unpaid' && !showCredit()) {
+    @if (row.paymentStatus === 'unpaid' && !+row.adjusted && !showCredit()) {
       <button mat-button type="button" [disabled]="state.busy()" (click)="startCredit()">{{ locale.t('credit') }}</button>
     }
   </div>

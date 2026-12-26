@@ -19,7 +19,11 @@ public sealed record YearCommand(Guid Id, int Version, string Source, string Act
 public sealed record YearEvent(Guid Id, int Version, string Action, string Actor, DateTimeOffset SavedAt,
     string? Reason, string? Sha256);
 public sealed record ClosingInvoice(Guid Id, string Number, DateOnly IssuedOn, string Customer, string Currency,
-    decimal Total, decimal Paid, Guid? OriginalId, string? Sha256);
+    decimal Total, decimal Paid, Guid? OriginalId, string? Sha256)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public AdjustmentRow[]? Adjustments { get; init; }
+}
 public sealed record BankLine(Guid Id, string TransactionId, DateOnly Date, string? Description, string? Reference,
     decimal AmountGbp, decimal FeeGbp, string StatementSha256, Guid? ReceiptId,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -71,6 +75,7 @@ public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory direc
         var history = await Imported(taxpayer.Oib, book, until, ct);
         var invoices = await db.Invoices.AsNoTracking()
             .Where(i => i.IssueDate < until && (i.IssueDate >= from ||
+                db.ActiveAdjustments.Any(a => a.InvoiceId == i.Id && a.Date >= from && a.Date < until) ||
                 db.Payments.Any(p => p.InvoiceId == i.Id && p.ReceivedOn >= from && p.ReceivedOn < until) ||
                 db.Invoices.Any(c => c.OriginalInvoiceId == i.Id && c.IssueDate >= from && c.IssueDate < until)))
             .OrderBy(i => i.IssueDate).ThenBy(i => i.Id)
@@ -78,6 +83,15 @@ public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory direc
                 db.Payments.Where(p => p.InvoiceId == i.Id && p.ReceivedOn < until && p.ReversalId == null)
                     .Sum(p => p.Amount), i.OriginalInvoiceId,
                 db.Documents.Where(d => d.InvoiceId == i.Id).Select(d => d.Sha256).FirstOrDefault())).ToArrayAsync(ct);
+        var adjustments = (await db.ActiveAdjustments.AsNoTracking().Where(a => a.Date < until)
+            .OrderBy(a => a.Date).ThenBy(a => a.Id).ToArrayAsync(ct)).ToLookup(a => a.InvoiceId);
+        for (var index = 0; index < invoices.Length; ++index)
+        {
+            var invoice = invoices[index];
+            if (adjustments.Contains(invoice.Id))
+                invoices[index] = invoice with { Adjustments = adjustments[invoice.Id].Select(a =>
+                    new AdjustmentRow(a.Id, a.Kind, a.Date, a.Amount, a.Document, a.Evidence, a.CreditId, null)).ToArray() };
+        }
         return new(taxpayer.Oib, book, await reports.GetYear(year, ct), await advances.GetYear(year, ct),
             await payments.GetAnnual(year, ct), invoices, [.. transactions, .. pending], await contributions.GetYear(year, ct),
             await electronic.ForYear(year, ct), await sales.List(year, ct), await TurnoverMonitor.Latest(db, year, ct), history);

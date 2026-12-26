@@ -84,8 +84,8 @@ public sealed partial class TurnoverMonitor(CroLedgerDb db, BusinessDirectory di
     {
         var open = await (from invoice in db.Invoices.AsNoTracking()
                           join doc in db.Documents on invoice.Id equals doc.InvoiceId
-                          where invoice.Status == InvoiceStatus.Issued && invoice.Total > invoice.Paid
-                          select new { invoice.Currency, Amount = invoice.Total - invoice.Paid, doc.SnapshotJson }).ToArrayAsync(ct);
+                          where invoice.Status == InvoiceStatus.Issued && invoice.Total > invoice.Paid + invoice.Adjusted
+                          select new { invoice.Currency, Amount = invoice.Total - invoice.Paid - invoice.Adjusted, doc.SnapshotJson }).ToArrayAsync(ct);
         return open.GroupBy(r => r.Currency).OrderBy(g => g.Key).Select(group =>
         {
             decimal? estimated = 0m;

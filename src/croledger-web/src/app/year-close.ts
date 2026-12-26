@@ -42,7 +42,8 @@ interface View {
     bank: { id: string; date: string; transactionId: string; description: string; reference: string;
       amountGbp: string; receiptId: string | null; shares?: { receiptId:string; amountGbp:string }[]; remainingGbp?:string }[];
     invoices: { id: string; number: string; issuedOn: string; customer: string; currency: string;
-      total: string; paid: string; originalId: string | null }[];
+      total: string; paid: string; originalId: string | null;
+      adjustments?: {id:string; kind:string; document:string; date:string; amount:string}[] }[];
   };
   source: string; review: Review | null; issues: { code: string; difference: string | null; item: string | null }[];
   history: { version: number; action: string; savedAt: string; actor: string; reason: string; sha256: string | null }[];

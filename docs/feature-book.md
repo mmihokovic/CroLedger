@@ -8,6 +8,10 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 Za prekogranični račun prikazati godinu, seriju, zadnji broj postojećeg brojača i prijedlog. Promjena serije ili prvog broja pokreće novi pregled bez rezervacije. Provjeriti promjenu 1 → 24, postojeći brojač, prijenos povijesnog slijeda, zauzet broj i iscrpljeni raspon. Za nastavak bez uvoza spremiti obrt, u Postavkama upisati 23-1-1 za nekorištenu seriju, provjeriti godinu i 24-1-1 pa potvrditi zasebnim gumbom. Broj 23 označava posljednji vanjski račun. Nastavak mora ostati nakon osvježavanja, a ponovljenu potvrdu treba odbiti.
 
+## O05.13 · Odobrenja, predujmovi i povrati
+
+Na izdanom računu otvori **Odobrenja, predujmovi i povrati**. Za već izdano odobrenje unesi broj, datum i iznos. Za predujam odaberi postojeći zasebni primitak. Za povrat odaberi odobrenje i odgovarajući odljev iz CSV izvoda. Provjeri kupca, dokument, valutu i dokaz. Nakon potvrde provjeri preostalo za naplatu i za povrat. Pogrešnu vezu ispravi uz razlog. Za povrat je potrebna [zasebna porezna provjera](requirements/invoice-adjustments.md).
+
 ## O05.12 · Raspodjela GBP uplate
 
 U Revolut prometu odaberi **Raspodijeli ili poveži**. Najprije provjeri postoji li ručni primitak. Usporedi datum, iznos, dokument i dokaz tečaja pa označi samo potvrđene veze. Za nove primitke unesi dio za svaki otvoreni račun. Provjeri ostatak prije potvrde. Neraspoređena sredstva ostaju za pregled. Storno oslobađa samo odabrani dio.

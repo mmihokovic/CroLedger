@@ -26,7 +26,7 @@ public sealed partial class CroLedgerDb
 
 public sealed record BankReviewInput(string Identity, string Kind, string Evidence, string? Pair, bool Confirmed, Guid? Version, Guid? PairVersion = null);
 public sealed record BankItem(string Identity, string Account, StatementLine Line, Guid? Version,
-    string? Kind, string? Evidence, string? Pair);
+    string? Kind, string? Evidence, string? Pair, Guid? RefundInvoiceId);
 
 public sealed partial class RevolutStatements
 {
@@ -40,9 +40,11 @@ public sealed partial class RevolutStatements
                           from d in decisions.DefaultIfEmpty()
                           where e.Format == "csv" && a.Oib == owner.Oib && e.On.Year >= year - 1 && e.On.Year <= year
                           orderby e.On descending, e.Identity
-                          select new { e.Identity, e.Account, e.Data, Decision = d }).ToListAsync(ct);
+                          select new { e.Identity, e.Account, e.Data, Decision = d,
+                              Refund = db.ActiveAdjustments.Where(a => a.Entry == e.Identity)
+                                  .Select(a => (Guid?)a.InvoiceId).FirstOrDefault() }).ToListAsync(ct);
         return rows.Select(e => new BankItem(e.Identity, e.Account, BusinessDirectory.FromJson<StatementLine>(e.Data),
-            e.Decision?.Id, e.Decision?.Kind, e.Decision?.Evidence, e.Decision?.Pair))
+            e.Decision?.Id, e.Decision?.Kind, e.Decision?.Evidence, e.Decision?.Pair, e.Refund))
             .Where(item => item.Line.Date.Year == year).ToList();
     }
 
@@ -60,7 +62,7 @@ public sealed partial class RevolutStatements
             var entry = await db.StatementEntries.SingleOrDefaultAsync(e => e.Identity == key && e.Format == "csv" &&
                 db.Statements.Any(a => a.Id == e.ArchiveId && a.Oib == owner.Oib), ct) ?? throw Invalid();
             var line = BusinessDirectory.FromJson<StatementLine>(entry.Data);
-            if (line.BankId == null) throw Invalid();
+            if (line.BankId == null || await db.ActiveAdjustments.AnyAsync(a => a.Entry == key, ct)) throw Invalid();
             await db.RequireOpenYear(line.Date.Year, ct);
             if (line.Currency == "GBP")
             {

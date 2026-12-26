@@ -57,7 +57,7 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
         if (await db.StandaloneReceipts.AnyAsync(row => row.Channel == ReceiptChannel.NonCash &&
                 row.Reference == reference && row.ReversalId == null, ct))
             throw new RuleViolation("kprDuplicateReference", 409);
-        if (input.Amount > invoice.Total - invoice.Paid)
+        if (input.Amount > invoice.Total - invoice.Paid - invoice.Adjusted)
             throw new RuleViolation("overpayment");
 
         AddPayment(db, invoice, new()
@@ -101,10 +101,10 @@ public sealed partial class ReceiptService(CroLedgerDb db, BusinessDirectory dir
     public async Task<Dashboard> Dashboard(CancellationToken ct)
     {
         var balances = await db.Invoices
-            .Where(invoice => invoice.Status == InvoiceStatus.Issued && invoice.Total > invoice.Paid)
+            .Where(invoice => invoice.Status == InvoiceStatus.Issued && invoice.Total > invoice.Paid + invoice.Adjusted)
             .GroupBy(invoice => invoice.Currency)
             .OrderBy(group => group.Key)
-            .Select(group => new CurrencyBalance(group.Key, group.Sum(invoice => invoice.Total - invoice.Paid)))
+            .Select(group => new CurrencyBalance(group.Key, group.Sum(invoice => invoice.Total - invoice.Paid - invoice.Adjusted)))
             .ToListAsync(ct);
         var payments = await Views(db, db.Payments.Where(row => row.ReversalId == null), newestFirst: true).Take(5).ToListAsync(ct);
         return new(balances, payments);

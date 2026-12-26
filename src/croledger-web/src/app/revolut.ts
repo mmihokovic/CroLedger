@@ -44,7 +44,7 @@ interface StatementPreview {
 }
 
 interface BankItem {
-  identity:string; account:string; version:string|null; pair:string|null; kind:'review'|'customer'|'own'|'exchange'|null;
+  identity:string; account:string; refundInvoiceId:string|null; version:string|null; pair:string|null; kind:'review'|'customer'|'own'|'exchange'|null;
   evidence:string|null;
   line:{bankId:string; type:string; currency:string; date:string; description:string; amount:string; fee:string; net:string};
 }
@@ -208,7 +208,7 @@ export class RevolutPage {
   }
 
   candidates(current:BankItem) {
-    return this.items().filter(i => !i.pair && (!i.kind || i.kind === 'review' || i.kind === this.kind) && i.identity !== current.identity &&
+    return this.items().filter(i => !i.refundInvoiceId && !i.pair && (!i.kind || i.kind === 'review' || i.kind === this.kind) && i.identity !== current.identity &&
       (this.kind === 'exchange' ? current.line.bankId === i.line.bankId && i.line.type === 'EXCHANGE' :
         i.account !== current.account && i.line.currency === current.line.currency &&
         ['TRANSFER','TOPUP'].includes(i.line.type) && Number(i.line.amount) === -Number(current.line.amount)));

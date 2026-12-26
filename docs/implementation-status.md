@@ -4,6 +4,12 @@
 
 The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A non-demo administrator may also confirm the last external number for an unused series in the current open year. ManualContinuation stores the original number, suffix and UTC timestamp on the counter. Back up before upgrade. Downgrading after manual continuation loses the suffix and must not be used to resume invoicing. No historical invoices, payments or books are created. Domestic fiscal numbering is outside this change.
 
+## O05.13 · Existing document links
+
+Issued native GBP/EUR invoices for flat-rate periods outside VAT support partial and paid-invoice credits by existing document number, whole standalone advances and actual fee-free CSV transfer debits. Corrections retain the original link. Active links feed outstanding amounts, year review and transition cutoffs. Receipts, exchange rates and invoice PDFs stay unchanged. No document issuance, bank transfer or automatic refund tax adjustment. See [scope and sources](requirements/invoice-adjustments.md).
+
+InvoiceAdjustments adds a zero-default balance offset, link history and unique active sources. Verify a backup before upgrade. Downgrade refuses to discard link history. [Synthetic API tests](../tests/CroLedger.IntegrationTests/InvoiceLinkTests.cs) cover retries, closed year, December to January advance, partial refund, duplicate import, correction and overpayment. The [browser scenario](../src/croledger-web/e2e/first-invoice.cjs) checks the PDF, KPR and a partial credit. No taxpayer data or portal checks.
+
 ## O05.12 · GBP payment allocation
 
 One reviewed GBP credit supports several receipts. Only active links count. Same-day manual non-cash GBP turnover can be linked in full at the same rate and rate date. Its original evidence and KPR amount remain unchanged. New shares use cumulative EUR rounding. Incompatible totals are rejected. Surplus requires review, with no automatic advance or refund.

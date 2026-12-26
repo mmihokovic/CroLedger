@@ -1159,6 +1159,84 @@ namespace CroLedger.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.InvoiceAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
+
+                    b.Property<DateTimeOffset?>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CorrectedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Correction")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("CreditId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Entry")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("InvoiceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ReceiptId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Request")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreditId");
+
+                    b.HasIndex("Document")
+                        .IsUnique()
+                        .HasFilter("\"CorrectedAt\" IS NULL AND \"Kind\" = 'credit'");
+
+                    b.HasIndex("Entry")
+                        .IsUnique()
+                        .HasFilter("\"CorrectedAt\" IS NULL");
+
+                    b.HasIndex("InvoiceId");
+
+                    b.HasIndex("ReceiptId")
+                        .IsUnique()
+                        .HasFilter("\"CorrectedAt\" IS NULL");
+
+                    b.ToTable("invoice_adjustments", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.InvoiceEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -1195,6 +1273,10 @@ namespace CroLedger.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<decimal>("Adjusted")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -2448,6 +2530,30 @@ namespace CroLedger.Infrastructure.Migrations
                         .HasForeignKey("BatchId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.InvoiceAdjustment", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.InvoiceAdjustment", null)
+                        .WithMany()
+                        .HasForeignKey("CreditId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CroLedger.Infrastructure.StatementEntry", null)
+                        .WithMany()
+                        .HasForeignKey("Entry")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CroLedger.Infrastructure.InvoiceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("InvoiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CroLedger.Infrastructure.StandaloneReceipt", null)
+                        .WithMany()
+                        .HasForeignKey("ReceiptId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.InvoiceEvent", b =>

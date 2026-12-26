@@ -12,6 +12,7 @@ public sealed partial class CroLedgerDb
         ImportSeries.Where(m => AppliedImports.Any(a => a.Id == m.ApplicationId));
 
     internal async Task<bool> Taken(int year, string number, CancellationToken ct) =>
+        await ActiveAdjustments.AnyAsync(a => a.Kind == "credit" && a.Document == number.ToUpper(), ct) ||
         await ActiveHistory.AnyAsync(h => h.Issued.Year == year && h.Number == number, ct) ||
         await Invoices.AnyAsync(h => h.Number == number, ct) ||
         await TradeSales.AnyAsync(h => h.Year == year && h.Number == number, ct) ||

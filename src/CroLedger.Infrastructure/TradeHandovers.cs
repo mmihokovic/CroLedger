@@ -102,12 +102,20 @@ public sealed partial class TradeHandovers(CroLedgerDb db, BusinessDirectory dir
             select new { i.Id, i.Number, i.CustomerName, i.IssueDate, i.Currency, i.Total, i.OriginalInvoiceId,
                 d.Sha256, d.SnapshotJson, Paid = db.Payments.Where(p => p.InvoiceId == i.Id &&
                     p.ReversalId == null && p.ReceivedOn < until).Sum(p => p.Amount) }).ToArrayAsync(ct);
+        var links = (await db.ActiveAdjustments.Where(a => a.Date < until).ToListAsync(ct)).ToLookup(a => a.InvoiceId);
         var credits = invoices.Where(i => i.OriginalInvoiceId != null).ToLookup(i => i.OriginalInvoiceId!.Value);
         foreach (var i in invoices.Where(i => i.OriginalInvoiceId == null))
         {
             var doc = BusinessDirectory.FromJson<InvoiceDocument>(i.SnapshotJson);
+            var related = links[i.Id].ToArray();
+            var credited = credits[i.Id].Sum(c => Math.Abs(c.Total)) + related.Where(a => a.Kind == "credit").Sum(a => a.Amount);
+            var paid = i.Paid + related.Where(a => a.Kind == "advance").Sum(a => a.Amount);
+            var due = credited + paid - i.Total - related.Where(a => a.Kind == "refund").Sum(a => a.Amount);
+            if (due > 0) warnings.Add($"Povrat / Refund · {i.Number} · {due} {i.Currency}");
+            var evidence = related.Length == 0 ? i.Sha256 : i.Sha256 + " · " +
+                Hash(JsonSerializer.SerializeToUtf8Bytes(related.OrderBy(a => a.Id).Select(a => a.Id)));
             rows.Add(new("invoice-" + i.Id, "in", i.Number!, i.CustomerName, i.IssueDate!.Value, doc.DueDate,
-                i.Currency, i.Total, i.Paid, credits[i.Id].Sum(c => Math.Abs(c.Total)), i.Sha256));
+                i.Currency, i.Total, Math.Min(paid, i.Total - credited), credited, evidence));
         }
         var originals = await db.ElectronicInvoices.AsNoTracking().Where(r => r.IssueDate < until &&
             (r.ReceivedOn == null || r.ReceivedOn < until)).OrderBy(r => r.Id)
