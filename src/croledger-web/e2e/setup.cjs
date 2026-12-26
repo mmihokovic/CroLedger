@@ -1,0 +1,72 @@
+// Run after npm run build. All requests are intercepted, including the first sign-in session.
+const { chromium, expect } = require('@playwright/test');
+const { join } = require('node:path');
+const assert = require('node:assert/strict');
+
+async function run() {
+  const browser = await chromium.launch({channel: process.env.CI_BROWSER || undefined});
+  try {
+    const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    page.setDefaultTimeout(5000);
+    const session = {signedIn: true, isAdmin: true, form: 'obrt', today: '2026-03-01', isDemo: false};
+    const history = [];
+    let taxpayer = null;
+    const writes = [];
+    await page.route('**/*', route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== 'https://test.invalid') return route.abort();
+      const path = url.pathname;
+      if (!path.startsWith('/api/')) {
+        const file = request.resourceType() === 'document' ? 'index.html' : path;
+        return route.fulfill({path: join(__dirname, '../dist/croledger-web/browser', file)});
+      }
+      if (request.method() !== 'GET') writes.push(path);
+      if (path === '/api/session') return route.fulfill({json: session});
+      if (path === '/api/dashboard') return route.fulfill({json: {balances: [], recentPayments: []}});
+      if (path === '/api/taxpayer') {
+        if (request.method() === 'PUT') taxpayer = request.postDataJSON();
+        return route.fulfill({contentType: 'application/json', body: JSON.stringify(taxpayer)});
+      }
+      if (path === '/api/tax/profile') {
+        if (request.method() === 'POST') history.push({...request.postDataJSON(), version: 1, savedAt: session.today});
+        return route.fulfill({json: history});
+      }
+      return route.fulfill({status: 404, json: {code: 'missing'}});
+    });
+    const dashboard = 'https://test.invalid/dashboard';
+    const guide = page.locator('[aria-labelledby=setup-title]');
+    const field = name => page.locator('[name=' + name + ']');
+    const fill = async values => {
+      for (const [name, value] of Object.entries(values)) await field(name).fill(value);
+    };
+    await page.goto(dashboard);
+    await guide.getByText(/1\/2/).click();
+    await fill({name: 'Test', address: 'Test', email: 'test@example.invalid', oib: '00000000000'});
+    await field('vat').selectOption('outsideRegister');
+    await page.locator('form button[type=submit]').click();
+    await expect(page.getByText(/2\/2/)).toBeVisible();
+    await page.goto(dashboard);
+    await guide.getByText(/2\/2/).click();
+    await expect(page.locator('h2').first()).toContainText('Porezni profil');
+    await field('insurance').selectOption('mainActivity');
+    await fill({activities: 'Software', units: 'Test', residence: 'Test', evidence: 'Synthetic'});
+    const save = page.locator('form button[type=submit]');
+    await expect(save).toBeDisabled();
+    await field('reviewed').check();
+    await save.click();
+    await page.locator('form a[href="/dashboard"]').click();
+    await page.waitForLoadState('networkidle');
+    await expect(guide).toHaveCount(0);
+    assert.deepEqual(writes, ['/api/taxpayer', '/api/tax/profile']);
+    taxpayer = null;
+    for (const mode of [{isDemo: true}, {isDemo: false, isAdmin: false}, {isAdmin: true, form: 'jdoo'}]) {
+      Object.assign(session, mode);
+      await page.goto(dashboard, {waitUntil: 'networkidle'});
+      await expect(page.locator('a[href="/invoices/new"]').first()).toBeVisible();
+      await expect(guide).toHaveCount(0);
+    }
+  } finally { await browser.close(); }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -2,13 +2,27 @@ import { LimitsPanel } from './limits';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink } from '@angular/router';
-import { Api, DashboardData, InvoiceView, RequestState } from './api';
+import { Api, DashboardData, InvoiceView, RequestState, Taxpayer } from './api';
 import { Locale } from './locale';
 import { PaymentTable } from './payment-table';
 
 @Component({
   imports: [LimitsPanel, RouterLink, MatButtonModule, PaymentTable],
   template: `
+    @if (step(); as current) {
+      <section class="panel" aria-labelledby="setup-title">
+        <h2 id="setup-title">{{ locale.t('setupTrade') }}</h2>
+        <ol>
+          <li [attr.aria-current]="current === 1 ? 'step' : null">
+            {{ locale.t('setupBusiness') }} @if (current === 2) { · {{ locale.t('saved') }} }
+          </li>
+          <li [attr.aria-current]="current === 2 ? 'step' : null">{{ locale.t('setupTax') }}</li>
+        </ol>
+        <a mat-flat-button [routerLink]="current === 1 ? '/settings' : '/taxes/profile'">
+          {{ locale.t(current === 1 ? 'setupFirst' : 'setupSecond') }}
+        </a>
+      </section>
+    }
     <div class="page-head">
       <h1>{{ locale.t('dashboard') }}</h1>
       <div class="actions">
@@ -50,8 +64,17 @@ export class DashboardPage {
   readonly data = signal<DashboardData | null>(null);
   private readonly router = inject(Router);
 
+  readonly step = signal<1 | 2 | null>(null);
+
   constructor() {
-    void this.state.run(async () => this.data.set(await this.api.get<DashboardData>('/dashboard')));
+    void this.state.run(async () => {
+      this.data.set(await this.api.get<DashboardData>('/dashboard'));
+      const session = this.api.session();
+      if (!session?.isAdmin || session.isDemo || session.form !== 'obrt') return;
+      const business = await this.api.get<Taxpayer | null>('/taxpayer');
+      if (!business) this.step.set(1);
+      else if (!(await this.api.get<unknown[]>('/tax/profile')).length) this.step.set(2);
+    });
   }
 
   demo(eu: boolean): Promise<void> {
