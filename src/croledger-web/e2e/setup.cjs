@@ -24,6 +24,10 @@ async function run() {
       if (request.method() !== 'GET') writes.push(path);
       if (path === '/api/session') return route.fulfill({json: session});
       if (path === '/api/dashboard') return route.fulfill({json: {balances: [], recentPayments: []}});
+      if (path === '/api/taxpayer/number-preview') {
+        const first = url.searchParams.get('firstNumber');
+        return route.fulfill({json: {year: 2026, series: 'INV', next: '2026-INV-' + first.padStart(6, '0')}});
+      }
       if (path === '/api/taxpayer') {
         if (request.method() === 'PUT') taxpayer = request.postDataJSON();
         return route.fulfill({contentType: 'application/json', body: JSON.stringify(taxpayer)});
@@ -42,6 +46,9 @@ async function run() {
     };
     await page.goto(dashboard);
     await guide.getByText(/1\/2/).click();
+    await expect(page.getByText('2026-INV-000001')).toBeVisible();
+    await field('firstNumber').fill('24');
+    await expect(page.getByText('2026-INV-000024')).toBeVisible();
     await fill({name: 'Test', address: 'Test', email: 'test@example.invalid', oib: '00000000000'});
     await field('vat').selectOption('outsideRegister');
     await page.locator('form button[type=submit]').click();

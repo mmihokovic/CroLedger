@@ -1,9 +1,13 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Taxpayer, TaxpayerForm } from './api';
 import { Locale } from './locale';
+
+interface NumberPreview {
+  year: number; series: string; previous: string | null; next: string | null; taken: boolean;
+}
 
 @Component({
   imports: [FormsModule, MatButtonModule, RouterLink],
@@ -58,8 +62,21 @@ import { Locale } from './locale';
             <label>{{ locale.t('bic') }}
               <input name="bic" [required]="taxpayer.form === 'jdoo' || !!taxpayer.iban" maxlength="13" [(ngModel)]="taxpayer.bic">
             </label>
-            <label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series"></label>
-            <label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber"></label>
+            <label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series" (ngModelChange)="preview(taxpayer)"></label>
+            <label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber" (ngModelChange)="preview(taxpayer)"></label>
+            @if (taxpayer.form === 'obrt' && api.session()?.isAdmin) {
+              <div class="wide">
+                <div aria-live="polite">
+                  @if (number(); as n) {
+                    <strong>{{ locale.t(numberEdited() ? 'previewEdited' : 'previewSaved') }} · {{ n.year }} · {{ n.series }}</strong>
+                    <p>{{ n.previous ? n.previous + ' → ' : '' }}{{ n.next ?? locale.t('numberLimit') }}</p>
+                    @if (n.taken) { <p class="error">{{ locale.t('previewTaken') }}</p> }
+                  } @else if (previewFailed()) { <p class="error">{{ locale.t('previewFailed') }}</p> }
+                </div>
+                <p class="muted">{{ locale.t('previewHelp') }}</p>
+                <a routerLink="/imports">{{ locale.t('previewImport') }}</a>
+              </div>
+            }
             <label>{{ locale.t('currency') }}
               <select name="currency" [(ngModel)]="taxpayer.currency">
                 @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
@@ -126,7 +143,42 @@ export class SettingsPage {
   readonly saved = signal(false);
   gbpBank: GbpBankDetails = { beneficiary: '', sortCode: null, accountNumber: null, iban: null, bic: null, correspondentBic: null };
 
+  readonly number = signal<NumberPreview | null>(null);
+  readonly numberEdited = signal(false);
+  readonly previewFailed = signal(false);
+  private savedSeries?: string;
+  private savedFirst?: number;
+  private revision = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+
+  private remember(value: Taxpayer | null): void {
+    this.savedSeries = value?.series;
+    this.savedFirst = value?.firstNumber;
+    this.preview(this.details()!);
+  }
+
+  preview(value: Taxpayer): void {
+    const revision = ++this.revision;
+    clearTimeout(this.timer);
+    this.number.set(null);
+    this.previewFailed.set(false);
+    const { series, firstNumber } = value;
+    if (!this.api.session()?.isAdmin || value.form !== 'obrt' || !/^[a-zA-Z0-9]{1,12}$/.test(series)
+      || !Number.isInteger(firstNumber) || firstNumber < 1 || firstNumber > 999999) return;
+    this.numberEdited.set(series !== this.savedSeries || firstNumber !== this.savedFirst);
+    this.timer = setTimeout(async () => {
+      try {
+        const result = await this.api.get<NumberPreview>(
+          '/taxpayer/number-preview?series=' + encodeURIComponent(series) + '&firstNumber=' + firstNumber);
+        if (revision === this.revision) this.number.set(result);
+      } catch {
+        if (revision === this.revision) this.previewFailed.set(true);
+      }
+    }, 250);
+  }
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     void this.state.run(async () => {
       const current = await this.api.get<Taxpayer | null>('/taxpayer');
       this.firstSetup.set(!current && !this.api.session()?.isDemo);
@@ -135,11 +187,13 @@ export class SettingsPage {
         name: '', address: '', oib: '', vatIdentifier: null, vatStatus: 'unknown', email: '', iban: '', bic: '',
         series: 'INV', firstNumber: 1, currency: 'EUR', language: 'hr', paymentTermsDays: 30, form: 'obrt', company: null,
       });
+      this.remember(current);
     });
   }
 
   selectForm(taxpayer: Taxpayer, form: TaxpayerForm): void {
     taxpayer.form = form;
+    this.preview(taxpayer);
     taxpayer.company = form === 'jdoo' ? taxpayer.company ?? {
       registeredSeat: '', registryCourt: '', registryNumber: '', directors: '', bankName: '', bankSeat: '',
       shareCapital: '1', paidCapital: '1',
@@ -156,6 +210,7 @@ export class SettingsPage {
       });
       if (updated.gbpBank) this.gbpBank = { ...updated.gbpBank };
       this.details.set(updated);
+      this.remember(updated);
       await this.api.refreshSession();
       this.saved.set(true);
     });

@@ -36,6 +36,8 @@ module.exports = async function firstInvoice(page, get) {
   await page.getByText('Transfer applied', { exact: true }).waitFor();
   assert.deepEqual(await kpr(), before);
   const expected = sameYear ? '23-1-1' : year + '-DEV-000001';
+  await page.goto('/settings');
+  await page.getByText(sameYear ? '22-1-1 → ' + expected : expected, { exact: true }).waitFor();
   await page.goto('/');
   await button('Create non-EU demo draft').click();
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
