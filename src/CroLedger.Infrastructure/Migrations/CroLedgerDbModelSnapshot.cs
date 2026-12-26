@@ -1188,6 +1188,15 @@ namespace CroLedger.Infrastructure.Migrations
                     b.Property<int>("LastNumber")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("ManualConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ManualPrevious")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ManualSuffix")
+                        .HasColumnType("text");
+
                     b.HasKey("Year", "Series");
 
                     b.ToTable("invoice_sequences", (string)null);

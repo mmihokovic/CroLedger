@@ -2,7 +2,7 @@
 
 ## UAT-004 · Number preview
 
-The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A historical suffix still needs a confirmed transfer. Domestic fiscal numbering is outside this change.
+The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A non-demo administrator may also confirm the last external number for an unused series in the current open year. ManualContinuation stores the original number, suffix and UTC timestamp on the counter. Back up before upgrade. Downgrading after manual continuation loses the suffix and must not be used to resume invoicing. No historical invoices, payments or books are created. Domestic fiscal numbering is outside this change.
 
 ## UAT-001 · Administrator password guidance
 

@@ -35,7 +35,7 @@ interface NumberPreview {
         <h2>{{ locale.t('taxpayer') }}</h2>
         @if (api.session()?.isDemo) { <p class="notice">{{ locale.t('demoProfile') }}</p> }
         <form #profile="ngForm" (input)="saved.set(false)" (change)="saved.set(false)" (ngSubmit)="save(taxpayer)">
-          <fieldset class="form-grid profile-fields" [disabled]="api.session()?.isDemo || !api.session()?.isAdmin">
+          <fieldset class="form-grid profile-fields" [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
             <label>{{ locale.t('legalForm') }}
               <select name="form" [ngModel]="taxpayer.form" (ngModelChange)="selectForm(taxpayer, $event)">
                 <option value="obrt">{{ locale.t('obrt') }}</option><option value="jdoo">{{ locale.t('jdoo') }}</option>
@@ -74,6 +74,7 @@ interface NumberPreview {
                   } @else if (previewFailed()) { <p class="error">{{ locale.t('previewFailed') }}</p> }
                 </div>
                 <p class="muted">{{ locale.t('previewHelp') }}</p>
+                @if (numberEdited() && !api.session()?.isDemo) { <p>{{ locale.t('continueSave') }}</p> }
                 <a routerLink="/imports">{{ locale.t('previewImport') }}</a>
               </div>
             }
@@ -128,6 +129,26 @@ interface NumberPreview {
             }
           </fieldset>
         </form>
+        @if (number(); as n) {
+          @if (!api.session()?.isDemo && !numberEdited() && !state.busy() && !n.previous) {
+            <form (ngSubmit)="continueSeries(n)">
+              <h2>{{ locale.t('continueTitle') }}</h2>
+              <p>{{ locale.t('continueGuide') }}</p>
+              <label>{{ locale.t('continueLast') }} · {{ n.year }} · {{ n.series }}
+                <input name="previous" required maxlength="48" placeholder="23-1-1" [ngModel]="previous"
+                  (ngModelChange)="changePrevious($event)" [disabled]="continuation.busy()">
+              </label>
+              @if (expected) {
+                <p aria-live="polite"><strong>{{ previous }} → {{ expected }}</strong></p>
+                <label><input type="checkbox" name="confirmSequence" [(ngModel)]="confirmed">
+                  {{ locale.t('continueConfirm') }}</label>
+                <button mat-flat-button type="submit" [disabled]="!confirmed || continuation.busy()">{{ locale.t('continueTitle') }}</button>
+              } @else if (previous) { <p class="error">{{ locale.t('continueInvalid') }}</p> }
+              @if (continuation.error(); as code) { <p role="alert" class="error">{{ locale.error(code) }}</p> }
+            </form>
+          }
+          @if (applied()) { <p role="status">{{ locale.t('saved') }} · {{ n.previous }} → {{ n.next }}</p> }
+        }
       </section>
     } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
   `,
@@ -142,6 +163,31 @@ export class SettingsPage {
   readonly firstSetup = signal(false);
   readonly saved = signal(false);
   gbpBank: GbpBankDetails = { beneficiary: '', sortCode: null, accountNumber: null, iban: null, bic: null, correspondentBic: null };
+
+  readonly continuation = new RequestState();
+  readonly applied = signal(false);
+  previous = '';
+  expected = '';
+  confirmed = false;
+
+  changePrevious(value: string): void {
+    this.previous = value;
+    this.confirmed = false;
+    this.continuation.error.set(null);
+    const match = /^([1-9][0-9]{0,5})(-[A-Za-z0-9]{1,20}-[0-9]{1,20})$/.exec(value);
+    this.expected = match && Number(match[1]) < 999999 ? String(Number(match[1]) + 1) + match[2] : '';
+  }
+
+  continueSeries(n: NumberPreview): Promise<void> {
+    return this.continuation.run(async () => {
+      if (!this.confirmed || !this.expected || this.numberEdited() || this.number() !== n) return;
+      const result = await this.api.post<NumberPreview>('/taxpayer/continue-series', {
+        year: n.year, series: n.series, previous: this.previous, expectedNext: this.expected, confirmed: true,
+      });
+      this.number.set(result);
+      this.applied.set(true);
+    });
+  }
 
   readonly number = signal<NumberPreview | null>(null);
   readonly numberEdited = signal(false);
@@ -158,6 +204,8 @@ export class SettingsPage {
   }
 
   preview(value: Taxpayer): void {
+    this.applied.set(false);
+    this.changePrevious('');
     const revision = ++this.revision;
     clearTimeout(this.timer);
     this.number.set(null);

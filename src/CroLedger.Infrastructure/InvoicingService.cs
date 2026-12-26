@@ -262,6 +262,38 @@ public sealed class InvoicingService(
         Version = 1, Status = InvoiceStatus.Draft, CreatedAt = clock.Now
     };
 
+    public sealed record Continuation(int Year, string Series, string Previous, string ExpectedNext, bool Confirmed);
+
+    public async Task<NumberPreview> ContinueSeries(Continuation input, CancellationToken ct)
+    {
+        static RuleViolation Conflict() => new("continuationConflict", 409);
+        if (mode.IsDemo || !input.Confirmed || input.Previous is not { Length: > 0 and <= 48 } ||
+            input.Previous.Any(char.IsControl)) throw Conflict();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockInstallation(ct);
+        var owner = await directory.GetTaxpayer(ct);
+        if (owner?.Form != TaxpayerForm.Obrt || owner.Series != input.Series || input.Year != clock.Today.Year)
+            throw Conflict();
+        await db.RequireOpenYear(input.Year, ct);
+        var choice = HistoricalNumbering.Choices(input.Year, input.Series, 0, [input.Previous], null).SingleOrDefault();
+        if (choice == null || choice.Suffix.Length == 0 || choice.Next != input.ExpectedNext) throw Conflict();
+        var year = input.Year;
+        var suffix = choice.Suffix;
+        if (await db.InvoiceSequences.AnyAsync(s => s.Year == year &&
+                (s.Series == input.Series || s.ManualSuffix == suffix), ct) ||
+            await db.ActiveMappings.AnyAsync(m => m.Year == year && m.Suffix == suffix, ct) ||
+            await db.Taken(year, input.Previous, ct) || await db.Taken(year, choice.Next, ct) ||
+            await db.ActiveHistory.AnyAsync(h => h.Issued.Year == year && h.Number.EndsWith(suffix), ct) ||
+            await db.TradeSales.AnyAsync(h => h.Year == year && h.Number.EndsWith(suffix), ct) ||
+            await db.ElectronicInvoices.AnyAsync(h => h.IssueYear == year && h.Direction == OpenItemKind.Receivable &&
+                h.Number.EndsWith(suffix), ct)) throw Conflict();
+        db.InvoiceSequences.Add(new() { Year = year, Series = input.Series, LastNumber = choice.Last,
+            ManualSuffix = suffix, ManualPrevious = input.Previous, ManualConfirmedAt = clock.Now.ToUniversalTime() });
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(year, input.Series, input.Previous, choice.Next, false);
+    }
+
     public sealed record NumberPreview(int Year, string Series, string? Previous, string? Next, bool Taken);
 
     public async Task<NumberPreview> PreviewNumber(string series, int firstNumber, CancellationToken ct)
@@ -276,9 +308,10 @@ public sealed class InvoicingService(
 
     private async Task<NumberPreview> ReadNumber(string series, int firstNumber, int year, CancellationToken ct)
     {
-        var last = await db.InvoiceSequences.Where(s => s.Year == year && s.Series == series)
-            .Select(s => (int?)s.LastNumber).SingleOrDefaultAsync(ct);
-        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == series)
+        var counter = await db.InvoiceSequences.Where(s => s.Year == year && s.Series == series)
+            .Select(s => new { s.LastNumber, s.ManualSuffix }).SingleOrDefaultAsync(ct);
+        var last = counter?.LastNumber;
+        var suffix = counter?.ManualSuffix ?? await db.ActiveMappings.Where(m => m.Year == year && m.Series == series)
             .Select(m => m.Suffix).FirstOrDefaultAsync(ct) ?? "";
         var previous = last is > 0 ? HistoricalNumbering.Format(year, series, last.Value, suffix) : null;
         var next = last is >= 999_999 ? null : HistoricalNumbering.Format(year, series, last + 1 ?? firstNumber, suffix);

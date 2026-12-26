@@ -170,6 +170,9 @@ internal sealed class InvoiceSequence
     public int Year { get; set; }
     public required string Series { get; set; }
     public int LastNumber { get; set; }
+    public string? ManualSuffix { get; set; }
+    public string? ManualPrevious { get; set; }
+    public DateTimeOffset? ManualConfirmedAt { get; set; }
 }
 
 internal sealed class IssuedDocument

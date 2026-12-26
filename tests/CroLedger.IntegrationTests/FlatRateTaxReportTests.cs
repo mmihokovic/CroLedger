@@ -618,6 +618,21 @@ public sealed partial class FlatRateTaxReportTests
         var after = await invoices.GetPdf(issued.Summary.Id, ct);
         Assert.Equal(before.Content, after.Content);
         Assert.Equal(issued.DocumentSha256, Convert.ToHexStringLower(SHA256.HashData(after.Content)));
+
+        var command = new InvoicingService.Continuation(2026, "INV", "23-1-1", "24-1-1", true);
+        await Assert.ThrowsAsync<RuleViolation>(() => invoices.ContinueSeries(command with { Series = "GBP" }, ct));
+        await directory.UpdateTaxpayer(taxpayer with { Series = "INV" }, ct);
+        await Assert.ThrowsAsync<RuleViolation>(() => invoices.ContinueSeries(command with { Year = 2025 }, ct));
+        await Assert.ThrowsAsync<RuleViolation>(() => invoices.ContinueSeries(command with { Confirmed = false }, ct));
+        await Assert.ThrowsAsync<RuleViolation>(() => invoices.ContinueSeries(command with { ExpectedNext = "25-1-1" }, ct));
+        Assert.Equal("24-1-1", (await invoices.ContinueSeries(command, ct)).Next);
+        await Assert.ThrowsAsync<RuleViolation>(() => invoices.ContinueSeries(command, ct));
+        var manual = await invoices.Create(draft.Draft!, ct);
+        Assert.Equal("24-1-1", manual.ProposedNumber);
+        var actual = await invoices.Issue(manual.Summary.Id, new(manual.Version, "24-1-1"), "admin", ct);
+        Assert.Equal("24-1-1", actual.Summary.Number);
+        Assert.Equal("25-1-1", (await invoices.PreviewNumber("INV", 1, ct)).Next);
+        await directory.UpdateTaxpayer(taxpayer, ct);
     }
 
     [Fact]

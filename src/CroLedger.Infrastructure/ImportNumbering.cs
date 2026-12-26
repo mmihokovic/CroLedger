@@ -30,6 +30,8 @@ public sealed partial class ImportTransfer
         var previous = current ?? owner.FirstNumber - 1;
         var mapped = await db.ActiveMappings.Where(m => m.Year == year && m.Series == series)
             .Select(m => m.Suffix).FirstOrDefaultAsync(ct);
+        mapped ??= await db.InvoiceSequences.Where(s => s.Year == year && s.Series == series)
+            .Select(s => s.ManualSuffix).SingleOrDefaultAsync(ct);
         var numbers = rows.Where(r => r.Section == "invoices" && On(r, "issueDate").Year == year)
             .Select(r => r.Text("number")).ToList();
         numbers.AddRange(await db.ActiveHistory.Where(h => h.Issued.Year == year).Select(h => h.Number).ToListAsync(ct));
@@ -42,6 +44,8 @@ public sealed partial class ImportTransfer
         var choice = state.Choices.SingleOrDefault(c => c.Suffix == suffix) ?? throw Invalid();
         await db.RequireOpenYear(state.Year, ct);
         if (await db.Taken(state.Year, choice.Next, ct) ||
+            await db.InvoiceSequences.AnyAsync(s => s.Year == state.Year && s.Series != state.Series &&
+                s.ManualSuffix == suffix, ct) ||
             await db.ActiveMappings.AnyAsync(m => m.Year == state.Year && m.Series != state.Series &&
                 m.Suffix == suffix && suffix != "", ct)) throw Conflict();
         var sequence = await db.InvoiceSequences.FindAsync([state.Year, state.Series], ct);
