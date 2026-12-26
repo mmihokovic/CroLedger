@@ -6,19 +6,53 @@
 @if (loadedYear(); as year) { <app-limits [year]="year" [revision]="rows()" [compact]="true" /> }
 
 <section class="panel">
+  <h2>{{ locale.t('coverageTitle') }}</h2>
+  <p class="muted">{{ locale.t('coverageScope') }}</p>
+  <form class="filters" (ngSubmit)="reconcile()">
+    <label>{{ locale.t('statementAccount') }}
+      <input name="coverageAccount" [(ngModel)]="coverageAccount" (ngModelChange)="coverage.set(null)" [disabled]="state.busy()">
+    </label>
+    <label>{{ locale.t('currency') }}
+      <select name="coverageCurrency" [(ngModel)]="coverageCurrency" (ngModelChange)="coverage.set(null)" [disabled]="state.busy()">
+        <option>GBP</option><option>EUR</option><option>USD</option>
+      </select>
+    </label>
+    <button mat-stroked-button type="submit" [disabled]="state.busy() || !coverageAccount.trim()">{{ locale.t('coverageRun') }}</button>
+  </form>
+  @if (coverage(); as r) {
+    <h3>{{ r.account }} · {{ r.currency }}</h3>
+    @for (problem of r.check.issues; track $index) {
+      <p class="error">{{ locale.error(problem.code) }} {{ problem.from }} {{ problem.to }}</p>
+    } @empty { <p class="success">{{ locale.t('coverageOk') }}</p> }
+    <p>{{ locale.t('openingCount') }} {{ r.openingCount }}</p>
+    <p>{{ locale.t('stBegin') }} {{ r.check.opening ?? '—' }} · {{ locale.t('coverageNet') }} {{ r.check.movement ?? '—' }}
+      · {{ locale.t('coverageExpected') }} {{ r.check.expected ?? '—' }} · {{ locale.t('stEnd') }} {{ r.check.closing ?? '—' }}
+      · {{ locale.t('coverageDelta') }} {{ r.check.difference ?? '—' }}</p>
+    <p>{{ locale.t('coveragePending') }} {{ r.pending }} · {{ locale.t('coverageUnlinked') }} {{ r.unlinked }} · {{ locale.t('disputed') }} {{ r.disputed }}</p>
+    @for (w of r.windows; track w.source) {
+      <p>{{ w.from ?? '?' }} – {{ w.to ?? '?' }} · {{ w.opening ?? '—' }} → {{ w.closing ?? '—' }} · {{ w.source.slice(0,12) }}</p>
+    }
+  }
+</section>
+
+<section class="panel">
   <h2>{{ locale.t('revolutImport') }}</h2>
   <p class="muted">{{ locale.t('revolutImportHelp') }}</p>
+  <p>{{ locale.t('coverageHelp') }}</p>
   <form class="filters" (ngSubmit)="preview()">
     <label>{{ locale.t('statementAccount') }}
       <input name="account" maxlength="80" [(ngModel)]="account" (ngModelChange)="reset()" [disabled]="state.busy()">
     </label>
+    <label>{{ locale.t('coverageFrom') }}<input type="date" name="from" [(ngModel)]="from" (ngModelChange)="reset()" [disabled]="state.busy()"></label>
+    <label>{{ locale.t('coverageTo') }}<input type="date" name="to" [(ngModel)]="to" (ngModelChange)="reset()" [disabled]="state.busy()"></label>
     <label>{{ locale.t('revolutFile') }}
-      <input #upload type="file" accept=".csv,text/csv,.pdf,application/pdf" (change)="reset(); file=upload.files?.item(0) ?? null" [disabled]="state.busy()">
+      <input #upload type="file" accept=".mt940,.csv,text/csv,.pdf,application/pdf" (change)="reset(); file=upload.files?.item(0) ?? null" [disabled]="state.busy()">
     </label>
     <button mat-flat-button type="submit" [disabled]="!account.trim() || !file || state.busy() || !!match()">{{ locale.t('stPreview') }}</button>
   </form>
   @if (!match() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
   @if (report(); as v) {
+    <p>{{ v.from ?? '?' }} – {{ v.to ?? '?' }}</p>
     <h3 role="status">{{ locale.t(archived ? 'stSaved' : 'stPreview') }} · {{ v.account }} · {{ v.format.toUpperCase() }}</h3>
     <small>SHA-256 · {{ v.digest }}</small>
     <div class="table-wrap">

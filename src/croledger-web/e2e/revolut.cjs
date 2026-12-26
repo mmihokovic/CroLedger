@@ -74,5 +74,17 @@ module.exports = async function verifyRevolut(page, get) {
   await confirm();
   assert.deepEqual((await state()).slice(0, 2), saved.slice(0, 2));
   assert.deepEqual(await books(), before);
+  await page.locator('[name=account]').fill('TESTGBP');
+  await page.locator('[name=from]').fill('2025-01-01');
+  await page.locator('[name=to]').fill('2025-01-31');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'test.mt940', mimeType: 'text/plain',
+    buffer: Buffer.from(':20:TEST\n:25:TESTGBP\n:28C:1/1\n:60F:C250101GBP5000,00\n:61:250103C100,00NTRFTEST//A\n:62F:C250131GBP5100,00')
+  });
+  await button('Preview statement').click();
+  await confirm();
+  await button('Check balances').click();
+  await page.getByText('Balances agree for the listed periods.').waitFor();
+  assert.deepEqual(await books(), before);
   console.log('Verified both PDF/CSV orders, duplicates, conflict, Zagreb year boundary and unchanged KPR.');
 };

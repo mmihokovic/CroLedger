@@ -178,6 +178,22 @@ public sealed partial class FlatRateTaxReportTests
             }
             using var missing = await Post(http, path + "/preview", Csv($"{exchangeHeader}\n{debit}"), ct);
             await CheckProblem(missing, HttpStatusCode.BadRequest, "revolutGbp", ct);
+            var day = new DateOnly(2026, 1, 1);
+            RevolutFileInput Bank(string data, int offset) => new(new("test.mt940",
+                System.Text.Encoding.UTF8.GetBytes(":20:TEST\n:25:TESTGBP\n:28C:1/1\n" + data)),
+                "TESTGBP", day.AddDays(offset), day.AddDays(offset + 9));
+            var later = Bank(":60F:C260111GBP5100,00\n:61:260114D50,00NTRFTEST//B\n:62F:C260120GBP5050,00", 10);
+            var earlier = Bank(":60F:C260101GBP5000,00\n:61:260103C100,00NTRFTEST//A\n:62F:C260110GBP5100,00", 0);
+            await Confirm(later, await Preview(later));
+            await Confirm(earlier, await Preview(earlier));
+            Assert.Equal(1, (await Preview(earlier)).GetProperty("duplicates").GetInt32());
+            using var invalidDates = await Post(http, path + "/preview", earlier with { From = null }, ct);
+            await CheckProblem(invalidDates, HttpStatusCode.BadRequest, "coverageInvalid", ct);
+            using var result = JsonDocument.Parse(await http.GetStringAsync(path + "/coverage?account=MT940:TESTGBP&currency=GBP", ct));
+            var check = result.RootElement.GetProperty("check");
+            Assert.Equal(0, check.GetProperty("issues").GetArrayLength());
+            Assert.Equal(5050m, decimal.Parse(check.GetProperty("expected").ToString(), System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(1, result.RootElement.GetProperty("unlinked").GetInt32());
             Assert.Equal(before, await http.GetStringAsync("/api/receipts/2026/kpr", ct));
         }
         finally { Directory.Delete(statePath, recursive: true); }

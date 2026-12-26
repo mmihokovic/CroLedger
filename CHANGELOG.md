@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **O05.10.** Check statement coverage and balances against active imported openings. Optional inclusive dates on new Revolut archives and a limited MT940 reconciliation format. Existing archives remain readable with unknown periods. No schema change.
+
 - **UAT-004.** Continue a cross-border sequence from a confirmed external number without importing old invoices. Back up before applying the ManualContinuation migration. Do not downgrade a database using manual numbering.
 
 - **UAT-004.** Trade administrators can preview the next cross-border invoice number in settings. Existing sequences override the starting value. Preview does not reserve a number.

@@ -28,7 +28,14 @@ interface PdfCredit {
 }
 interface Invoice { historical:boolean; id: string; number: string; customer: string; issueDate: string; outstandingGbp: string; matchesReference: boolean }
 interface StatementArchive { id:string; account:string; name:string; digest:string; actor:string; savedAt:string }
+interface Coverage {
+  account:string; currency:string; openingCount:number; pending:number; unlinked:number; disputed:number;
+  windows:{from:string|null; to:string|null; source:string; opening:string|null; closing:string|null}[];
+  check:{opening:string|null; movement:string|null; expected:string|null; closing:string|null; difference:string|null;
+    issues:{code:string; from:string|null; to:string|null}[]};
+}
 interface StatementPreview {
+  from?:string; to?:string;
   digest:string; account:string; format:string; review:string; skipped:number; duplicates:number; linked:number; added:number;
   balances:{currency:string; opening:string|null; closing:string|null; in:string; out:string}[];
   rows:{status:string; line:{page:number; date:string; type:string; description:string; currency:string; net:string;
@@ -73,7 +80,19 @@ export class RevolutPage {
   readonly root = '/receipts/revolut';
   readonly report = signal<StatementPreview|null>(null);
   readonly archives = signal<StatementArchive[]>([]);
-  private input?:{account:string; file:{name:string; content:string}};
+  from = '';
+  to = '';
+  coverageAccount = 'MAIN';
+  coverageCurrency = 'GBP';
+  readonly coverage = signal<Coverage|null>(null);
+  reconcile() {
+    return this.state.run(async () => {
+      this.coverage.set(null);
+      const query = new URLSearchParams({account:this.coverageAccount.trim(), currency:this.coverageCurrency});
+      this.coverage.set(await this.api.get<Coverage>(this.root+'/coverage?'+query));
+    });
+  }
+  private input?:{from:string|null; to:string|null; account:string; file:{name:string; content:string}};
   archived = false;
   archivePage = 1;
   offset = 0;
@@ -111,7 +130,7 @@ export class RevolutPage {
   preview() {
     this.reset();
     return this.state.run(async () => {
-      this.input = {account:this.account.trim(), file:await attachment(this.file,'statementFile')};
+      this.input = {from:this.from || null, to:this.to || null, account:this.account.trim(), file:await attachment(this.file,'statementFile')};
       this.report.set(await this.api.post<StatementPreview>(this.root+'/preview',this.input));
     });
   }
@@ -123,6 +142,8 @@ export class RevolutPage {
       const v = this.report();
       if (!this.input || !this.reviewed || !v || this.archived) return;
       await this.api.post(this.root+'/confirm',{input:this.input, review:v.review, confirmed:true});
+      this.coverage.set(null);
+      this.coverageAccount = v.account;
       this.archived = true;
       this.input = undefined;
       const last = v.rows.filter(r => r.line.currency === 'GBP')
@@ -172,6 +193,7 @@ export class RevolutPage {
   }
 
   private async fetch(year: number): Promise<void> {
+    this.coverage.set(null);
     const [rows, credits] = await Promise.all([this.api.get<Transaction[]>(this.root+'/'+year),
       this.api.get<PdfCredit[]>(this.root+'/pdf/'+year)]);
     this.rows.set(rows);

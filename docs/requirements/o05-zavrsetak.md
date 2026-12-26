@@ -19,7 +19,7 @@ O05.1–5 daju [CLIF 1.0](clif.md), pregled prijedloga, [prijenos povijesnih ra�
 | 7 | O05.8 | O05.6 | Opcionalno prepoznavanje dokumenata unutar aplikacije priprema iste prijedloge. |
 | 8 | O05.14 | Prethodni koraci | Cijeli prijenos i usklađenje provjereni su kroz korisničko sučelje. |
 
-O05.6 i O05.9 su provjereni. Slijedi O05.10. Ručni put mora raditi i kada je AI isključen.
+O05.6 i O05.9 su provjereni. [O05.10](statement-coverage.md) uvodi kontrolu pokrivenosti. Slijedi O05.11. Ručni put mora raditi i kada je AI isključen.
 
 ## Zadaci i kriteriji završetka
 
