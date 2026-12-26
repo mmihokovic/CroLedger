@@ -8,6 +8,10 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 Za prekogranični račun prikazati godinu, seriju, zadnji broj postojećeg brojača i prijedlog. Promjena serije ili prvog broja pokreće novi pregled bez rezervacije. Provjeriti promjenu 1 → 24, postojeći brojač, prijenos povijesnog slijeda, zauzet broj i iscrpljeni raspon. Za nastavak bez uvoza spremiti obrt, u Postavkama upisati 23-1-1 za nekorištenu seriju, provjeriti godinu i 24-1-1 pa potvrditi zasebnim gumbom. Broj 23 označava posljednji vanjski račun. Nastavak mora ostati nakon osvježavanja, a ponovljenu potvrdu treba odbiti.
 
+## O05.11 · Razvrstavanje bankovnih stavki
+
+Za uvezeni Revolut CSV prikazati bruto, naknadu i neto uz dokaz i povijest odluka. Razlikovati 4.000 GBP s naknadom 1 GBP od djelomične naplate 3.999 GBP. Uparivanje i klasifikacija ne stvaraju primitke. [Postupak, ograničenja i izvori](requirements/bank-review.md).
+
 ## O05.10 · Povezivanje izvoda
 
 Na zaslonu izvoda provjeriti račun i valutu prema početnom stanju, datumima i jedinstvenom prometu. Razlika od jednog penija, praznina, preklapanje i nepoznato razdoblje moraju ostati vidljivi. [Postupak i uzorak](requirements/statement-coverage.md).

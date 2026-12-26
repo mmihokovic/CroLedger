@@ -32,16 +32,23 @@ public sealed partial class CroLedgerDb
     }
 
     // Called under the installation lock after checking for an idempotent retry.
-    internal async Task CheckBankAllocation(Guid id, CancellationToken ct)
+    internal async Task CheckBankAllocation(Guid id, CancellationToken ct, bool reviewing = false)
     {
         var bank = await RevolutTransactions.SingleAsync(t => t.Id == id, ct);
         if (await Payments.AnyAsync(p => p.RevolutTransactionId == id && p.ReversalId == null, ct) ||
             await StandaloneReceipts.AnyAsync(p => p.RevolutTransactionId == id && p.ReversalId == null, ct))
             throw new RuleViolation("revolutAlreadyMatched", 409);
+        if (!reviewing)
+        {
+            var kind = await CurrentDecisions.Where(d => d.Currency == "GBP" && d.BankId == bank.TransactionId)
+                .Select(d => d.Kind).SingleOrDefaultAsync(ct);
+            if (!RevolutStatements.CanMatch(bank, kind)) throw new RuleViolation("revolutReview", 409);
+        }
         var start = new DateTimeOffset(bank.CompletedAt.UtcDateTime.Date);
         var end = start.AddDays(1);
         var others = RevolutTransactions.Where(t => t.CompletedAt >= start && t.CompletedAt < end &&
-            t.AmountGbp == bank.AmountGbp && t.Id != id);
+            (t.AmountGbp == bank.AmountGbp || (t.TotalGbp ?? t.AmountGbp - Math.Abs(t.FeeGbp)) == bank.AmountGbp ||
+                t.AmountGbp == (bank.TotalGbp ?? bank.AmountGbp - Math.Abs(bank.FeeGbp))) && t.Id != id);
         if (bank.PdfIdentity != null)
         {
             if (await others.AnyAsync(t => t.PdfIdentity == null, ct)) throw new RuleViolation("pdfOverlap", 409);
@@ -68,8 +75,9 @@ public sealed partial class RevolutStatements
         var start = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero);
         var imported = await db.RevolutTransactions.Where(t => t.PdfIdentity == null &&
             t.CompletedAt >= start && t.CompletedAt < start.AddYears(1))
-            .Select(t => new { t.CompletedAt, t.AmountGbp }).ToListAsync(ct);
-        var keys = imported.Select(t => (DateOnly.FromDateTime(t.CompletedAt.UtcDateTime), t.AmountGbp)).ToHashSet();
+            .Select(t => new { t.CompletedAt, t.AmountGbp, t.TotalGbp, t.FeeGbp }).ToListAsync(ct);
+        var keys = imported.SelectMany(t => new[] { t.AmountGbp, t.TotalGbp ?? t.AmountGbp - Math.Abs(t.FeeGbp) }
+            .Select(amount => (DateOnly.FromDateTime(t.CompletedAt.UtcDateTime), amount))).ToHashSet();
         var result = new List<PdfCredit>();
         foreach (var e in pending)
         {
@@ -104,7 +112,8 @@ public sealed partial class RevolutStatements
         var start = new DateTimeOffset(item.On.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var end = start.AddDays(1);
         if (await db.RevolutTransactions.AnyAsync(t => t.CompletedAt >= start && t.CompletedAt < end &&
-            t.AmountGbp == item.Net && (t.PdfIdentity == null ||
+            (t.AmountGbp == item.Net || (t.TotalGbp ?? t.AmountGbp - Math.Abs(t.FeeGbp)) == item.Net) &&
+            (t.PdfIdentity == null ||
                 db.StatementEntries.Any(e => e.Identity == t.PdfIdentity && e.Account != item.Account)), ct))
             throw new RuleViolation("pdfOverlap", 409);
         var id = Guid.CreateVersion7();

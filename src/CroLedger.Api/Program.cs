@@ -51,6 +51,11 @@ builder.Services.AddScoped<BusinessDirectory>();
 builder.Services.AddScoped<InvoicingService>();
 builder.Services.AddScoped<ReceiptService>();
 builder.Services.AddScoped<RevolutStatements>();
+builder.Services.AddHttpClient<HnbRates>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.MaxResponseContentBufferSize = 32768;
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
 builder.Services.AddScoped<FlatRateAdvances>();
 builder.Services.AddScoped<FlatRateTaxPayments>();
 builder.Services.AddScoped<FlatRateContributions>();

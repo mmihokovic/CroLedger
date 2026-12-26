@@ -64,15 +64,18 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
             .Select(row => new
             {
                 Transaction = row,
+                Kind = db.CurrentDecisions.Where(d => d.Currency == "GBP" && d.BankId == row.TransactionId)
+                    .Select(d => d.Kind).SingleOrDefault(),
                 Superseded = row.PdfIdentity != null && db.RevolutTransactions.Any(csv => csv.PdfIdentity == null &&
-                    csv.AmountGbp == row.AmountGbp && csv.CompletedAt >= row.CompletedAt &&
+                    (csv.AmountGbp == row.AmountGbp || (csv.TotalGbp ?? csv.AmountGbp - Math.Abs(csv.FeeGbp)) == row.AmountGbp) &&
+                    csv.CompletedAt >= row.CompletedAt &&
                     csv.CompletedAt < row.CompletedAt.AddDays(1)),
                 History = db.StandaloneReceipts.Where(r => r.RevolutTransactionId == row.Id && r.ReversalId == null)
                     .Select(r => r.HistoricalInvoiceId).FirstOrDefault(),
                 InvoiceId = db.Payments.Where(payment => payment.RevolutTransactionId == row.Id && payment.ReversalId == null)
                     .Select(payment => (Guid?)payment.InvoiceId).FirstOrDefault()
             }).ToListAsync(ct);
-        return rows.Select(row => View(row.Transaction, row.InvoiceId, row.History, row.Superseded)).ToArray();
+        return rows.Select(row => View(row.Transaction, row.InvoiceId, row.History, row.Superseded, row.Kind)).ToArray();
     }
 
     public async Task<IReadOnlyList<RevolutInvoice>> Invoices(Guid id, CancellationToken ct)
@@ -113,16 +116,20 @@ public sealed partial class RevolutStatements(CroLedgerDb db, BusinessDirectory 
         await directory.RequireObrt(ct);
         var row = await db.RevolutTransactions.AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct)
             ?? throw new RuleViolation("revolutTransactionNotFound", 404);
-        return CanMatch(row) ? row : throw new RuleViolation("revolutReview", 409);
+        var kind = await db.CurrentDecisions.Where(d => d.Currency == "GBP" && d.BankId == row.TransactionId)
+            .Select(d => d.Kind).SingleOrDefaultAsync(ct);
+        return CanMatch(row, kind) ? row : throw new RuleViolation("revolutReview", 409);
     }
 
-    private static bool CanMatch(RevolutTransaction row) => row.Type == "TRANSFER" && row.AmountGbp > 0m &&
+    internal static bool CanMatch(RevolutTransaction row, string? kind) =>
+        (kind == "customer" && row.Type is ("TRANSFER" or "TOPUP") || kind == null && row.Type == "TRANSFER") &&
+        row.AmountGbp > 0m &&
         row.FeeGbp == 0m && (row.TotalGbp is null || row.TotalGbp == row.AmountGbp) &&
         (row.OriginalCurrency is null or "GBP");
 
-    private static RevolutTransactionView View(RevolutTransaction row, Guid? invoiceId, Guid? history, bool superseded) =>
+    private static RevolutTransactionView View(RevolutTransaction row, Guid? invoiceId, Guid? history, bool superseded, string? kind) =>
         new(row.Id, row.TransactionId, row.ReceivedOn, row.Type, row.Description, row.Reference,
-            row.AmountGbp, row.FeeGbp, row.TotalGbp, !superseded && CanMatch(row) && invoiceId is null && history is null, invoiceId, history);
+            row.AmountGbp, row.FeeGbp, row.TotalGbp, !superseded && CanMatch(row, kind) && invoiceId is null && history is null, invoiceId, history);
 
     private static bool SameTransaction(RevolutTransaction previous, RevolutTransaction row) =>
         previous.CompletedAt == row.CompletedAt && previous.ReceivedOn == row.ReceivedOn && previous.Type == row.Type && previous.AmountGbp == row.AmountGbp &&

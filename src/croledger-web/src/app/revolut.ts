@@ -42,6 +42,13 @@ interface StatementPreview {
     amount:string|null; fee:string|null; bankId:string|null; reference:string|null; balance:string|null}}[];
 }
 
+interface BankItem {
+  identity:string; account:string; version:string|null; pair:string|null; kind:'review'|'customer'|'own'|'exchange'|null;
+  evidence:string|null;
+  line:{bankId:string; type:string; currency:string; date:string; description:string; amount:string; fee:string; net:string};
+}
+interface Quote { date:string; gbpPerEuro:string; euroPerGbp:string; evidence:string }
+
 interface Match {
   transaction: Transaction;
   invoices: Invoice[];
@@ -168,9 +175,68 @@ export class RevolutPage {
       Math.round(Number(entry.transaction.amountGbp)*100))/100).toFixed(2) : '';
   }
 
+  readonly items = signal<BankItem[]>([]);
+  readonly quote = signal<Quote|null>(null);
+  readonly kindLabels = {review:'bankInspect', customer:'bankClient', own:'bankOwn', exchange:'bankExchange'} as const;
+  selected = '';
+  kind: NonNullable<BankItem['kind']> = 'review';
+  pair = '';
+  proof = '';
+  verified = false;
+
+  item() { return this.items().find(i => i.identity === this.selected); }
+
+  selectItem(id:string) {
+    this.selected = id;
+    this.state.error.set(null);
+    const item = this.item();
+    this.kind = item?.pair ? 'review' : item?.kind ?? 'review';
+    this.proof = this.pair = '';
+    this.verified = false;
+  }
+
+  candidates(current:BankItem) {
+    return this.items().filter(i => !i.pair && (!i.kind || i.kind === 'review' || i.kind === this.kind) && i.identity !== current.identity &&
+      (this.kind === 'exchange' ? current.line.bankId === i.line.bankId && i.line.type === 'EXCHANGE' :
+        i.account !== current.account && i.line.currency === current.line.currency &&
+        ['TRANSFER','TOPUP'].includes(i.line.type) && Number(i.line.amount) === -Number(current.line.amount)));
+  }
+
+  saveReview(item:BankItem) {
+    return this.state.run(async () => {
+      if (!this.verified || !this.proof.trim()) return;
+      await this.api.post(this.root+'/review', {identity:item.identity, kind:this.kind, pair:this.pair || null,
+        version:item.version, pairVersion:this.items().find(i => i.identity === this.pair)?.version ?? null,
+        confirmed:true, evidence:this.proof});
+      await this.fetch(this.loadedYear()!);
+    });
+  }
+
+  suggest(entry:Match) {
+    return this.state.run(async () => {
+      this.quote.set(null);
+      const q = await this.api.get<Quote>(this.root+'/hnb?date='+entry.rateDate);
+      if (entry === this.match() && entry.rateDate === q.date) this.quote.set(q);
+    });
+  }
+
+  useQuote(entry:Match, quote:Quote) {
+    entry.euroPerUnit = quote.euroPerGbp;
+    entry.rateEvidence = quote.evidence;
+    entry.confirmedCustomerPayment = false;
+    this.quote.set(null);
+  }
+
+  clearQuote(entry:Match) {
+    this.quote.set(null);
+    if (entry.rateEvidence.startsWith('HNB https://api.hnb.hr/')) entry.rateEvidence = '';
+    entry.confirmedCustomerPayment = false;
+  }
+
   startMatch(transaction: Transaction): Promise<void> {
     return this.state.run(async () => {
       const invoices = await this.api.get<Invoice[]>(this.transactionPath(transaction) + '/invoices');
+      this.quote.set(null);
       this.match.set({ transaction, invoices, invoiceId: '', euroPerUnit: '',
         rateDate: transaction.receivedOn, rateEvidence: '', confirmedCustomerPayment: false });
       afterNextRender({ write: () => this.matchHeading()?.nativeElement.focus() }, { injector: this.injector });
@@ -194,8 +260,10 @@ export class RevolutPage {
 
   private async fetch(year: number): Promise<void> {
     this.coverage.set(null);
-    const [rows, credits] = await Promise.all([this.api.get<Transaction[]>(this.root+'/'+year),
+    this.selectItem('');
+    const [items, rows, credits] = await Promise.all([this.api.get<BankItem[]>(this.root+'/review/'+year),this.api.get<Transaction[]>(this.root+'/'+year),
       this.api.get<PdfCredit[]>(this.root+'/pdf/'+year)]);
+    this.items.set(items);
     this.rows.set(rows);
     this.credits.set(credits.map(c => ({...c, receivedOn:c.day})));
     this.loadedYear.set(year);

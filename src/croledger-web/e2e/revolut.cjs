@@ -74,6 +74,16 @@ module.exports = async function verifyRevolut(page, get) {
   await confirm();
   assert.deepEqual((await state()).slice(0, 2), saved.slice(0, 2));
   assert.deepEqual(await books(), before);
+  await preview(csv(',2026-01-02,SELF,TOPUP,GBP,80,0,Own funds'));
+  await confirm();
+  const select = page.getByRole('combobox', {name:'Statement entry'});
+  await select.selectOption(await select.locator('option').filter({hasText:'SELF'}).getAttribute('value'));
+  await page.locator('[name=kind]').selectOption('own');
+  await page.locator('[name=proof]').fill('Synthetic transfer from own account');
+  await page.locator('[name=verified]').check();
+  await button('Save classification').click();
+  await select.locator('option').filter({hasText:/SELF.*Own transfer/}).waitFor({state:'attached'});
+  assert.deepEqual(await books(), before);
   await page.locator('[name=account]').fill('TESTGBP');
   await page.locator('[name=from]').fill('2025-01-01');
   await page.locator('[name=to]').fill('2025-01-31');

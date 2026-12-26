@@ -140,6 +140,62 @@
     <button mat-stroked-button type="submit" [disabled]="years.invalid || state.busy() || !!match()">{{ locale.t('apply') }}</button>
   </form>
 
+  @if (items().length && !match()) {
+    <section class="book-fields">
+      <h3>{{ locale.t('bankClassify') }}</h3>
+      <p>{{ locale.t('bankClassGuide') }}</p>
+      <label>{{ locale.t('bankSelect') }}
+        <select [attr.aria-label]="locale.t('bankSelect')" [ngModel]="selected" (ngModelChange)="selectItem($event)" [disabled]="state.busy()">
+          <option value="">—</option>
+          @for (i of items(); track i.identity) {
+            <option [value]="i.identity">{{ i.line.date }} · {{ i.account }} · {{ i.line.type }} · {{ i.line.amount }} {{ i.line.currency }} · {{ i.line.bankId }}
+              {{ i.kind ? locale.t(kindLabels[i.kind]) : '' }}
+              {{ !i.pair && (i.kind === 'own' || i.kind === 'exchange' || i.line.type === 'EXCHANGE') ? locale.t('bankIncomplete') : '' }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (item(); as i) {
+        <p>{{ i.line.description }} · {{ i.line.currency }} · {{ locale.t('bankAmounts') }}
+          {{ i.line.amount }} / {{ i.line.fee }} / {{ i.line.net }}</p>
+        @if (+i.line.fee !== 0) { <p>{{ locale.t('bankFeeHold') }}</p> }
+        @if (i.evidence) { <p>{{ i.evidence }}</p> }
+        @if (i.pair) {
+          @for (p of items(); track p.identity) {
+            @if (p.identity === i.pair) { <p>↔ {{ p.account }} · {{ p.line.bankId }} · {{ p.line.net }} {{ p.line.currency }}</p> }
+          }
+        }
+        <form (ngSubmit)="saveReview(i)" class="form-grid">
+          @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
+          <label>{{ locale.t('bankClassify') }}
+            <select name="kind" [(ngModel)]="kind" (ngModelChange)="pair=''; verified=false">
+              <option value="review">{{ locale.t('bankInspect') }}</option>
+              @if (!i.pair && i.line.type === 'EXCHANGE') { <option value="exchange">{{ locale.t('bankExchange') }}</option> }
+              @if (!i.pair && (i.line.type === 'TRANSFER' || i.line.type === 'TOPUP')) {
+                <option value="own">{{ locale.t('bankOwn') }}</option>
+                @if (i.line.currency === 'GBP' && +i.line.amount > 0) { <option value="customer">{{ locale.t('bankClient') }}</option> }
+              }
+            </select>
+          </label>
+          @if (kind === 'exchange' || kind === 'own') {
+            <label>{{ locale.t('bankPair') }}
+              <select name="pair" [(ngModel)]="pair" (ngModelChange)="verified=false">
+                <option value="">{{ locale.t('bankIncomplete') }}</option>
+                @for (p of candidates(i); track p.identity) {
+                  <option [value]="p.identity">{{ p.line.date }} · {{ p.account }} · {{ p.line.bankId }} · {{ p.line.net }} {{ p.line.currency }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label>{{ locale.t('bankProof') }}
+            <input name="proof" maxlength="250" required [(ngModel)]="proof" (ngModelChange)="verified=false">
+          </label>
+          <label class="check"><input name="verified" type="checkbox" [(ngModel)]="verified">{{ locale.t('bankVerified') }}</label>
+          <button mat-stroked-button type="submit" [disabled]="state.busy() || !verified || !proof.trim()">{{ locale.t('bankDecision') }}</button>
+        </form>
+      }
+    </section>
+  }
   @if (credits().length && !match()) {
     <h3>{{ locale.t('pdfCredits') }}</h3>
     <p>{{ locale.t('stGuide') }}</p>
@@ -184,13 +240,21 @@
               <p>{{ locale.t('bankRemaining') }} {{ locale.money(difference(entry), 'GBP') }}</p>
             }
             <label>{{ locale.t('rate') }}
-              <input name="euroPerUnit" required inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" [(ngModel)]="entry.euroPerUnit">
+              <input name="euroPerUnit" required inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,8})?" [(ngModel)]="entry.euroPerUnit" (ngModelChange)="clearQuote(entry)">
             </label>
             <label>{{ locale.t('rateDate') }}
-              <input name="rateDate" type="date" required [max]="entry.transaction.receivedOn" [(ngModel)]="entry.rateDate">
+              <input name="rateDate" type="date" required [max]="entry.transaction.receivedOn" [(ngModel)]="entry.rateDate" (ngModelChange)="clearQuote(entry)">
             </label>
+            <div class="wide">
+              <button mat-stroked-button type="button" [disabled]="state.busy() || !entry.rateDate || entry.rateDate > entry.transaction.receivedOn" (click)="suggest(entry)">{{ locale.t('bankQuote') }}</button>
+              @if (quote(); as q) {
+                <p>{{ q.date }} · HNB 1 EUR = {{ q.gbpPerEuro }} GBP · 1 GBP ≈ {{ q.euroPerGbp }} EUR</p>
+                <p>{{ locale.t('bankQuoteGuide') }}</p>
+                <button mat-stroked-button type="button" (click)="useQuote(entry,q)">{{ locale.t('bankUse') }}</button>
+              }
+            </div>
             <label>{{ locale.t('rateEvidence') }}
-              <input name="rateEvidence" required maxlength="250" [(ngModel)]="entry.rateEvidence">
+              <input name="rateEvidence" required maxlength="250" [(ngModel)]="entry.rateEvidence" (ngModelChange)="entry.confirmedCustomerPayment=false">
             </label>
             <label class="check wide"><input name="confirmedCustomerPayment" type="checkbox" required [(ngModel)]="entry.confirmedCustomerPayment">
               {{ locale.t('revolutConfirm') }}
