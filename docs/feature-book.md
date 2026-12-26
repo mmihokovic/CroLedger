@@ -6,7 +6,7 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 ## UAT-004 · Pregled numeracije
 
-Za prekogranični račun prikazati godinu, seriju, zadnji broj postojećeg brojača i prijedlog. Promjena serije ili prvog broja pokreće novi pregled bez rezervacije. Provjeriti promjenu 1 → 24, postojeći brojač, prijenos povijesnog slijeda, zauzet broj i iscrpljeni raspon. Ručno postavljanje nastavka bez prijenosa ostaje otvoreno.
+Za prekogranični račun prikazati godinu, seriju, zadnji broj postojećeg brojača i prijedlog. Promjena serije ili prvog broja pokreće novi pregled bez rezervacije. Provjeriti promjenu 1 → 24, postojeći brojač, prijenos povijesnog slijeda, zauzet broj i iscrpljeni raspon. Za nastavak bez uvoza spremiti obrt, u Postavkama upisati 23-1-1 za nekorištenu seriju, provjeriti godinu i 24-1-1 pa potvrditi zasebnim gumbom. Broj 23 označava posljednji vanjski račun. Nastavak mora ostati nakon osvježavanja, a ponovljenu potvrdu treba odbiti.
 
 ## UAT-001 · Prva prijava
 

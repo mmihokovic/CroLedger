@@ -11,6 +11,7 @@ async function run() {
     const session = {signedIn: true, isAdmin: true, form: 'obrt', today: '2026-03-01', isDemo: false};
     const history = [];
     let taxpayer = null;
+    let continued = false;
     const writes = [];
     await page.route('**/*', route => {
       const request = route.request();
@@ -24,7 +25,13 @@ async function run() {
       if (request.method() !== 'GET') writes.push(path);
       if (path === '/api/session') return route.fulfill({json: session});
       if (path === '/api/dashboard') return route.fulfill({json: {balances: [], recentPayments: []}});
+      if (path === '/api/taxpayer/continue-series') {
+        assert.deepEqual(request.postDataJSON(), {year: 2026, series: 'INV', previous: '23-1-1', expectedNext: '24-1-1', confirmed: true});
+        continued = true;
+        return route.fulfill({json: {year: 2026, series: 'INV', previous: '23-1-1', next: '24-1-1'}});
+      }
       if (path === '/api/taxpayer/number-preview') {
+        if (continued) return route.fulfill({json: {year: 2026, series: 'INV', previous: '23-1-1', next: '24-1-1'}});
         const first = url.searchParams.get('firstNumber');
         return route.fulfill({json: {year: 2026, series: 'INV', next: '2026-INV-' + first.padStart(6, '0')}});
       }
@@ -51,10 +58,19 @@ async function run() {
     await expect(page.getByText('2026-INV-000024')).toBeVisible();
     await fill({name: 'Test', address: 'Test', email: 'test@example.invalid', oib: '00000000000'});
     await field('vat').selectOption('outsideRegister');
-    await page.locator('form button[type=submit]').click();
-    await expect(page.getByText(/2\/2/)).toBeVisible();
+    await page.locator('form button[type=submit]').first().click();
+    await field('previous').fill('23-1-1');
+    await expect(page.getByText('23-1-1 → 24-1-1')).toBeVisible();
+    const apply = page.getByRole('button', {name: 'Nastavi bez uvoza'});
+    await expect(apply).toBeDisabled();
+    await field('confirmSequence').check();
+    await apply.click();
+    await expect(field('previous')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('23-1-1 → 24-1-1')).toBeVisible();
     await page.goto(dashboard);
     await guide.getByText(/2\/2/).click();
+
     await expect(page.locator('h2').first()).toContainText('Porezni profil');
     await field('insurance').selectOption('mainActivity');
     await fill({activities: 'Software', units: 'Test', residence: 'Test', evidence: 'Synthetic'});
@@ -65,7 +81,7 @@ async function run() {
     await page.locator('form a[href="/dashboard"]').click();
     await page.waitForLoadState('networkidle');
     await expect(guide).toHaveCount(0);
-    assert.deepEqual(writes, ['/api/taxpayer', '/api/tax/profile']);
+    assert.deepEqual(writes, ['/api/taxpayer', '/api/taxpayer/continue-series', '/api/tax/profile']);
     taxpayer = null;
     for (const mode of [{isDemo: true}, {isDemo: false, isAdmin: false}, {isAdmin: true, form: 'jdoo'}]) {
       Object.assign(session, mode);

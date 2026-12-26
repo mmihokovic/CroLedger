@@ -107,7 +107,7 @@ public sealed partial class BusinessDirectory(CroLedgerDb db, InstallationMode m
             var previous = FromJson<TaxpayerDetails>(taxpayer.DetailsJson);
             var hasBooks = await db.Journal.AnyAsync(ct);
             if ((previous.Oib != details.Oib || previous.Form != details.Form) &&
-                (hasBooks || await db.SupplyReviews.AnyAsync(ct) || await db.ImportBatches.AnyAsync(ct) || await db.ElectronicInvoices.AnyAsync(ct) || await db.TradeSales.AnyAsync(ct) || await db.YearRevisions.AnyAsync(ct) || await db.TradeRevisions.AnyAsync(ct) || await db.Documents.AnyAsync(ct) || await db.CompanyUsers.AnyAsync(ct) ||
+                (hasBooks || await db.InvoiceSequences.AnyAsync(ct) || await db.SupplyReviews.AnyAsync(ct) || await db.ImportBatches.AnyAsync(ct) || await db.ElectronicInvoices.AnyAsync(ct) || await db.TradeSales.AnyAsync(ct) || await db.YearRevisions.AnyAsync(ct) || await db.TradeRevisions.AnyAsync(ct) || await db.Documents.AnyAsync(ct) || await db.CompanyUsers.AnyAsync(ct) ||
                     await db.FlatRateReports.AnyAsync(ct) || await db.StandaloneReceipts.AnyAsync(ct) ||
                     await db.RevolutTransactions.AnyAsync(ct) || await db.AdvanceAssessments.AnyAsync(ct) ||
                     await db.TaxPayments.AnyAsync(ct) || await db.ContributionPeriods.AnyAsync(ct) ||

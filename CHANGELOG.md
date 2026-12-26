@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- **UAT-004.** Continue a cross-border sequence from a confirmed external number without importing old invoices. Back up before applying the ManualContinuation migration. Do not downgrade a database using manual numbering.
+
 - **UAT-004.** Trade administrators can preview the next cross-border invoice number in settings. Existing sequences override the starting value. Preview does not reserve a number.
 
 - **UAT-002.** Administrators can resume business and tax setup from the dashboard after saving business details. No migration.

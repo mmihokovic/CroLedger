@@ -19,6 +19,8 @@ internal static class BusinessEndpoints
         api.MapPut("/taxpayer", (TaxpayerDetails input, BusinessDirectory directory, CancellationToken ct) =>
             directory.UpdateTaxpayer(input, ct)).RequireAuthorization(SessionEndpoints.AdministratorPolicy);
 
+        api.MapPost("/taxpayer/continue-series", (InvoicingService.Continuation input, InvoicingService invoices, CancellationToken ct) =>
+            invoices.ContinueSeries(input, ct)).RequireAuthorization(SessionEndpoints.AdministratorPolicy);
         api.MapGet("/taxpayer/number-preview", (string series, int firstNumber, InvoicingService invoices, CancellationToken ct) =>
             invoices.PreviewNumber(series, firstNumber, ct)).RequireAuthorization(SessionEndpoints.AdministratorPolicy);
 
