@@ -21,7 +21,7 @@ Find the run directory in the `DEMO AS4 evidence` line. The test writes these fi
 
 ## Verify the CroLedger archive
 
-Start a fresh local CompanyDemo with an isolated database and state directory. Use the existing web test dependencies and the demo setup-code file. The script creates the synthetic administrator during first-run setup. A Compose example follows. [Company demo](../../README.md#jdoo-demo--demo-za-jdoo) · [Development dependencies](../../CONTRIBUTING.md)
+Start a fresh local CompanyDemo with an isolated database and state directory. Use the existing web test dependencies and the demo setup-code file. The script creates the synthetic administrator during first-run setup. A Compose example follows. [Company demo](../../README.md#jdoo-demo) · [Development dependencies](../../CONTRIBUTING.md)
 
 ```sh
 npm --prefix src/croledger-web ci
