@@ -1,5 +1,8 @@
 # CroLedger implementation status
 
+## UAT-001 · Administrator password guidance
+
+The setup-only hint explains the existing 14–128 character range. The disposable demo regression exercises the form at 13 and 14 characters before creating its synthetic administrator. No migration or authentication API changes.
 ## UAT-002 · Guided business setup
 
 The dashboard uses the saved taxpayer and profile history to resume at the next incomplete step. A prior revision ends initial setup even if a later year still needs review. From src/croledger-web run `npm run build` then `node e2e/setup.cjs` with Playwright Chromium installed. The mobile browser test intercepts the API. It checks navigation, the existing confirmation gate and role boundaries, without testing database writes or login.

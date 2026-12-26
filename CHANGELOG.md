@@ -41,6 +41,7 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Changed
 
+- **UAT-001.** First-run setup explains the one-time code and shows how many characters are missing from the administrator password. Authentication rules are unchanged.
 - **PO-SD 2026.** New individual reports without relief show the 2027 monthly advance for bands VI and VII (EUR 150 and 270). Annual liability, settlement and archived XMLs are unchanged. Recalculate unfiled drafts and check the amount with an accountant before export. No migration.
 
 - **O05.9.** Combined Revolut Business CSV exports now retain both sides of paired exchanges, count a repeated fee only in its charged currency and use the explicit Zagreb completion day for date-only exports. Ambiguous headers and conflicting dates are rejected. No migration or automatic changes to archived records. Review older date-only imports near midnight before reimporting.

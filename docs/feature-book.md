@@ -4,6 +4,9 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 [Paušalni obrt i obrt dohodaš](obrti.md) · Pregled postojećih funkcija, otvoreni zadaci O01–O14 i kriteriji završetka.
 
+## UAT-001 · Prva prijava
+
+Prvo postavljanje objašnjava čemu služe jednokratni kod i administratorska lozinka. Za 13 znakova prikazati da nedostaje jedan znak. Uz unesen kod 14 znakova omogućuje slanje. Politika lozinki ostaje ista.
 ## UAT-002 · Postavljanje obrta
 
 - Administrator na praznoj instalaciji s pregleda otvara podatke obrta. Tek spremljeni podaci omogućuju nastavak na porezni profil.

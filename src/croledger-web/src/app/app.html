@@ -45,9 +45,18 @@
             </label>
           }
           <label>{{ locale.t(session.setupRequired ? 'password' : 'signInPassword') }}
-            <input name="password" type="password" required minlength="14" maxlength="128"
+            <input [attr.aria-describedby]="session.setupRequired ? 'password-hint password-progress' : null"
+                   name="password" type="password" required minlength="14" maxlength="128"
                    [attr.autocomplete]="session.setupRequired ? 'new-password' : 'current-password'" [(ngModel)]="password">
           </label>
+          @if (session.setupRequired) {
+            <p class="muted" id="password-hint">{{ locale.t('setupPasswordHint') }}</p>
+            <span id="password-progress" role="status">
+              @if (password.length > 0 && password.length < 14) {
+                {{ locale.t('setupRemaining') }} · {{ 14 - password.length }}
+              }
+            </span>
+          }
           @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
           <button mat-flat-button type="submit" [disabled]="auth.invalid || state.busy()">{{ locale.t(session.setupRequired ? 'setup' : 'login') }}</button>
         </form>
