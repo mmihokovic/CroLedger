@@ -7,6 +7,11 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 ## UAT-001 · Prva prijava
 
 Prvo postavljanje objašnjava čemu služe jednokratni kod i administratorska lozinka. Za 13 znakova prikazati da nedostaje jedan znak. Uz unesen kod 14 znakova omogućuje slanje. Politika lozinki ostaje ista.
+## UAT-002 · Postavljanje obrta
+
+- Administrator na praznoj instalaciji s pregleda otvara podatke obrta. Tek spremljeni podaci omogućuju nastavak na porezni profil.
+- Pri povratku na pregled bez spremljene porezne revizije vidi drugi korak. Pregled razdoblja prethodi postojećoj potvrdi. Nakon spremanja profila vodič nestaje.
+- Nastavak vrijedi između spremljenih koraka. Ne spremati nedovršene obrasce u preglednik. Demo, j.d.o.o. i korisnici bez administratorske ovlasti ne vide vodič.
 
 ## Izlazak iz paušala i prijelaz na dohodaša
 

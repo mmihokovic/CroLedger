@@ -9,17 +9,28 @@ import { Locale } from './locale';
   imports: [FormsModule, MatButtonModule, RouterLink],
   template: `
     <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
-      @if (api.session()?.form === 'obrt' && api.session()?.isAdmin && details()?.oib) {
+      @if (api.session()?.form === 'obrt' && api.session()?.isAdmin && !firstSetup() && details()?.oib) {
         <a mat-stroked-button routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
       }
     </div>
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {
+      @if (firstSetup() && taxpayer.form === 'obrt' && api.session()?.isAdmin) {
+        <section class="panel">
+          @if (saved()) {
+            <p>{{ taxpayer.name }} · {{ taxpayer.oib }}</p>
+            <a mat-flat-button routerLink="/taxes/profile">{{ locale.t('setupSecond') }}</a>
+          } @else {
+            <h2>{{ locale.t('setupFirst') }}</h2>
+            <p>{{ locale.t('setupBusiness') }} {{ locale.t('setupResume') }}</p>
+          }
+        </section>
+      }
       <section class="panel">
         <h2>{{ locale.t('taxpayer') }}</h2>
         @if (api.session()?.isDemo) { <p class="notice">{{ locale.t('demoProfile') }}</p> }
-        <form #profile="ngForm" (ngSubmit)="save(taxpayer)">
+        <form #profile="ngForm" (input)="saved.set(false)" (change)="saved.set(false)" (ngSubmit)="save(taxpayer)">
           <fieldset class="form-grid profile-fields" [disabled]="api.session()?.isDemo || !api.session()?.isAdmin">
             <label>{{ locale.t('legalForm') }}
               <select name="form" [ngModel]="taxpayer.form" (ngModelChange)="selectForm(taxpayer, $event)">
@@ -111,12 +122,14 @@ export class SettingsPage {
   readonly currencies = INVOICE_CURRENCIES;
   readonly state = new RequestState();
   readonly details = signal<Taxpayer | null>(null);
+  readonly firstSetup = signal(false);
   readonly saved = signal(false);
   gbpBank: GbpBankDetails = { beneficiary: '', sortCode: null, accountNumber: null, iban: null, bic: null, correspondentBic: null };
 
   constructor() {
     void this.state.run(async () => {
       const current = await this.api.get<Taxpayer | null>('/taxpayer');
+      this.firstSetup.set(!current && !this.api.session()?.isDemo);
       if (current?.gbpBank) this.gbpBank = { ...current.gbpBank };
       this.details.set(current ?? {
         name: '', address: '', oib: '', vatIdentifier: null, vatStatus: 'unknown', email: '', iban: '', bic: '',
