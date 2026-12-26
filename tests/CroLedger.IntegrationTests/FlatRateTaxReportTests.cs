@@ -179,15 +179,17 @@ public sealed partial class FlatRateTaxReportTests
         }
     }
 
-    [Fact]
-    public async Task RevolutStatementRetriesPreserveOneReviewedGbpReceiptInKprAndPosd()
+    [Theory]
+    [InlineData("TRANSFER")]
+    [InlineData("TOPUP")]
+    public async Task RevolutStatementRetriesPreserveOneReviewedGbpReceiptInKprAndPosd(string kind)
     {
         const string password = "Synthetic Revolut workflow administrator password";
         const string bankPath = "/api/receipts/revolut";
         const string bookPath = "/api/receipts/2026/kpr";
         const string taxPath = "/api/tax/flat-rate/2026";
         const string header = "Date completed (UTC),ID,Type,Payment currency,Amount,Fee,State,Description,Reference,Orig currency,Total amount,Fee currency";
-        const string customer = "2026-12-09 23:30:01.1234567,SYN-UK,TRANSFER,GBP,600.00,0.00,COMPLETED,\"Demo UK, software\",UK-REF,GBP,600.00,GBP";
+        var customer = $"2026-12-09 23:30:01.1234567,SYN-UK,{kind},GBP,600.00,0.00,COMPLETED,\"Demo UK, software\",UK-REF,GBP,600.00,GBP";
         const string fee = "2026-12-10 08:04:00,SYN-FEE,FEE,GBP,-3.00,0.00,COMPLETED,Demo fee,,GBP,-3.00,GBP";
         const string transfer = "2026-12-10 08:05:00,SYN-INTERNAL,EXCHANGE,GBP,50.00,0.00,COMPLETED,Demo internal exchange,,EUR,50.00,GBP";
         const string netPayment = "2026-12-10 08:06:00,SYN-NET,TRANSFER,GBP,15.00,1.00,COMPLETED,Demo with fee,,GBP,14.00,GBP";
@@ -238,6 +240,23 @@ public sealed partial class FlatRateTaxReportTests
             using var badImport = await Post(http, bankPath + "/import",
                 new { csv = string.Join('\n', header, fresh, customer.Replace("600.00", "601.00")) }, ct);
             await CheckProblem(badImport, HttpStatusCode.Conflict, "revolutTransactionConflict", ct);
+            if (kind == "TOPUP")
+            {
+                var file = new RevolutFileInput(new("synthetic.csv", System.Text.Encoding.UTF8.GetBytes(csv)), "Main");
+                var preview = await PostForJson(http, bankPath + "/preview", file, ct);
+                await PostForJson(http, bankPath + "/confirm", new ConfirmStatement(file,
+                    preview.GetProperty("review").GetString()!, true), ct);
+                var items = await http.GetFromJsonAsync<BankItem[]>(bankPath + "/review/2026", ct);
+                var item = Assert.Single(items!, r => r.Line.BankId == "SYN-UK");
+                var command = new BankReviewInput(item.Identity, "own", "Synthetic own account", null, true, null);
+                var version = (await PostForJson(http, bankPath + "/review", command, ct)).GetGuid();
+                var held = await http.GetFromJsonAsync<RevolutTransactionView[]>(bankPath + "/2026", ct);
+                Assert.DoesNotContain(held!, r => r.EligibleForMatch);
+                using var stale = await Post(http, bankPath + "/review", command, ct);
+                await CheckProblem(stale, HttpStatusCode.Conflict, "bankReviewInvalid", ct);
+                await PostForJson(http, bankPath + "/review", command with
+                    { Version = version, Kind = "customer", Evidence = "Synthetic payer proof UK-REF" }, ct);
+            }
             var rows = await http.GetFromJsonAsync<JsonElement>(bankPath + "/2026", ct);
             Assert.Equal(4, rows.GetArrayLength());
             var row = Assert.Single(rows.EnumerateArray(), row => row.GetProperty("eligibleForMatch").GetBoolean());
@@ -283,7 +302,8 @@ public sealed partial class FlatRateTaxReportTests
             await using var currentDb = new CroLedgerDb(new DbContextOptionsBuilder<CroLedgerDb>().UseNpgsql(connection).Options);
             var downgrade = await Assert.ThrowsAsync<PostgresException>(() =>
                 currentDb.GetService<IMigrator>().MigrateAsync("20261210164954_TurnoverBookReceipts", ct));
-            Assert.Contains("Revolut import history requires the current schema", downgrade.MessageText);
+            Assert.Contains(kind == "TOPUP" ? "Bank review history requires the current schema"
+                : "Revolut import history requires the current schema", downgrade.MessageText);
             await currentDb.Database.MigrateAsync(ct);
             clock.Now = new(2027, 1, 5, 12, 0, 0, TimeSpan.Zero);
             using var nextYearLogin = await Post(http, "/api/session/login", new { password }, ct);

@@ -196,6 +196,56 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("company_assets", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.BankDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("BankId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Identity")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Pair")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("Superseded")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Identity")
+                        .IsUnique()
+                        .HasFilter("\"Superseded\" IS NULL");
+
+                    b.HasIndex("Currency", "BankId");
+
+                    b.ToTable("bank_decisions", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.BookAccount", b =>
                 {
                     b.Property<string>("Code")
@@ -2245,6 +2295,15 @@ namespace CroLedger.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("DisposalEntryId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.BankDecision", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.StatementEntry", null)
+                        .WithMany()
+                        .HasForeignKey("Identity")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("CroLedger.Infrastructure.CompanyBankLine", b =>

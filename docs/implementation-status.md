@@ -4,6 +4,10 @@
 
 The admin-only preview reads the business year and shares counter and suffix formatting with draft and issue. It checks collisions at read time. Issue rechecks under the existing lock. The preview does not create sequences or mappings. A non-demo administrator may also confirm the last external number for an unused series in the current open year. ManualContinuation stores the original number, suffix and UTC timestamp on the counter. Back up before upgrade. Downgrading after manual continuation loses the suffix and must not be used to resume invoicing. No historical invoices, payments or books are created. Domestic fiscal numbering is outside this change.
 
+## O05.11 · Bank review
+
+[CSV review](requirements/bank-review.md) records superseding decisions for archived entries. Undated legacy imports need the matching CSV archive. Only evidenced, confirmed, fee-free GBP TOPUP customer credits can enter the existing match process. Fee-bearing credits remain on hold. HNB lookup is opt-in. The application date is not a determination of the tax date. No automatic postings.
+
 ## O05.10 · Statement coverage
 
 [Coverage](requirements/statement-coverage.md) reads active CLIF openings and archived statement snapshots per account and currency. It has no posting path. Unknown periods, conflicting evidence and multiple openings require review. The strict MT940 subset supports reconciliation only.
@@ -81,7 +85,7 @@ O05.4 adds local review, confirmation and verified downloads. [Format and bounda
 - Local read-only checks covered one English UTF-8 Business CSV and a Croatian text PDF. All CSV rows parsed and running balances reconciled by payment currency. The PDF summary and running balances reconciled independently. No real file was confirmed, committed or uploaded. This checks the observed layouts only, not equality of different statement periods.
 - The CSV has 35 comma-separated columns, CRLF, quoted fields and blank optional cells. UTC and Zagreb completion columns contain dates without times. Payment amounts are signed with decimal points. Original currency may differ from payment currency. Opposite EXCHANGE rows share an ID and can repeat a negative fee in one currency. See the [synthetic reproduction](../tests/CroLedger.IntegrationTests/RevolutArchiveTests.cs) and [validation limits](requirements/tax.md#revolut-gbp-statement).
 - [Browser regression](../src/croledger-web/e2e/revolut.cjs) on an isolated demo covered PDF before CSV and CSV before PDF, two equal credits with distinct IDs, 23:00 UTC on 31 December becoming 1 January in Zagreb, zero new rows on repeat and a rejected changed amount. The GBP register and archive stayed unchanged after rejection. Neither year's KPR changed. PostgreSQL also checks direct confirmation of a mixed batch, mismatched local dates, fee currency, running balances and replay in opposite leg order.
-- No automatic classification, conversion posting or tax filing. A TOPUP remains evidence, not an automatically matchable customer TRANSFER. PDF overlap is a review flag, not proof of identity. Opening balances across files follow in O05.10.
+- O05.9 imports evidence. Review TOPUPs separately under O05.11. PDF overlap requires review. O05.10 compares balances across files.
 
 ### O05.6 Invoice preparation
 

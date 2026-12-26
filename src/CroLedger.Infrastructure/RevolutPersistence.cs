@@ -8,6 +8,11 @@ public sealed partial class CroLedgerDb
 
     private static void ConfigureRevolut(ModelBuilder builder)
     {
+        var decisions = builder.Entity<BankDecision>();
+        decisions.ToTable("bank_decisions").HasKey(d => d.Id);
+        decisions.HasOne<StatementEntry>().WithMany().HasForeignKey(d => d.Identity).OnDelete(DeleteBehavior.Restrict);
+        decisions.HasIndex(d => d.Identity).IsUnique().HasFilter("\"Superseded\" IS NULL");
+        decisions.HasIndex(d => new { d.Currency, d.BankId });
         builder.Entity<RevolutTransaction>(entity =>
         {
             entity.ToTable("revolut_gbp_transactions");

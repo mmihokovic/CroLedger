@@ -178,6 +178,34 @@ public sealed partial class FlatRateTaxReportTests
             }
             using var missing = await Post(http, path + "/preview", Csv($"{exchangeHeader}\n{debit}"), ct);
             await CheckProblem(missing, HttpStatusCode.BadRequest, "revolutGbp", ct);
+            var items = (await http.GetFromJsonAsync<BankItem[]>(path + "/review/2026", ct))!;
+            var left = Assert.Single(items, r => r.Line.BankId == "FX" && r.Line.Currency == "GBP");
+            var right = Assert.Single(items, r => r.Line.BankId == "FX" && r.Line.Currency == "EUR");
+            var command = new BankReviewInput(left.Identity, "exchange", "Synthetic FX receipt", right.Identity, true, null);
+            var pairId = (await PostForJson(http, path + "/review", command, ct)).GetGuid();
+            var paired = (await http.GetFromJsonAsync<BankItem[]>(path + "/review/2026", ct))!;
+            Assert.Contains(paired, r => r.Identity == right.Identity && r.Pair == left.Identity);
+            await PostForJson(http, path + "/review", command with { Version = pairId, Kind = "review", Pair = null }, ct);
+            var amounts = Csv("Date completed (UTC),ID,Type,Payment currency,Amount,Fee,Total amount\n" +
+                "2026-02-01,GROSS,TRANSFER,GBP,4000,1,3999\n2026-02-02,PART,TRANSFER,GBP,3999,0,3999");
+            await Confirm(amounts, await Preview(amounts));
+            var gbp = (await http.GetFromJsonAsync<RevolutTransactionView[]>(path + "/2026", ct))!;
+            var gross = Assert.Single(gbp, r => r.TransactionId == "GROSS");
+            var part = Assert.Single(gbp, r => r.TransactionId == "PART");
+            Assert.Equal(gross.TotalGbp, part.TotalGbp);
+            Assert.Equal(4000m, gross.AmountGbp);
+            Assert.False(gross.EligibleForMatch);
+            Assert.True(part.EligibleForMatch);
+            var otherAccount = Csv("Date completed (UTC),ID,Type,Payment currency,Amount,Fee,Total amount\n" +
+                "2026-02-02,SELF,TRANSFER,GBP,-3999,0,-3999") with { Account = "Reserve" };
+            await Confirm(otherAccount, await Preview(otherAccount));
+            var transfers = (await http.GetFromJsonAsync<BankItem[]>(path + "/review/2026", ct))!;
+            var incoming = Assert.Single(transfers, i => i.Line.BankId == "PART");
+            var outgoing = Assert.Single(transfers, i => i.Line.BankId == "SELF");
+            await PostForJson(http, path + "/review", new BankReviewInput(incoming.Identity, "own",
+                "Synthetic internal bank transfer", outgoing.Identity, true, null), ct);
+            var held = (await http.GetFromJsonAsync<RevolutTransactionView[]>(path + "/2026", ct))!;
+            Assert.False(Assert.Single(held, r => r.TransactionId == "PART").EligibleForMatch);
             var day = new DateOnly(2026, 1, 1);
             RevolutFileInput Bank(string data, int offset) => new(new("test.mt940",
                 System.Text.Encoding.UTF8.GetBytes(":20:TEST\n:25:TESTGBP\n:28C:1/1\n" + data)),
