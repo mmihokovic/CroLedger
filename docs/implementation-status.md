@@ -1,5 +1,9 @@
 # CroLedger implementation status
 
+## UAT-002 · Guided business setup
+
+The dashboard uses the saved taxpayer and profile history to resume at the next incomplete step. A prior revision ends initial setup even if a later year still needs review. From src/croledger-web run `npm run build` then `node e2e/setup.cjs` with Playwright Chromium installed. The mobile browser test intercepts the API. It checks navigation, the existing confirmation gate and role boundaries, without testing database writes or login.
+
 ## PO-SD monthly advance for 2027
 
 Checked 24 December 2026 against the [transition rules and limits](requirements/tax.md#po-sd-for-2025-and-2026). Synthetic full-year tests cover all seven bands in 2025 and 2026. In the Croatian Taxes screen, preview, save and XML download with EUR 1,000 paid produced the following results. All three files validated offline against the published PO-SD v3-0 XSD. No external portal validation, login or filing.

@@ -4,6 +4,12 @@ Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Pla
 
 [Paušalni obrt i obrt dohodaš](obrti.md) · Pregled postojećih funkcija, otvoreni zadaci O01–O14 i kriteriji završetka.
 
+## UAT-002 · Postavljanje obrta
+
+- Administrator na praznoj instalaciji s pregleda otvara podatke obrta. Tek spremljeni podaci omogućuju nastavak na porezni profil.
+- Pri povratku na pregled bez spremljene porezne revizije vidi drugi korak. Pregled razdoblja prethodi postojećoj potvrdi. Nakon spremanja profila vodič nestaje.
+- Nastavak vrijedi između spremljenih koraka. Ne spremati nedovršene obrasce u preglednik. Demo, j.d.o.o. i korisnici bez administratorske ovlasti ne vide vodič.
+
 ## Izlazak iz paušala i prijelaz na dohodaša
 
 **O03A.1–4 dostupni lokalno · 19. prosinca 2026. · [O03A](obrti.md#o03a-izlazak-iz-paušala)**

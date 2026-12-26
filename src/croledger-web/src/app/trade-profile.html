@@ -4,6 +4,10 @@
 </div>
 @if (!ready() && state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
 @if (ready()) {
+  @if (!history().length) {
+    <h2>{{ locale.t('setupSecond') }}</h2>
+    <p>{{ locale.t('setupTax') }}</p>
+  }
   <p class="muted">{{ locale.t('tradeGuide') }}</p>
   <form #form="ngForm" (ngSubmit)="save()">
     <fieldset [disabled]="state.busy()">
@@ -100,11 +104,16 @@
           </div>
         </section>
       }
+      <h2>{{ locale.t('setupReview') }}</h2>
+      @for (period of periods; track period) {
+        <p>{{ period.from }} – {{ period.to }} · {{ locale.t(regimes[period.regime]) }}
+          · {{ period.activities }} · {{ period.residence }}</p>
+      }
       <label class="check"><input type="checkbox" name="reviewed" required [(ngModel)]="reviewed">{{ locale.t('tradeReview') }}</label>
       @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
       <div class="actions">
         <button type="submit" mat-flat-button [disabled]="form.invalid || !reviewed || state.busy()">{{ locale.t('save') }}</button>
-        @if (saved()) { <span role="status">{{ locale.t('saved') }}</span><a routerLink="/taxes">{{ locale.t('taxes') }}</a> }
+        @if (saved()) { <span role="status">{{ locale.t('saved') }}</span><a routerLink="/dashboard">{{ locale.t('dashboard') }}</a><a routerLink="/taxes">{{ locale.t('taxes') }}</a> }
       </div>
     </fieldset>
   </form>
