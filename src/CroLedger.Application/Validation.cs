@@ -10,12 +10,20 @@ public static class Validation
         .Select(culture => new RegionInfo(culture.Name).TwoLetterISORegionName)
         .ToHashSet(StringComparer.Ordinal);
 
+    public static string InvoiceSeries(string input, int firstNumber)
+    {
+        var series = Require(input, 12, "series").ToUpperInvariant();
+        if (!series.All(IsAlphanumeric) || firstNumber is < 1 or > 999_999)
+            throw new RuleViolation("series");
+        return series;
+    }
+
     public static TaxpayerDetails Taxpayer(TaxpayerDetails input)
     {
         var oib = Require(input.Oib, 11, "oib");
         var iban = WithoutSpaces(input.Iban);
         var bic = WithoutSpaces(input.Bic);
-        var series = Require(input.Series, 12, "series").ToUpperInvariant();
+        var series = InvoiceSeries(input.Series, input.FirstNumber);
         var email = Require(input.Email, 150, "email");
         var gbpBank = GbpBank(input.GbpBank);
         var vatId = Optional(input.VatIdentifier, 32, "supplierVatId");
@@ -32,8 +40,6 @@ public static class Validation
             if (!ValidBic(bic) || bic[4..6] != "HR")
                 throw new RuleViolation("bic");
         }
-        if (!series.All(IsAlphanumeric) || input.FirstNumber is < 1 or > 999_999)
-            throw new RuleViolation("series");
         if (!MailAddress.TryCreate(email, out var address) || address.Address != email)
             throw new RuleViolation("email");
 

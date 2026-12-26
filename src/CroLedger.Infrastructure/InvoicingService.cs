@@ -262,14 +262,27 @@ public sealed class InvoicingService(
         Version = 1, Status = InvoiceStatus.Draft, CreatedAt = clock.Now
     };
 
-    private async Task<string?> ProposedNumber(TaxpayerDetails supplier, int year, CancellationToken ct)
+    public sealed record NumberPreview(int Year, string Series, string? Previous, string? Next, bool Taken);
+
+    public async Task<NumberPreview> PreviewNumber(string series, int firstNumber, CancellationToken ct)
     {
-        var last = await db.InvoiceSequences.Where(s => s.Year == year && s.Series == supplier.Series)
-            .Select(s => (int?)s.LastNumber).SingleOrDefaultAsync(ct) ?? supplier.FirstNumber - 1;
-        if (last >= 999_999) return null;
-        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == supplier.Series)
+        var preview = await ReadNumber(Validation.InvoiceSeries(series, firstNumber), firstNumber, clock.Today.Year, ct);
+        return preview.Next is { } next && await db.Taken(preview.Year, next, ct)
+            ? preview with { Taken = true } : preview;
+    }
+
+    private async Task<string?> ProposedNumber(TaxpayerDetails supplier, int year, CancellationToken ct) =>
+        (await ReadNumber(supplier.Series, supplier.FirstNumber, year, ct)).Next;
+
+    private async Task<NumberPreview> ReadNumber(string series, int firstNumber, int year, CancellationToken ct)
+    {
+        var last = await db.InvoiceSequences.Where(s => s.Year == year && s.Series == series)
+            .Select(s => (int?)s.LastNumber).SingleOrDefaultAsync(ct);
+        var suffix = await db.ActiveMappings.Where(m => m.Year == year && m.Series == series)
             .Select(m => m.Suffix).FirstOrDefaultAsync(ct) ?? "";
-        return HistoricalNumbering.Format(year, supplier.Series, last + 1, suffix);
+        var previous = last is > 0 ? HistoricalNumbering.Format(year, series, last.Value, suffix) : null;
+        var next = last is >= 999_999 ? null : HistoricalNumbering.Format(year, series, last + 1 ?? firstNumber, suffix);
+        return new(year, series, previous, next, false);
     }
 
     private async Task<string> NextNumber(TaxpayerDetails supplier, int year, CancellationToken ct, string? expected = null)
