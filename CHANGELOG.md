@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Open the monthly tax review from the dashboard, inspect payments and check statement date coverage (#91).
+
 - Trace saved PO-SD totals to KPR entries, statement allocations and later corrections (#90).
 
 - **UAT-003.** Preview Croatian trade extracts or optionally request company data from the Court Register. Apply selected details in setup, customer and partner forms. No credentials are needed for local extracts.

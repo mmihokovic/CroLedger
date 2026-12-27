@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**O02.1** Na pregledu otvori mjesečnu provjeru. Odaberi godinu, mjesec, oznaku računa i valutu. Pokrivenost datumima ne potvrđuje saldo. Provjeri rješenje i uplate prema PKK-u u evidenciji svake obveze.
+
 **O03.1** Iz spremljenog PO-SD-a otvori sastav KPR-a i izvode. Poveznice iz KPR-a vode do verzija koje uključuju primitak. Za stare verzije dostupni su samo identiteti, bez rekonstrukcije izvoda.
 
 Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Plan razvoja](roadmap.md) · [Stanje implementacije](implementation-status.md)

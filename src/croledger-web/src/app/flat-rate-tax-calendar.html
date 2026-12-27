@@ -123,7 +123,7 @@
                     @if (entry.assessedEur !== null) { <br> }
                     <small>{{ locale.t('posdCreditRemaining') }}</small> <span>{{ locale.money(entry.creditRemainingEur, 'EUR') }}</span>
                   }
-                  @if (entry.paidEur != null) {
+                  @if (entry.paidEur !== null) {
                     <br><small>{{ locale.t('monthlyPaid') }}</small> {{ locale.money(entry.paidEur,'EUR') }}
                   }
                   @if (month() && (entry.status==='planned' || entry.status==='toConfirm' || entry.status==='toReconcile')) {
