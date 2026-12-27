@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**O03.1** Iz spremljenog PO-SD-a otvori sastav KPR-a i izvode. Poveznice iz KPR-a vode do verzija koje uključuju primitak. Za stare verzije dostupni su samo identiteti, bez rekonstrukcije izvoda.
+
 Ovdje zapisujemo opseg, kriterije završetka i provjeru pojedine značajke. [Plan razvoja](roadmap.md) · [Stanje implementacije](implementation-status.md)
 
 [Paušalni obrt i obrt dohodaš](obrti.md) · Pregled postojećih funkcija, otvoreni zadaci O01–O14 i kriteriji završetka.

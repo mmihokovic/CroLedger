@@ -194,7 +194,8 @@
                   @if (report.kprChanged) { <br><small>{{ locale.t('posdKprChanged') }}</small> }
                   @if (report.advancePaymentsChanged) { <br><small>{{ locale.t('posdAdvancesChanged') }}</small> }
                 </td>
-                <td><a mat-stroked-button [href]="'/api' + reportPath(report) + '/xml'">{{ locale.t('posdDownload') }}</a></td>
+                <td><a [routerLink]="['/taxes/trace', report.year, report.id]">{{ locale.t('traceTitle') }}</a><br>
+                  <a mat-stroked-button [href]="'/api' + reportPath(report) + '/xml'">{{ locale.t('posdDownload') }}</a></td>
                 <td>
                   @if (report.correctsId) { <small>{{ locale.t('closeOriginal') }} · {{ report.correctsId }}</small> }
                   @if (report.filing; as filing) {

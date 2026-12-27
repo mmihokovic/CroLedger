@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CroLedger.Infrastructure;
 
-public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directory, ReceiptService receipts,
+public sealed partial class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directory, ReceiptService receipts,
     FlatRateAdvances advances, BusinessClock clock, InstallationMode mode)
 {
     public async Task<FlatRateTaxYear> GetYear(int year, CancellationToken ct)
@@ -109,8 +109,10 @@ public sealed class FlatRateTaxReports(CroLedgerDb db, BusinessDirectory directo
         var time = clock.Now;
         var xml = PosdXml.Render(input.Id, year, time, taxpayer.Oib, filer, preview);
         var report = new PosdReport(input.Id, year, time, preview, filer, Digest(xml), null, CorrectsId: input.CorrectsId);
+        var snapshot = JsonSerializer.SerializeToNode(report)!.AsObject();
+        snapshot["Evidence"] = JsonSerializer.SerializeToNode(await Capture(year, taxpayer.Oib, ct));
         db.FlatRateReports.Add(new() { Id = input.Id, Year = year, SavedAt = time, SavedBy = actor,
-            Xml = xml, SnapshotJson = JsonSerializer.Serialize(report) });
+            Xml = xml, SnapshotJson = snapshot.ToJsonString() });
         await db.RequireOpenYear(year, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

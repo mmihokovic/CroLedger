@@ -74,6 +74,8 @@ export class ReceiptsPage {
   readonly correction = signal<CorrectionForm | null>(null);
   readonly today = this.api.session()?.today ?? '';
   readonly canEdit = this.api.session()?.isAdmin ?? false;
+  readonly versions = new Map<string,{id:string;savedAt:string}[]>();
+  readonly focusId = inject(ActivatedRoute).snapshot.queryParamMap.get('receipt');
   private readonly requestedYear = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('year'));
   year = Number.isInteger(this.requestedYear) && this.requestedYear >= 2000 && this.requestedYear <= 2099
     ? this.requestedYear : Number(this.today.slice(0, 4));
@@ -142,5 +144,15 @@ export class ReceiptsPage {
     const data = await this.api.get<Book>('/receipts/' + year + '/kpr');
     this.data.set(data);
     this.threshold = data.thresholdEur ?? '';
+    this.versions.clear();
+    if (data.entries.length && this.canEdit && [2025,2026].includes(year)) {
+      const versions = await this.api.get<{reports:{id:string;savedAt:string;preview:{receiptIds:string[]}}[]}>('/tax/flat-rate/'+year);
+      for (const report of versions.reports) {
+        for (const id of report.preview.receiptIds)
+          this.versions.set(id,[...(this.versions.get(id) ?? []),report]);
+      }
+    }
+    this.data.set({...data});
+    if (this.focusId) afterNextRender({ write: () => document.getElementById('kpr-'+this.focusId)?.scrollIntoView() }, {injector:this.injector});
   }
 }

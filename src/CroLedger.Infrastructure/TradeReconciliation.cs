@@ -18,7 +18,7 @@ public sealed partial class TradeClosing
     private static Guid ReviewKey(string key) =>
         new(Convert.FromHexString(Fingerprint(key)[..32]));
 
-    private async Task<BankLine[]> PendingPdf(string oib, DateOnly start, DateOnly until, CancellationToken ct)
+    internal static async Task<BankLine[]> PendingPdf(CroLedgerDb db, string oib, DateOnly start, DateOnly until, CancellationToken ct)
     {
         var entries = await (from e in db.StatementEntries.AsNoTracking()
                              join a in db.Statements on e.ArchiveId equals a.Id

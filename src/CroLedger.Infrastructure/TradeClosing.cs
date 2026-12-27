@@ -53,13 +53,8 @@ public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory direc
     private static RuleViolation Invalid() => new("reviewInvalid");
     private static RuleViolation Stale() => new("reviewStale", 409);
 
-    private async Task<ClosingSources> Sources(int year, CancellationToken ct)
+    internal static async Task<BankLine[]> BankSources(CroLedgerDb db, string oib, DateOnly from, DateOnly until, CancellationToken ct)
     {
-        if (year != 2026) throw new RuleViolation("flatRateYear");
-        var taxpayer = await directory.RequireObrtProfile(ct);
-        var book = await receipts.Kpr(year, ct);
-        var from = new DateOnly(year, 1, 1);
-        var until = from.AddYears(1);
         var transactions = await db.RevolutTransactions.AsNoTracking()
             .Where(t => t.ReceivedOn >= from && t.ReceivedOn < until)
             .OrderBy(t => t.ReceivedOn).ThenBy(t => t.Id)
@@ -71,7 +66,18 @@ public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory direc
                 db.CurrentDecisions.Where(d => d.BankId == t.TransactionId && d.Currency == "GBP")
                     .Select(d => (Guid?)d.Id).FirstOrDefault())).ToArrayAsync(ct);
         await db.AttachBankShares(transactions, ct);
-        var pending = await PendingPdf(taxpayer.Oib, from, until, ct);
+        var pending = await PendingPdf(db, oib, from, until, ct);
+        return [.. transactions, .. pending];
+    }
+
+    private async Task<ClosingSources> Sources(int year, CancellationToken ct)
+    {
+        if (year != 2026) throw new RuleViolation("flatRateYear");
+        var taxpayer = await directory.RequireObrtProfile(ct);
+        var book = await receipts.Kpr(year, ct);
+        var from = new DateOnly(year, 1, 1);
+        var until = from.AddYears(1);
+        var bank = await BankSources(db, taxpayer.Oib, from, until, ct);
         var history = await Imported(taxpayer.Oib, book, until, ct);
         var invoices = await db.Invoices.AsNoTracking()
             .Where(i => i.IssueDate < until && (i.IssueDate >= from ||
@@ -93,7 +99,7 @@ public sealed partial class TradeClosing(CroLedgerDb db, BusinessDirectory direc
                     new AdjustmentRow(a.Id, a.Kind, a.Date, a.Amount, a.Document, a.Evidence, a.CreditId, null)).ToArray() };
         }
         return new(taxpayer.Oib, book, await reports.GetYear(year, ct), await advances.GetYear(year, ct),
-            await payments.GetAnnual(year, ct), invoices, [.. transactions, .. pending], await contributions.GetYear(year, ct),
+            await payments.GetAnnual(year, ct), invoices, bank, await contributions.GetYear(year, ct),
             await electronic.ForYear(year, ct), await sales.List(year, ct), await TurnoverMonitor.Latest(db, year, ct), history);
     }
 

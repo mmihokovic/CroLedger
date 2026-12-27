@@ -22,6 +22,7 @@ const routes: Routes = [
   { path: 'taxes/settlement', loadComponent: () => import('./app/posd-settlement').then(m => m.PosdSettlementPage) },
   { path: 'taxes/advances', loadComponent: () => import('./app/flat-rate-advances').then(m => m.FlatRateAdvancesPage) },
   { path: 'taxes/contributions', loadComponent: () => import('./app/flat-rate-contributions').then(m => m.FlatRateContributionsPage) },
+  { path: 'taxes/trace/:year/:id', loadComponent: () => import('./app/posd-trace').then(m => m.PosdTracePage) },
   { path: 'taxes', loadComponent: () => import('./app/flat-rate-tax').then(m => m.FlatRateTaxPage) },
   { path: 'imports/:id/transfer', loadComponent: () => import('./app/transfer').then(m => m.TransferPage) },
   { path: 'imports', loadComponent: () => import('./app/imports').then(m => m.ImportsPage) },

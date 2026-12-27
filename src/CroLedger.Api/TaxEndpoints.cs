@@ -88,6 +88,8 @@ internal static class TaxEndpoints
             reports.Preview(year, input, ct));
         tax.MapPost("/reports", (int year, SavePosd input, FlatRateTaxReports reports, HttpContext http, CancellationToken ct) =>
             reports.Save(year, input, http.User.Identity!.Name!, ct));
+        tax.MapGet("/reports/{id:guid}/trace", (int year, Guid id, FlatRateTaxReports reports, CancellationToken ct) =>
+            reports.Trace(year, id, ct));
         tax.MapGet("/reports/{id:guid}/xml", async (int year, Guid id, FlatRateTaxReports reports, CancellationToken ct) =>
         {
             var file = await reports.Download(year, id, acknowledgement: false, ct);
