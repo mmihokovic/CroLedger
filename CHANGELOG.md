@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Verify the original PO-SD XML, filing attachment and receipt identity after a PostgreSQL restore (#40).
+
 - Verify both unpaid and partially collected GBP invoices against the exported opening balances (#78).
 
 - Open the monthly tax review from the dashboard, inspect payments and check statement date coverage (#91).
