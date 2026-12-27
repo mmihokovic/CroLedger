@@ -14,6 +14,8 @@ module.exports = async function firstInvoice(page, get) {
   sample.openingBalances = [{account:'SYN-GBP', date:today, currency:'GBP', amount:'5000', sourceFile:'history.xlsx'}];
   const previous = { ...sample.invoices[0], issueDate: yesterday, sourceFile: 'history.xlsx' };
   sample.invoices = [21, 22].map(n => ({ ...previous, number: n + '-1-1', sourceLocation: 'Invoices!A' + n }));
+  const settlementYear = today > year+'-01-08' ? Number(year) : Number(year)-1;
+  sample.invoices.push({...previous,number:'DEC-40',issueDate:(settlementYear-1)+'-12-22',sourceLocation:'December!A40'});
   await page.goto('/imports');
   await page.locator('input[type=file]').setInputFiles({
     name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sample))
@@ -25,8 +27,14 @@ module.exports = async function firstInvoice(page, get) {
   await page.getByRole('link', { name: 'Transfer to register' }).first().click();
   await page.getByRole('heading', { name: 'Original documents' }).waitFor();
   const missing = page.getByLabel('Why is the original missing?');
-  assert.equal(await missing.count(), 3);
+  assert.equal(await missing.count(), 4);
   for (const field of await missing.all()) await field.fill('Generated test row without a real document');
+  const december = page.locator('article').filter({hasText:'DEC-40'});
+  await december.getByRole('button',{name:'Add prior settlement'}).click();
+  await december.locator('input[type=date]').fill(settlementYear+'-01-08');
+  await december.locator('input[inputmode=decimal]').fill('3999');
+  await december.locator('.form-grid input[maxlength="500"]').fill('Synthetic January statement');
+  await december.getByText('1.00 GBP',{exact:true}).waitFor();
   // On 1 January the previous day belongs to a different numbering year.
   const sameYear = yesterday.startsWith(year);
   if (sameYear) await page.getByLabel('Numbering continuity', { exact: true }).selectOption({ label: '22 → 23-1-1' });
@@ -36,6 +44,7 @@ module.exports = async function firstInvoice(page, get) {
   await button('Apply transfer').click();
   await page.getByText('Transfer applied', { exact: true }).waitFor();
   assert.deepEqual(await kpr(), before);
+  await december.getByText('1.00 GBP',{exact:true}).waitFor();
   const coverage = await get('receipts/revolut/coverage?account=SYN-GBP&currency=GBP');
   assert.equal(coverage.openingCount, 1);
   assert.equal(Number(coverage.check.opening), 5000);

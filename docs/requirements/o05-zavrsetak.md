@@ -75,9 +75,9 @@ Provjera na sintetskim podacima u [BankSplitTests](../../tests/CroLedger.Integra
 
 ### O05.14 Završna provjera postojećeg poslovanja
 
-[Rezultati i neovisni izračuni](../release-0.10.md) · Prosinac i siječanj s razlikom od 1 GBP provjereni su kroz API. Za završetak te stavke ponoviti isti primjer kroz sučelje. KPI ostaje u O07.
+[Rezultati i neovisni izračuni](../release-0.10.md) · Prosinac i siječanj s razlikom od 1 GBP provjereni su kroz sučelje i API. KPI ostaje u O07.
 
-- [ ] U praznoj demo instalaciji kroz hrvatsko i englesko sučelje prenijeti sintetske račune i početna stanja, učitati zasebne i kombinirane višegodišnje izvode, pregledati prijedloge i potvrditi knjiženja. Uključiti račun iz prosinca plaćen u siječnju, neplaćen račun, uplatu drugog platitelja, razliku od 1 GBP, prijenos, naknadu i povrat.
+- [x] U praznoj demo instalaciji kroz hrvatsko i englesko sučelje prenijeti sintetske račune i početna stanja, učitati zasebne i kombinirane višegodišnje izvode, pregledati prijedloge i potvrditi knjiženja. Uključiti račun iz prosinca plaćen u siječnju, neplaćen račun, uplatu drugog platitelja, razliku od 1 GBP, prijenos, naknadu i povrat.
 - [x] Usporediti stvarni rezultat s unaprijed pripremljenom neovisnom tablicom očekivanih salda, otvorenih iznosa i KPR-a. Za podržanu 2026. usporediti PO-SD i identitete primitaka prije i poslije storna i zamjene istim iznosom. Ponoviti uvoz bez novih knjiženja.
 - [x] Provjeriti prijelaz između režima, zaključanu godinu, istodobnu potvrdu, nedostajuće dokaze te povrat iz sigurnosne kopije. Nakon O07 ponoviti provjeru za KPI i rezultat evidentirati uz O07.
 - [x] Pokrenuti jedinične i PostgreSQL integracijske testove, provjeru EF modela, Angular build i lint te provjeru kroz preglednik. Ažurirati knjigu značajki, kontrolni popis, rezultate provjere i changelog. Posebno navesti sve neprovjerene vanjske korake.

@@ -6,6 +6,7 @@ using System.Xml.Linq;
 using CroLedger.Application;
 using CroLedger.Domain;
 using CroLedger.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -153,6 +154,9 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal("TEST-PO-SD", report.GetProperty("filing").GetProperty("reference").GetString());
             Assert.False(report.GetProperty("kprChanged").GetBoolean());
 
+            using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
+            using var deniedTrace = await anonymous.GetAsync(tracePath, ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, deniedTrace.StatusCode);
             // Exercise a backup restore into an isolated database, then change only the receipt identity.
             var restored = new NpgsqlConnectionStringBuilder(connection);
             var user = restored.Username!;
@@ -163,8 +167,16 @@ public sealed partial class FlatRateTaxReportTests
             var recovery = await postgres.ExecAsync(
                 ["pg_restore", "-e", "-U", user, "-d", "rehearsal", "/tmp/posd.dump"], ct);
             Assert.Equal(0, recovery.ExitCode);
-            await using (var copy = new DemoApi(restored.ConnectionString, statePath, clock))
+            const string purpose = "CroLedger synthetic recovery probe";
+            var probe = app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(purpose).Protect("test");
+            var recoveredState = Directory.CreateDirectory(Path.Combine(statePath, "recovered")).FullName;
+            var recoveredKeys = Directory.CreateDirectory(Path.Combine(recoveredState, "keys")).FullName;
+            foreach (var key in Directory.GetFiles(Path.Combine(statePath, "keys"), "*.xml"))
+                File.Copy(key, Path.Combine(recoveredKeys, Path.GetFileName(key)));
+            await using (var copy = new DemoApi(restored.ConnectionString, recoveredState, clock))
             {
+                var protector = copy.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(purpose);
+                Assert.Equal("test", protector.Unprotect(probe));
                 using var client = copy.CreateClient(new() { AllowAutoRedirect = false });
                 using var auth = await Post(client, "/api/session/login", new { password }, ct);
                 auth.EnsureSuccessStatusCode();
