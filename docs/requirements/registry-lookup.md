@@ -1,5 +1,13 @@
 # UAT-003 · Podaci iz registara
 
+## UAT-005 · Prvo postavljanje obrta (#109)
+
+U polje **OIB vlasnika obrta** unesite 11 znamenki. Nakon provjere kontrolne znamenke CroLedger automatski traži vlasnika u lokalnim izvacima. Jedan pogodak popunjava prazna polja naziva i adrese. Za više obrta odaberite MBO. Provjerite prikazano stanje, djelatnost i datum početka ako ih izvadak sadrži. Ti podaci služe za pregled. Spremanje profila i potvrda poreznih i bankovnih podataka ostaju zasebni.
+
+Administrator može unaprijed staviti do šest izvadaka (PDF s tekstom ili UTF-8 TXT, zajedno do 1 MB) u privatnu podmapu `trade-register` unutar `CroLedger:StatePath` na poslužitelju. Jedan aktualni izvadak po obrtu. Pristup ograničite na administratora i CroLedger. Nakon postavljanja uklonite kopije. Pretraga je dostupna samo prijavljenom administratoru prije prvog spremanja profila. Učitavanje kroz obrazac ne stvara tu mapu.
+
+[Otvoreni podaci](https://data.gov.hr/ckan/dataset/obrtni-registar) upućuju na HTML pretraživač. Izravan dohvat po OIB-u ostaje otvoren do potvrde dopuštenog sučelja. Bez lokalnih izvadaka upotrijebite postupak u nastavku.
+
 ## Obrt
 
 U Postavkama upišite OIB vlasnika i otvorite **Dohvat po OIB-u**. Na [Portalu Obrtnog registra](https://portor.gov.hr/index.php/pretrazivanje-obrta/) besplatno preuzmite izvadak. Učitajte do šest zasebnih tekstualnih PDF-ova ukupne veličine do 1 MB ili zalijepite tekst jednog izvatka. Potreban je prepoznatljiv naslov, MBO, naziv i OIB u dijelu o vlasniku ili ortacima. Za više obrta odaberite odgovarajući MBO. PDF se obrađuje u pozadini na vašem CroLedger poslužitelju, bez trajne pohrane i bez slanja registru.

@@ -11,6 +11,12 @@ internal static class BusinessEndpoints
     public static void MapBusiness(this WebApplication app)
     {
         var api = app.MapGroup("/api").RequireAuthorization();
+        api.MapPost("/registry/owner", async (OwnerRequest input, RegistryLookup registry,
+            BusinessDirectory directory, CancellationToken ct) =>
+        {
+            if (await directory.GetTaxpayer(ct) is not null) return Results.Conflict();
+            return Results.Ok(new { entries = await registry.Owner(input.Oib, ct) });
+        }).RequireAuthorization(SessionEndpoints.AdministratorPolicy).RequireRateLimiting("registry");
         api.MapPost("/registry/preview", async (RegistryRequest input, RegistryLookup registry,
             BusinessDirectory directory, CancellationToken ct) =>
         {

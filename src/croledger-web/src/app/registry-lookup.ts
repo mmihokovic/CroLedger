@@ -4,7 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { Api, ApiError } from './api';
 import { Locale } from './locale';
 
-interface Entry {
+export interface Entry {
   number:string; name:string; street:string; postal:string; place:string;
   status:string; activity:string; started:string;
 }

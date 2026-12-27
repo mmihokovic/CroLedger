@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#109** First setup checks the owner OIB and searches administrator-provided local extracts. Direct registry access remains unverified. No schema change.
+
 **#113** [Local setup import](requirements/setup-import.md) was exercised on an isolated HTTPS installation. Paste, cancel, file input, missing email, correction, explicit confirmation and a bank-only update passed. Existing production data was not used. No database migration.
 
 **#114** CLIF import accepts line and document discounts. The unit test rounds 10% of 20.05 to 2.01, checks the remaining 18.04, deducts 1.04 and adds 2 in tax to reach 19. No changes to issuing or ledger posting.

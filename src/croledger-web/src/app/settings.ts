@@ -6,6 +6,8 @@ import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Ta
 import { Locale } from './locale';
 import { RegistryLookup } from './registry-lookup';
 
+import { OwnerLookup, validOwner } from './owner-lookup';
+
 interface NumberPreview {
   year: number; series: string; previous: string | null; next: string | null; taken: boolean;
 }
@@ -45,11 +47,41 @@ interface NumberPreview {
                 <option value="obrt">{{ locale.t('obrt') }}</option><option value="jdoo">{{ locale.t('jdoo') }}</option>
               </select>
             </label>
+            <label>{{ locale.t(taxpayer.form === 'obrt' ? 'ownerOib' : 'oib') }}
+              <input name="oib" required maxlength="11" inputmode="numeric" pattern="[0-9]{11}"
+                [ngModel]="taxpayer.oib" (ngModelChange)="changeOib(taxpayer,$event)">
+              @if (taxpayer.form === 'obrt' && taxpayer.oib.length === 11 && !validOwner(taxpayer.oib)) {
+                <small class="error" role="alert">{{ locale.t('ownerInvalid') }}</small>
+              }
+            </label>
+            @if (owner.status(); as status) {
+              <section class="wide" aria-live="polite">
+                <p>{{ locale.t(status) }}</p>
+                @if (status === 'ownerMissing' || status === 'ownerUnavailable') {
+                  <button type="button" mat-button (click)="owner.start(taxpayer)">{{ locale.t('ownerRetry') }}</button>
+                  <a href="https://portor.gov.hr/index.php/pretrazivanje-obrta/" target="_blank" rel="noopener noreferrer">{{ locale.t('regTrade') }}</a>
+                }
+                @if (owner.entries().length > 1) {
+                  <p>{{ locale.t('regChoose') }}</p>
+                  @for (item of owner.entries(); track $index) {
+                    <button mat-button type="button" (click)="owner.choose(taxpayer,item)">MBO {{ item.number }} · {{ item.name }} · {{ item.place }} · {{ item.status }}</button>
+                  }
+                }
+                @if (owner.selected(); as e) {
+                  <strong>MBO {{ e.number }} · {{ e.name }} · {{ owner.address(e) }}</strong>
+                  @if (e.status) { <p>{{ locale.t('status') }} · {{ e.status }}</p> }
+                  @if (e.activity) { <p>{{ locale.t('regActivity') }} · {{ e.activity }}</p> }
+                  @if (e.started) { <p>{{ locale.t('regDate') }} · {{ e.started }}</p> }
+                  @if (taxpayer.name !== e.name || (owner.address(e) && taxpayer.address !== owner.address(e))) {
+                    <button mat-button type="button" (click)="owner.choose(taxpayer,e,true)">{{ locale.t('regUse') }}</button>
+                  }
+                }
+              </section>
+            }
             <label>{{ locale.t('name') }}<input name="name" required maxlength="150" [(ngModel)]="taxpayer.name"></label>
-            <label>{{ locale.t('oib') }}<input name="oib" required maxlength="11" pattern="[0-9]{11}" [(ngModel)]="taxpayer.oib"></label>
             @if (taxpayer.form === 'obrt' && !api.session()?.isDemo && api.session()?.isAdmin) {
               <app-registry-lookup class="wide" [owner]="true" [oib]="taxpayer.oib" [currentName]="taxpayer.name"
-                [currentAddress]="taxpayer.address" (applyEntry)="taxpayer.name=$event.name;taxpayer.address=$event.address" />
+                [currentAddress]="taxpayer.address" (applyEntry)="owner.reset();taxpayer.name=$event.name;taxpayer.address=$event.address" />
             }
             <label>{{ locale.t('supplierVatIdentifier') }}
               <input name="vatIdentifier" maxlength="32" [(ngModel)]="taxpayer.vatIdentifier">
@@ -133,7 +165,7 @@ interface NumberPreview {
               <label>{{ locale.t('paidCapital') }}<input name="paidCapital" required inputmode="decimal" [(ngModel)]="company.paidCapital"></label>
             }
             @if (api.session()?.isAdmin && !api.session()?.isDemo) {
-              <div class="actions wide"><button mat-flat-button type="submit" [disabled]="profile.invalid || state.busy()">{{ locale.t('save') }}</button></div>
+              <div class="actions wide"><button mat-flat-button type="submit" [disabled]="profile.invalid || invalidOwner(taxpayer) || state.busy()">{{ locale.t('save') }}</button></div>
             }
           </fieldset>
         </form>
@@ -247,8 +279,25 @@ export class SettingsPage {
     });
   }
 
+  readonly owner = new OwnerLookup();
+  readonly validOwner = validOwner;
+  invalidOwner(t:Taxpayer) {
+    return t.form === 'obrt' && (!validOwner(t.oib) || this.owner.status() === 'ownerLoading');
+  }
+
+  changeOib(t:Taxpayer, value:string) {
+    if (value === t.oib) return;
+    t.oib = value;
+    this.lookup(t);
+  }
+
+  private lookup(t:Taxpayer) {
+    if (this.firstSetup() && this.savedSeries === undefined && this.api.session()?.isAdmin) this.owner.start(t);
+  }
+
   selectForm(taxpayer: Taxpayer, form: TaxpayerForm): void {
     taxpayer.form = form;
+    this.lookup(taxpayer);
     this.preview(taxpayer);
     taxpayer.company = form === 'jdoo' ? taxpayer.company ?? {
       registeredSeat: '', registryCourt: '', registryNumber: '', directors: '', bankName: '', bankSeat: '',
@@ -257,6 +306,7 @@ export class SettingsPage {
   }
 
   save(details: Taxpayer): Promise<void> {
+    if (this.invalidOwner(details)) return Promise.resolve();
     return this.state.run(async () => {
       this.saved.set(false);
       const company = details.company;
@@ -265,6 +315,7 @@ export class SettingsPage {
         company: company && { ...company, shareCapital: decimalInput(company.shareCapital), paidCapital: decimalInput(company.paidCapital) },
       });
       if (updated.gbpBank) this.gbpBank = { ...updated.gbpBank };
+      this.owner.reset();
       this.details.set(updated);
       this.remember(updated);
       await this.api.refreshSession();

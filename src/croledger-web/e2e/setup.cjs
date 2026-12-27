@@ -14,6 +14,9 @@ async function run() {
     let complete = false;
     let continued = false;
     const writes = [];
+    let searches = 0, pending;
+    const one = {name:'Auto',number:'12345678',street:'Street',postal:'10000',place:'Zagreb',status:'Active',activity:'62.10',started:'2026'};
+    const two = {...one,name:'Other',number:'12345679'};
     await page.route('**/*', route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -34,6 +37,15 @@ async function run() {
         return route.fulfill({ json:{account:'MAIN',currency:'GBP',windows:[
           {from:'2026-03-01',to:'2026-03-14'}, {from:complete?'2026-03-15':'2026-03-16',to:'2026-03-31'}
         ]} });
+      }
+      if (path === '/api/registry/owner') {
+        assert.equal(request.method(),'POST');
+        assert.equal(url.search,'');
+        searches++;
+        if (searches === 1) { pending = route; return; }
+        if (searches === 2) return route.fulfill({json:{entries:[]}});
+        if (searches === 3) return route.fulfill({status:503,json:{code:'ownerUnavailable'}});
+        return route.fulfill({json:{entries:searches === 5 ? [one,two] : [one]}});
       }
       if (path === '/api/registry/preview') {
         assert.equal(request.method(), 'POST');
@@ -83,6 +95,33 @@ async function run() {
     await expect(page.getByText('2026-INV-000001')).toBeVisible();
     await field('firstNumber').fill('24');
     await expect(page.getByText('2026-INV-000024')).toBeVisible();
+    const owner = page.getByLabel('OIB vlasnika obrta');
+    await owner.fill('00000000011');
+    await expect(page.getByText(/zadnju kontrolnu/)).toBeVisible();
+    await page.waitForTimeout(500);
+    assert.equal(searches,0);
+    await owner.fill('00000000010');
+    await expect.poll(() => searches).toBe(1);
+    await owner.fill('11000000004');
+    await expect(page.getByText(/U lokalnim izvacima/)).toBeVisible();
+    await pending.fulfill({json:{entries:[one]}});
+    await page.waitForTimeout(150);
+    await expect(field('name')).toHaveValue('');
+    const retry = page.getByText('Pokušaj ponovno',{exact:true});
+    await retry.click();
+    await expect(page.getByText(/Lokalni izvaci nisu/)).toBeVisible();
+    await retry.click();
+    await expect(field('name')).toHaveValue('Auto');
+    await expect(field('address')).toHaveValue('Street, 10000 Zagreb');
+    await owner.fill('00000000010');
+    await expect(field('name')).toHaveValue('');
+    await page.getByRole('button',{name:/MBO 12345679/}).click();
+    await expect(field('name')).toHaveValue('Other');
+    await field('name').fill('Edited');
+    await owner.fill('000');
+    await expect(field('address')).toHaveValue('');
+    await expect(field('name')).toHaveValue('Edited');
+    assert.equal(searches,5);
     await fill({name: 'Test', address: 'Test', email: 'test@example.invalid', oib: '00000000000'});
     await field('oib').fill('00000000010');
     const registry = page.locator('app-registry-lookup');
