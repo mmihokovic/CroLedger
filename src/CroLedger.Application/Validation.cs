@@ -35,9 +35,10 @@ public static class Validation
             throw new RuleViolation("supplierVatId");
         if (input.Form == TaxpayerForm.Jdoo || gbpBank is null || iban.Length > 0 || bic.Length > 0)
         {
-            if (!ValidCroatianIban(iban))
+            var domestic = input.Form == TaxpayerForm.Jdoo || iban.StartsWith("HR", StringComparison.Ordinal);
+            if (domestic ? !ValidCroatianIban(iban) : !ValidInternationalIban(iban))
                 throw new RuleViolation("iban");
-            if (!ValidBic(bic) || bic[4..6] != "HR")
+            if (!ValidBic(bic) || (domestic && bic[4..6] != "HR"))
                 throw new RuleViolation("bic");
         }
         if (!MailAddress.TryCreate(email, out var address) || address.Address != email)
@@ -217,7 +218,7 @@ public static class Validation
         iban.Length == 21 && iban.StartsWith("HR", StringComparison.Ordinal) && iban[2..].All(char.IsAsciiDigit) &&
         HasIbanChecksum(iban);
 
-    private static bool ValidInternationalIban(string iban)
+    public static bool ValidInternationalIban(string iban)
     {
         if (iban.Length is < 15 or > 34 || !iban[..2].All(IsUpper) || !iban[2..4].All(char.IsAsciiDigit) ||
             !iban[4..].All(IsAlphanumeric))
@@ -240,7 +241,7 @@ public static class Validation
         return remainder == 1;
     }
 
-    private static bool ValidBic(string bic) =>
+    public static bool ValidBic(string bic) =>
         bic.Length is 8 or 11 && bic[..6].All(IsUpper) && bic[6..].All(IsAlphanumeric);
 
     private static string WithoutSpaces(string value) => value.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();

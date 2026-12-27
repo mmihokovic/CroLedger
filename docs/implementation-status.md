@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#113** [Local setup import](requirements/setup-import.md) was exercised on an isolated HTTPS installation. Paste, cancel, file input, missing email, correction, explicit confirmation and a bank-only update passed. Existing production data was not used. No database migration.
+
 **#114** CLIF import accepts line and document discounts. The unit test rounds 10% of 20.05 to 2.01, checks the remaining 18.04, deducts 1.04 and adds 2 in tax to reach 19. No changes to issuing or ledger posting.
 
 **#40** [Migration and recovery evidence](release-0.10.md) includes the bank, transfer and PO-SD expectations, a disposable database comparison and outstanding manual acceptance cases.

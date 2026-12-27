@@ -1,0 +1,91 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using CroLedger.Application;
+using CroLedger.Domain;
+using CroLedger.Infrastructure;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.PostgreSql;
+using Xunit;
+
+namespace CroLedger.IntegrationTests;
+
+public sealed partial class FlatRateTaxReportTests
+{
+    [Fact]
+    public async Task SetupJsonRequiresFreshReviewAndPersistsOneProfile()
+    {
+        const string path = "/api/setup-import";
+        var ct = TestContext.Current.CancellationToken;
+        await using var postgres = new PostgreSqlBuilder("postgres:18.7-bookworm").Build();
+        await postgres.StartAsync(ct);
+        var statePath = Directory.CreateTempSubdirectory("setup-import-").FullName;
+        try
+        {
+            var clock = new TestClock(new(2026, 12, 12, 11, 0, 0, TimeSpan.Zero));
+            await using var app = new DemoApi(postgres.GetConnectionString(), statePath, clock, "Local");
+            using var http = app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+            using var denied = await Post(http,path + "/preview",new { json="{}" },ct);
+            Assert.Equal(HttpStatusCode.Unauthorized,denied.StatusCode);
+            var password = Guid.NewGuid().ToString();
+            await using (var scope = app.Services.CreateAsyncScope())
+                await scope.ServiceProvider.GetRequiredService<BusinessDirectory>().SetInitialAdminHash(
+                    new PasswordHasher<string>().HashPassword("admin",password),ct);
+            using var login = await Post(http,"/api/session/login",new { password },ct);
+            login.EnsureSuccessStatusCode();
+            var json = Encoding.UTF8.GetString(await http.GetByteArrayAsync(path+"/example",ct));
+            Task<JsonElement> Preview(string content) => PostForJson(http,path+"/preview",new { json=content },ct);
+            Task<JsonElement> Apply(string content,JsonElement result) => PostForJson(http,path+"/apply",
+                new { json=content,review=result.GetProperty("review").GetString(),confirmed=true },ct);
+            var incomplete = await Preview(json.Replace("Example Studio",""));
+            Assert.NotEmpty(incomplete.GetProperty("errors").EnumerateArray());
+            var preview = await Preview(json);
+            Assert.Empty(preview.GetProperty("errors").EnumerateArray());
+            Assert.Equal("null",await http.GetStringAsync("/api/taxpayer",ct));
+            var review = preview.GetProperty("review").GetString();
+            using var cancelled = await Post(http,path+"/apply",new { json,review,confirmed=false },ct);
+            await CheckProblem(cancelled,HttpStatusCode.Conflict,"setupChanged",ct);
+            using var altered = await Post(http,path+"/apply",
+                new { json=json.Replace("Example Studio","Altered Studio"),review,confirmed=true },ct);
+            await CheckProblem(altered,HttpStatusCode.Conflict,"setupChanged",ct);
+            Assert.True((await Apply(json,preview)).GetProperty("applied").GetBoolean());
+            await Apply(json,await Preview(json));
+            await using var issuing = app.Services.CreateAsyncScope();
+            var directory = issuing.ServiceProvider.GetRequiredService<BusinessDirectory>();
+            var invoices = issuing.ServiceProvider.GetRequiredService<InvoicingService>();
+            var customer = await directory.SaveCustomer(null,new("Fictitious London Ltd","Example House, London","GB","GB",
+                CustomerKind.Business,"SYNTHETIC",null,"GBP","en",30),ct);
+            var date = new DateOnly(2026,12,12);
+            var draft = await invoices.Create(new(customer.Id,"GBP","en",date,30,CroatianVatScope.OutsideScope,"GB",
+                "Synthetic B2B classification",[new("Services","hour",1m,600m,0m)],true,
+                CrossBorderVatTreatment.NonEuReverseCharge,new(1.175m,date,"Synthetic rate"),GbpPaymentRoute:GbpPaymentRoute.Local),ct);
+            Assert.Equal("2026-INV-000001",draft.ProposedNumber);
+            var issued = await invoices.Issue(draft.Summary.Id,new(draft.Version,draft.ProposedNumber),"admin",ct);
+            var pdf = await invoices.GetPdf(issued.Summary.Id,ct);
+            var update = JsonNode.Parse(json)!.AsObject();
+            update["scope"]="banks";
+            update["business"]=new JsonObject { ["oib"]="11000000004" };
+            update.Remove("tax");
+            update.Remove("sources");
+            update["accounts"]![0]!["accountNumber"]="00005678";
+            var bank = update.ToJsonString();
+            var before = await Preview(bank);
+            await Apply(bank,before);
+            using var stale = await Post(http,path+"/apply",
+                new { json=bank,review=before.GetProperty("review").GetString(),confirmed=true },ct);
+            await CheckProblem(stale,HttpStatusCode.Conflict,"setupChanged",ct);
+            await Apply(bank,await Preview(bank));
+            Assert.Single((await http.GetFromJsonAsync<JsonElement>("/api/tax/profile",ct)).EnumerateArray());
+            Assert.Equal(pdf.Content,(await invoices.GetPdf(issued.Summary.Id,ct)).Content);
+            var saved = await http.GetFromJsonAsync<JsonElement>("/api/taxpayer",ct);
+            Assert.Equal("00005678",saved.GetProperty("gbpBank").GetProperty("accountNumber").GetString());
+            Assert.Equal("Example Studio",saved.GetProperty("name").GetString());
+            Assert.Empty((await http.GetFromJsonAsync<JsonElement>("/api/receipts/2026/kpr",ct)).GetProperty("entries").EnumerateArray());
+            Assert.Empty((await http.GetFromJsonAsync<JsonElement>("/api/tax/flat-rate/2026",ct)).GetProperty("reports").EnumerateArray());
+        }
+        finally { Directory.Delete(statePath,recursive:true); }
+    }
+}

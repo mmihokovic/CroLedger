@@ -18,6 +18,10 @@ import { PaymentTable } from './payment-table';
           </li>
           <li [attr.aria-current]="current === 2 ? 'step' : null">{{ locale.t('setupTax') }}</li>
         </ol>
+        @if (current === 1) {
+          <a mat-stroked-button routerLink="/setup-import">{{ locale.t('setupAI') }}</a>
+          <span>{{ locale.t('setupManual') }}</span>
+        }
         <a mat-flat-button [routerLink]="current === 1 ? '/settings' : '/taxes/profile'">
           {{ locale.t(current === 1 ? 'setupFirst' : 'setupSecond') }}
         </a>

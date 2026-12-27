@@ -16,7 +16,7 @@ public static class ClifSchema
     private static readonly JsonElement Root = JsonSerializer.Deserialize<JsonElement>(Schema);
     private static readonly Dictionary<string, Regex> Patterns = CompilePatterns(Root);
 
-    private static byte[] Resource(string name)
+    internal static byte[] Resource(string name)
     {
         using var stream = typeof(ClifSchema).Assembly.GetManifestResourceStream(name)!;
         using var output = new MemoryStream();

@@ -1,5 +1,7 @@
 # CroLedger implementation roadmap
 
+[UAT-009](requirements/setup-import.md) adds reviewed JSON onboarding and bank updates alongside manual setup. Live registry requests remain a separate task.
+
 [Historical discounts](requirements/clif.md) cover issued documents during migration. The separate setup workflow is tracked in [#113](https://github.com/mmihokovic/CroLedger/issues/113).
 
 Planning baseline 6 December 2026. CroLedger Community and CroLedger Cloud share the same open-source accounting application. The [implementation status](implementation-status.md) records completed work and verification. The stages below describe the remaining delivery gates. [Cloud requirements](requirements/cloud.md) · [Accounting requirements](compliance/requirements.md)

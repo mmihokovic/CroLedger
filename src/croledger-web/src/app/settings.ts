@@ -21,6 +21,9 @@ interface NumberPreview {
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {
+      @if (taxpayer.form==='obrt' && api.session()?.isAdmin && !api.session()?.isDemo) {
+        <a mat-stroked-button routerLink="/setup-import">{{ locale.t(firstSetup() ? 'setupAI' : 'setupBankAI') }}</a>
+      }
       @if (firstSetup() && taxpayer.form === 'obrt' && api.session()?.isAdmin) {
         <section class="panel">
           @if (saved()) {
@@ -62,7 +65,7 @@ interface NumberPreview {
             </label>
             <label>{{ locale.t('email') }}<input type="email" name="email" required email maxlength="150" [(ngModel)]="taxpayer.email"></label>
             <label>{{ locale.t('iban') }}
-              <input name="iban" [required]="taxpayer.form === 'jdoo' || !!taxpayer.bic" maxlength="26" [(ngModel)]="taxpayer.iban">
+              <input name="iban" [required]="taxpayer.form === 'jdoo' || !!taxpayer.bic" maxlength="42" [(ngModel)]="taxpayer.iban">
             </label>
             <label>{{ locale.t('bic') }}
               <input name="bic" [required]="taxpayer.form === 'jdoo' || !!taxpayer.iban" maxlength="13" [(ngModel)]="taxpayer.bic">

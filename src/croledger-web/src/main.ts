@@ -26,6 +26,7 @@ const routes: Routes = [
   { path: 'taxes', loadComponent: () => import('./app/flat-rate-tax').then(m => m.FlatRateTaxPage) },
   { path: 'imports/:id/transfer', loadComponent: () => import('./app/transfer').then(m => m.TransferPage) },
   { path: 'imports', loadComponent: () => import('./app/imports').then(m => m.ImportsPage) },
+  { path: 'setup-import', loadComponent: () => import('./app/setup-import').then(m => m.SetupImportPage) },
   { path: 'settings', loadComponent: () => import('./app/settings').then(m => m.SettingsPage) },
   {
     path: 'company', loadComponent: () => import('./app/company-shell').then(m => m.CompanyShell), children: [

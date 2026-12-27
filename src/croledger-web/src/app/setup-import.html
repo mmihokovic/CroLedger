@@ -1,0 +1,90 @@
+<div class="page-head">
+  <h1>{{ hr() ? 'Postavi uz AI (JSON)' : 'Set up with AI (JSON)' }}</h1>
+  <a routerLink="/settings">{{ locale.t('settings') }}</a>
+</div>
+<section class="panel">
+  @if (state.error(); as error) { <p class="error" role="alert">{{ locale.error(error) }}</p> }
+  @if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @if (result(); as view) {
+    @if (view.applied) {
+      <p class="success" role="status">{{ locale.t('saved') }}</p>
+      <a routerLink="/dashboard">{{ locale.t('dashboard') }}</a> ·
+      <a routerLink="/settings">{{ locale.t('settings') }}</a> ·
+      <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+    } @else {
+      <h2>{{ hr() ? 'Pregled prije spremanja' : 'Review before saving' }}</h2>
+      @if (view.current) {
+        <p class="notice">{{ hr() ? 'Potvrda zamjenjuje upute za navedene valute. Izostavljene valute ostaju iste.' : 'Confirmation replaces instructions for the currencies in the file. Other currencies are retained.' }}</p>
+        <details><summary>{{ hr() ? 'Postojeće postavke i izvori' : 'Current settings and sources' }}</summary>
+          <pre>{{ show(view.current) }}</pre><pre>{{ show(view.previousSources) }}</pre>
+        </details>
+      }
+      @if (view.errors.length) {
+        <ul class="error" role="alert">
+          @for (e of view.errors; track $index) { <li>{{ e.path }} · {{ locale.error(e.code) }}</li> }
+        </ul>
+      }
+      <p>{{ hr()?'Potvrdi primatelja prema bankovnoj potvrdi. Registracijski broj nije dokaz OIB-a. Za istu valutu odaberi samo jedan glavni račun.':'Check the beneficiary against the bank confirmation. A registration number does not establish an OIB. Choose one primary account per currency.' }}</p>
+      @for (group of groups(); track group.path; let i = $index) {
+        <fieldset [disabled]="state.busy()">
+          <legend>{{ group.path==='tax' ? locale.t('tradeTitle') :
+            group.path==='business' ? locale.t('setupBusiness') : (hr()?'Račun ':'Account ')+(view.data.tax ? i - 1 : i) }}</legend>
+          <div class="form-grid">
+            @for (f of group.fields; track f.key) {
+              <label>
+                {{ hr()?f.field['x-hr']:f.field.title }}
+                @for (issue of view.errors; track $index) {
+                  @if (issue.path===f.path) { <small class="error">{{ locale.error(issue.code) }}</small> }
+                }
+                @if (f.field.enum; as choices) {
+                  <select [attr.data-field]="f.path" [(ngModel)]="group.values[f.key]" (ngModelChange)="edit()">
+                    @for (option of choices; track option) { <option [ngValue]="option">{{ choice(option) }}</option> }
+                  </select>
+                } @else {
+                  <input [attr.data-field]="f.path" maxlength="500" [type]="f.field.format==='date'?'date':'text'"
+                    [(ngModel)]="group.values[f.key]" (ngModelChange)="edit()">
+                }
+                @if (view.data.sources?.[f.path]; as source) { <small>{{ source }}</small> }
+              </label>
+            }
+          </div>
+        </fieldset>
+      }
+      <div class="actions">
+        <button mat-stroked-button type="button" [disabled]="state.busy() || view.data.accounts.length>=12" (click)="addBank()">{{ hr()?'Dodaj račun':'Add account' }}</button>
+        <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="preview()">{{ hr()?'Provjeri izmjene':'Check changes' }}</button>
+        <button mat-button type="button" [disabled]="state.busy()" (click)="backToJson()">{{ hr()?'Uredi JSON':'Edit JSON' }}</button>
+        <button mat-button type="button" [disabled]="state.busy()" (click)="clear()">{{ locale.t('cancel') }}</button>
+      </div>
+      @if (view.review && !dirty()) {
+        @if (view.current) {
+          <h3>{{ hr()?'Nakon potvrde':'After confirmation' }}</h3>
+          <pre>{{ show(view.proposed) }}</pre>
+        }
+        <label class="check">
+          <input type="checkbox" name="confirmSetup" [(ngModel)]="confirmed">
+          {{ view.data.scope==='full' ? (hr()?'Provjerio sam porezni režim, PDV, datume, numeraciju, primatelja i bankovne upute.':'I verified tax regime, VAT, dates, numbering, beneficiary and payment instructions.') :
+            (hr()?'Potvrđujem vlasnika i zamjenu bankovnih uputa za odabrane valute.':'I confirm ownership and replacement of instructions for the selected currencies.') }}
+        </label>
+        <button mat-flat-button type="button" (click)="save()" [disabled]="state.busy() || !confirmed">{{ locale.t('save') }}</button>
+      }
+    }
+  } @else if (schema()) {
+    <p>{{ banks() ? (hr()?'Uvoz samo bankovnih podataka za postojeći obrt.':'Import bank instructions only for the existing trade.') :
+      (hr()?'Pripremi izvadak obrta, porezne podatke i potvrde za svaku valutu.':'Prepare a trade extract, tax information and bank confirmations for each currency.') }}</p>
+    <p class="notice">{{ hr()?'CroLedger ništa ne šalje AI-u. Ti biraš što ćeš podijeliti. Ukloni suvišne osobne podatke, lozinke i kodove.':'CroLedger sends nothing to AI. You choose what to share. Remove unnecessary personal details, passwords and codes.' }}</p>
+    <div class="actions">
+      <a mat-stroked-button href="/api/setup-import/schema">{{ locale.t('clifSchema') }}</a>
+      <a mat-stroked-button [href]="banks()?'/api/setup-import/banks':'/api/setup-import/example'">{{ hr()?'Primjer':'Example' }}</a>
+      <button mat-stroked-button type="button" (click)="copy(guide)">{{ copied()?(hr()?'Kopirano':'Copied'):(hr()?'Kopiraj upute':'Copy instructions') }}</button>
+    </div>
+    <textarea readonly #guide aria-label="AI" [value]="prompt()"></textarea>
+    <label>{{ hr()?'Učitaj datoteku':'Choose file' }}
+      <input #file type="file" accept=".json,application/json" [disabled]="state.busy()" (change)="choose(file.files?.item(0) ?? null); file.value=''">
+    </label>
+    <label>{{ hr()?'Ili zalijepi JSON':'Or paste JSON' }}
+      <textarea name="setupJson" [(ngModel)]="raw" maxlength="65536" [disabled]="state.busy()"></textarea>
+    </label>
+    <button mat-flat-button type="button" [disabled]="state.busy() || !raw.trim()" (click)="preview()">{{ hr()?'Provjeri JSON':'Check JSON' }}</button>
+  }
+</section>
