@@ -41,6 +41,8 @@ public sealed partial class FlatRateTaxReportTests
                 var draft = await service.CreateDemo(false, ct);
                 invoice = draft.Summary.Id;
                 await service.Issue(invoice, new(draft.Version), "admin", ct);
+                var unpaidDraft = await service.CreateDemo(false, ct);
+                await service.Issue(unpaidDraft.Summary.Id, new(unpaidDraft.Version), "admin", ct);
                 clock.Now = before;
             }
             using var denied = await http.GetAsync(path + "/handover", ct);
@@ -69,24 +71,29 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal("2026-11-01", view.GetProperty("cutoff").GetString());
             Assert.Equal(240m, Amount(view, "collected"));
             Assert.Equal(120m, Amount(view, "boundary"));
-            var item = Assert.Single(view.GetProperty("items").EnumerateArray());
+            var items = view.GetProperty("items").EnumerateArray().OrderBy(row => Amount(row, "open")).ToArray();
+            Assert.Equal(2, items.Length);
+            var item = items[0];
+            var unpaid = items[1];
+            Assert.Equal(1200m, Amount(unpaid, "open"));
+            Assert.Equal(0m, Amount(unpaid, "paid"));
             Assert.Equal(1000m, Amount(item, "open"));
             var manual = new { key = "manual-" + Guid.NewGuid(), side = "out", number = "=TEST", partner = "Supplier",
                 issued = "2026-10-20", receivedOn = (string?)"2026-10-24", due = "2026-11-05", currency = "EUR", original = "400", paid = "90",
                 credits = "10", evidence = "Synthetic" };
             var notes = new { office = "", bank = "", pkk = "", assets = "", annual = "", coverage = "",
-                customers = false, suppliers = false, boundary = false, items = new object[] { item, manual } };
+                customers = false, suppliers = false, boundary = false, items = new object[] { item, unpaid, manual } };
             var request = new { id = Guid.NewGuid(), expectedVersion = 0, source = view.GetProperty("source").GetString(),
                 notes, reviewed = false };
             foreach (var date in new[] { "2026-10-19", "2026-11-01", "2026-11-02" })
             {
-                var invalid = notes with { items = [item, manual with { receivedOn = date }] };
+                var invalid = notes with { items = [item, unpaid, manual with { receivedOn = date }] };
                 using var badDate = await Post(http, package, request with { notes = invalid }, ct);
                 await CheckProblem(badDate, HttpStatusCode.BadRequest, "handoverReceived", ct);
             }
             using var incomplete = await Post(http, package, request with { reviewed = true }, ct);
             await CheckProblem(incomplete, HttpStatusCode.BadRequest, "handoverInvalid", ct);
-            using var duplicate = await Post(http, package, request with { notes = notes with { items = [item, manual, manual] } }, ct);
+            using var duplicate = await Post(http, package, request with { notes = notes with { items = [item, unpaid, manual, manual] } }, ct);
             await CheckProblem(duplicate, HttpStatusCode.BadRequest, "handoverInvalid", ct);
             await PostForJson(http, package, request, ct);
             await PostForJson(http, package, request, ct);
@@ -106,6 +113,11 @@ public sealed partial class FlatRateTaxReportTests
                 Assert.Equal(file.GetProperty("sha256").GetString(), Convert.ToHexStringLower(
                     SHA256.HashData(await FileBytes(file.GetProperty("path").GetString()!))));
             Assert.True((await FileBytes("Nacrti/P-PDV.pdf")).AsSpan().StartsWith("%PDF"u8));
+            var customers = Encoding.UTF8.GetString(await FileBytes("TO-KPI/Izdani.csv"));
+            var opening = customers.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Skip(1)
+                .Select(line => decimal.Parse(line.Split(';')[11], System.Globalization.CultureInfo.GetCultureInfo("hr-HR")))
+                .Order().ToArray();
+            Assert.Equal(new decimal[] { 1000, 1200 }, opening);
             var suppliers = Encoding.UTF8.GetString(await FileBytes("TO-KPI/Primljeni.csv"));
             Assert.Contains("'=TEST", suppliers);
             Assert.Contains(";300;", suppliers);
@@ -122,7 +134,7 @@ public sealed partial class FlatRateTaxReportTests
             var updated = await http.GetFromJsonAsync<JsonElement>(package, ct);
             var complete = notes with { office = "Test", bank = "Test", pkk = "Test", assets = "None", annual = "Test",
                 coverage = "Test", customers = true, suppliers = true, boundary = true };
-            var missing = complete with { items = [item, manual with { receivedOn = null }] };
+            var missing = complete with { items = [item, unpaid, manual with { receivedOn = null }] };
             var next = request with { id = Guid.NewGuid(), expectedVersion = 1,
                 source = updated.GetProperty("source").GetString(), notes = missing, reviewed = true };
             using var missingDate = await Post(http, package, next, ct);
@@ -181,7 +193,7 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(120m, Amount(done, "expenseEur"));
             Assert.Equal(240m, Amount(await http.GetFromJsonAsync<JsonElement>("/api/tax/flat-rate/2026", ct), "recordedNonCashEur"));
             var balances = done.GetProperty("balances").EnumerateArray().Select(b => Amount(b, "remaining")).Order().ToArray();
-            Assert.Equal(new decimal[] { 0, 180 }, balances);
+            Assert.Equal(new decimal[] { 0, 180, 1200 }, balances);
             using var over = await Post(http, conversion + "/movements", expense with { id = Guid.NewGuid(),
                 reference = "Bank-2", amount = "181", source = done.GetProperty("source").GetString() }, ct);
             await CheckProblem(over, HttpStatusCode.BadRequest, "conversionInvalid", ct);
