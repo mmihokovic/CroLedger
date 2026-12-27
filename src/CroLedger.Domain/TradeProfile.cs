@@ -30,7 +30,7 @@ public sealed record TradeTimeline(TradePeriod[] Periods, PriorReturn? Prior2026
                 p.Insurance == TradeInsurance.Unconfirmed || !Enum.IsDefined(p.Relief) ||
                 !Enum.IsDefined(p.VatStatus) || p.VatStatus == VatStatus.Unknown ||
                 (p.Regime == TradeRegime.FlatRate && p.VatStatus == VatStatus.Registered) ||
-                (p.State == TradeState.Closed && p.Insurance != TradeInsurance.None) ||
+                (p.State == TradeState.Closed && (p.Insurance != TradeInsurance.None || p.To == DateOnly.MaxValue)) ||
                 (p.VatIdentifier is not null && p.VatIdentifier != "HR" + oib) ||
                 new[] { p.Activities, p.Units, p.Residence, p.Evidence }.Any(s => string.IsNullOrWhiteSpace(s) || s.Length > 500))
                 throw new RuleViolation("tradeInvalid");

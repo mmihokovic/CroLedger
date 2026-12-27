@@ -39,8 +39,8 @@
             "string",
             "null"
           ],
-          "title": "Owner OIB",
-          "x-hr": "OIB vlasnika",
+          "title": "Trade owner OIB",
+          "x-hr": "OIB vlasnika obrta",
           "maxLength": 500
         },
         "address": {
@@ -142,9 +142,21 @@
           ],
           "title": "Payment terms (days)",
           "x-hr": "Rok plaćanja u danima",
-          "maxLength": 500
+          "maxLength": 500,
+          "default": "30"
         }
-      }
+      },
+      "x-requiredForSave": [
+        "oib",
+        "name",
+        "address",
+        "email",
+        "currency",
+        "language",
+        "series",
+        "firstNumber",
+        "terms"
+      ]
     },
     "tax": {
       "type": "object",
@@ -206,8 +218,8 @@
             "string",
             "null"
           ],
-          "title": "Insurance",
-          "x-hr": "Osiguranje",
+          "title": "What is your insurance basis?",
+          "x-hr": "Po kojoj ste osnovi osigurani?",
           "maxLength": 500,
           "enum": [
             "mainActivity",
@@ -272,20 +284,36 @@
         "activities": {
           "type": [
             "string",
+            "array",
             "null"
           ],
           "title": "Activities",
           "x-hr": "Djelatnosti",
-          "maxLength": 500
+          "maxLength": 500,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "minItems": 1,
+          "description": "One entry per item. Legacy single text accepted. Up to 500 characters combined including separators."
         },
         "units": {
           "type": [
             "string",
+            "array",
             "null"
           ],
           "title": "Business units",
           "x-hr": "Poslovne jedinice",
-          "maxLength": 500
+          "maxLength": 500,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "minItems": 1,
+          "description": "One entry per item. Legacy single text accepted. Up to 500 characters combined including separators."
         },
         "residence": {
           "type": [
@@ -301,15 +329,40 @@
             "string",
             "null"
           ],
-          "title": "Evidence",
-          "x-hr": "Dokaz",
+          "title": "Source of information",
+          "x-hr": "Izvor podataka",
           "maxLength": 500
+        },
+        "ongoing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Still applies",
+          "x-hr": "Još traje",
+          "maxLength": 500,
+          "enum": [
+            "yes",
+            "no",
+            null
+          ]
         }
-      }
+      },
+      "x-requiredForSave": [
+        "from",
+        "regime",
+        "state",
+        "insurance",
+        "joint",
+        "vat",
+        "relief",
+        "activities",
+        "units",
+        "residence"
+      ]
     },
     "accounts": {
       "type": "array",
-      "maxItems": 12,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -333,8 +386,8 @@
               "string",
               "null"
             ],
-            "title": "Use for invoicing",
-            "x-hr": "Za izdavanje",
+            "title": "Default for this currency",
+            "x-hr": "Zadani račun za ovu valutu",
             "maxLength": 500,
             "enum": [
               "yes",
@@ -477,8 +530,28 @@
               "both",
               null
             ]
+          },
+          "active": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Active",
+            "x-hr": "Aktivan",
+            "maxLength": 500,
+            "enum": [
+              "yes",
+              "no",
+              null
+            ]
           }
-        }
+        },
+        "x-requiredForSave": [
+          "currency",
+          "beneficiary",
+          "primary",
+          "route"
+        ]
       }
     },
     "sources": {
@@ -488,6 +561,15 @@
         "type": "string",
         "maxLength": 250
       }
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 199,
+      "items": {
+        "$ref": "#/properties/tax"
+      },
+      "description": "Earlier non-overlapping periods, oldest first. End dates required. tax is the last period."
     }
-  }
+  },
+  "description": "For review use null for unknowns. For saving see x-requiredForSave. For banks scope use only business.oib and accounts. For flatRate default vat to outsideRegister. Require to unless ongoing=yes. Require sortCode and accountNumber for local/both, iban and bic for swift/both/sepa/international. One active primary per currency."
 }

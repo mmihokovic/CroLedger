@@ -53,7 +53,7 @@ public sealed partial class InvoicingService(
             var proposed = taxpayer?.Form == TaxpayerForm.Obrt
                 ? await ProposedNumber(taxpayer, today.Year, ct) : null;
             var totals = Money.Price(draft.Lines);
-            return new(Summarize(invoice) with { CustomerName = customer.Details.Name }, invoice.Version,
+            return new(Summarize(invoice) with { CustomerName = customer.Details.Name, DueDate = draft.DueDate ?? today.AddDays(draft.PaymentTermsDays) }, invoice.Version,
                 draft, totals, Classify(draft, customer.Details, taxpayer), null, null, [], EuroTotal(draft, totals.Total), proposed);
         }
 
@@ -125,6 +125,7 @@ public sealed partial class InvoicingService(
         var draft = BusinessDirectory.FromJson<DraftInput>(source.DraftJson);
         return await Create(draft with
         {
+            DueDate = null,
             ServiceDate = nextMonth ? draft.ServiceDate.AddMonths(1) : draft.ServiceDate,
             GeneralRuleServices = false,
             ExchangeRate = null,
@@ -149,7 +150,7 @@ public sealed partial class InvoicingService(
         var customer = (await directory.GetCustomer(draft.CustomerId, ct)).Details;
         var supplier = await RequireTaxpayer(ct);
         RequireOrdinaryRoute(Classify(draft, customer, supplier));
-        Validation.RequireInvoicePaymentAccount(supplier, draft);
+        (supplier,draft) = await ResolvePayment(supplier,customer,draft,ct);
         Validation.RequireCrossBorderIdentifiers(draft, supplier, customer);
         if (draft.VatTreatment != CrossBorderVatTreatment.EuReverseCharge)
             Validation.Require(draft.LegalNote, 500, "legalNoteRequired");
@@ -159,13 +160,15 @@ public sealed partial class InvoicingService(
         await db.RequireOpenYear(today.Year, ct);
         if (draft.ServiceDate > today)
             throw new RuleViolation("serviceDate");
+        var due = draft.DueDate ?? today.AddDays(draft.PaymentTermsDays);
+        if (due <= today) throw new RuleViolation("futureDue");
         var totals = Money.Price(draft.Lines);
         if (totals.Total <= 0m)
             throw new RuleViolation("positiveTotal");
 
         var euroTotal = RequireEuroTotal(draft, totals.Total, today);
         var document = new InvoiceDocument(mode.IsDemo, supplier, customer, draft, totals,
-            await NextNumber(supplier, today.Year, ct, input.ExpectedNumber), today, today.AddDays(draft.PaymentTermsDays), EuroTotal: euroTotal);
+            await NextNumber(supplier, today.Year, ct, input.ExpectedNumber), today, due, EuroTotal: euroTotal);
         StoreDocument(invoice, document, now, InvoiceStatus.Issued);
         if (supplier.Form == TaxpayerForm.Jdoo)
             await books.PostSale(invoice, document, actor, ct);
@@ -232,11 +235,33 @@ public sealed partial class InvoicingService(
 
         var draft = BusinessDirectory.FromJson<DraftInput>(invoice.DraftJson);
         var supplier = await RequireTaxpayer(ct);
-        Validation.RequireInvoicePaymentAccount(supplier, draft);
         var customer = (await directory.GetCustomer(invoice.CustomerId, ct)).Details;
+        (supplier,draft) = await ResolvePayment(supplier,customer,draft,ct);
         var totals = Money.Price(draft.Lines);
         return new(prefix + "draft.pdf",
-            pdf.Render(new(mode.IsDemo, supplier, customer, draft, totals, null, null, null, EuroTotal: EuroTotal(draft, totals.Total))));
+            pdf.Render(new(mode.IsDemo, supplier, customer, draft, totals, null, null, draft.DueDate ?? clock.Today.AddDays(draft.PaymentTermsDays), EuroTotal: EuroTotal(draft, totals.Total))));
+    }
+
+    private async Task<(TaxpayerDetails, DraftInput)> ResolvePayment(TaxpayerDetails supplier,
+        CustomerDetails customer, DraftInput draft, CancellationToken ct)
+    {
+        if (draft.PaymentAccount != null && (supplier.Form != TaxpayerForm.Obrt || draft.Currency is not ("EUR" or "GBP")))
+            throw new RuleViolation("bankChanged",409);
+        if (supplier.Form == TaxpayerForm.Obrt && draft.Currency is "EUR" or "GBP")
+        {
+            var key = draft.PaymentAccount ?? (draft.Currency == "EUR" ? customer.EurAccount : customer.GbpAccount);
+            if (key != null)
+            {
+                var account = (await directory.BankList(supplier,ct)).SingleOrDefault(a => a.Id == key && a.Currency == draft.Currency);
+                if (account == null) throw new RuleViolation("bankChanged",409);
+                if (draft.Currency == "GBP" && draft.GbpPaymentRoute == null)
+                    throw new RuleViolation("gbpPaymentAccountRequired",409);
+                supplier = account.Apply(supplier);
+                draft = draft with { PaymentAccount = key };
+            }
+        }
+        Validation.RequireInvoicePaymentAccount(supplier, draft);
+        return (supplier,draft);
     }
 
     private static decimal? EuroTotal(DraftInput draft, decimal total) =>

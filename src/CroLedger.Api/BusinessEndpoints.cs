@@ -23,6 +23,12 @@ internal static class BusinessEndpoints
             var entries = await registry.Find(input, ct);
             return new RegistryPreview(entries, await directory.KnownPartner(input.Oib, input.Excluding, ct));
         }).RequireRateLimiting("registry");
+        api.MapGet("/payment-accounts", async (BusinessDirectory directory, CancellationToken ct) =>
+        {
+            var profile = await directory.GetTaxpayer(ct);
+            if (profile?.Form != TaxpayerForm.Obrt) return Array.Empty<BankChoice>();
+            return await directory.Choices(profile,ct);
+        });
         api.MapGet("/taxpayer", async (BusinessDirectory directory, CancellationToken ct) =>
         {
             var profile = await directory.GetTaxpayer(ct);

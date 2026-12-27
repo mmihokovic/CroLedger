@@ -19,7 +19,8 @@ public sealed record CompanyProfile(
 
 public sealed record CustomerDetails(
     string Name, string Address, string BillingCountry, string? TaxEstablishment, CustomerKind Kind,
-    string? BusinessIdentifier, string? VatIdentifier, string Currency, string Language, int PaymentTermsDays);
+    string? BusinessIdentifier, string? VatIdentifier, string Currency, string Language, int PaymentTermsDays,
+    string? EurAccount = null, string? GbpAccount = null);
 
 public sealed record CustomerView(Guid Id, CustomerDetails Details);
 
@@ -28,7 +29,7 @@ public sealed record DraftInput(
     CroatianVatScope VatScope, string? ServiceRecipientCountry, string? LegalNote, IReadOnlyList<InvoiceLine> Lines,
     bool GeneralRuleServices = false, CrossBorderVatTreatment VatTreatment = CrossBorderVatTreatment.Unconfirmed,
     InvoiceExchangeRate? ExchangeRate = null, InvoiceExchangeRate? AccountingRate = null, string? VatVerification = null,
-    GbpPaymentRoute? GbpPaymentRoute = null);
+    GbpPaymentRoute? GbpPaymentRoute = null, DateOnly? DueDate = null, string? PaymentAccount = null);
 
 public sealed record InvoiceExchangeRate(decimal? EuroPerUnit, DateOnly? EffectiveOn, string? Evidence);
 

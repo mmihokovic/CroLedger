@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { Api, Customer, CustomerView, INVOICE_CURRENCIES, Page, RequestState } from './api';
+import { Api, BankChoice, Customer, CustomerView, INVOICE_CURRENCIES, Page, RequestState } from './api';
 import { Locale } from './locale';
 import { RegistryLookup } from './registry-lookup';
 
@@ -21,7 +21,12 @@ export class CustomersPage {
   search = '';
   private appliedSearch = '';
 
-  constructor() { void this.load(1, true); }
+  readonly banks = signal<BankChoice[]>([]);
+  constructor() {
+    void this.load(1, true);
+    if (this.api.session()?.form==='obrt' && !this.api.session()?.isDemo)
+      void this.api.get<BankChoice[]>('/payment-accounts').then(rows=>this.banks.set(rows)).catch(()=>this.state.error.set('bankChanged'));
+  }
 
   load(page: number, apply = false): Promise<void> {
     return this.state.run(() => {

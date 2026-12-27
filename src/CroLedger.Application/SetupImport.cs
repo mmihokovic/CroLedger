@@ -29,7 +29,7 @@ public static class SetupImport
             Text(doc,"version") != "1.0" || Text(doc,"scope") is not ("full" or "banks"))
             throw new RuleViolation("setupFormat");
         var banksOnly = Text(doc,"scope") == "banks";
-        if (banksOnly && (current?.Form != TaxpayerForm.Obrt || doc.ContainsKey("tax")))
+        if (banksOnly && (current?.Form != TaxpayerForm.Obrt || (doc.ContainsKey("tax") || doc.ContainsKey("history"))))
             throw new RuleViolation("setupBanksOnly");
         var errors = new List<ImportIssue>();
         void Error(string path, string code = "setupValue") => errors.Add(new(path, code));
@@ -54,26 +54,52 @@ public static class SetupImport
         }
         doc["business"] ??= new JsonObject();
         doc["accounts"] ??= new JsonArray();
-        if (doc["business"] is not JsonObject business || doc["accounts"] is not JsonArray accounts || accounts.Count > 12)
+        if (doc["business"] is not JsonObject business || doc["accounts"] is not JsonArray accounts)
             throw new RuleViolation("setupFormat");
         if (banksOnly && business.Any(p => p.Key != "oib")) throw new RuleViolation("setupBanksOnly");
+        if (!banksOnly && Text(business,"terms") == "") business["terms"] = "30";
         Group(business,Fields["business"]!.AsObject(),"business",banksOnly ? "oib" :
             "oib name address email currency language series firstNumber terms");
         var oib = Text(business,"oib");
         if (!Validation.ValidOib(oib) || oib == "00000000000") Error("business.oib","oib");
         if (current != null && (current.Oib != oib || current.Form != TaxpayerForm.Obrt)) Error("business.oib","fixedTaxpayer");
+        var periods = new List<(string Path, JsonObject Data)>();
+        void Period(JsonObject tax, string path, bool latest)
+        {
+            if (Text(tax,"regime") == "flatRate" && Text(tax,"vat") == "") tax["vat"] = "outsideRegister";
+            var open = Text(tax,"ongoing") == "yes";
+            if (open && (!latest || Text(tax,"to") != "" || Text(tax,"state") == "closed")) Error(path+".to");
+            foreach (var key in new[] { "activities", "units" })
+            {
+                if (tax[key] is not JsonArray list) continue;
+                var items = list.Select(node => node is JsonValue v && v.TryGetValue<string>(out var item) &&
+                    item.Trim().Length > 0 && !item.Any(char.IsControl) && !item.Contains(" | ")
+                        ? item.Trim() : throw new RuleViolation("setupFormat")).ToArray();
+                tax[key] = string.Join(" | ",items);
+            }
+            Group(tax, Fields["tax"]!.AsObject(),path,"from regime state insurance joint vat relief activities units residence" + (open ? "" : " to"));
+            if (Text(business,"started") != "" && string.CompareOrdinal(Text(business,"started"),Text(tax,"from")) > 0)
+                Error(path+".from");
+            periods.Add((path,tax));
+        }
         if (!banksOnly)
         {
             doc["tax"] ??= new JsonObject();
             if (doc["tax"] is not JsonObject tax) throw new RuleViolation("setupFormat");
-            Group(tax, Fields["tax"]!.AsObject(),"tax","from to regime state insurance joint vat relief activities units residence evidence");
+            if (doc.ContainsKey("history"))
+            {
+                if (doc["history"] is not JsonArray history || history.Count > 199) throw new RuleViolation("setupFormat");
+                for (var i=0;i<history.Count;i++)
+                    Period(history[i] as JsonObject ?? throw new RuleViolation("setupFormat"),$"history[{i}]",false);
+            }
+            Period(tax,"tax",true);
         }
-        if (!banksOnly && business["started"] != null && doc["tax"]!["from"] != null &&
-            string.CompareOrdinal(Text(business,"started"), Text(doc["tax"]!.AsObject(),"from")) > 0) Error("tax.from");
         if (accounts.Count == 0) Error("accounts","clifRequired");
         var keys = new HashSet<string>();
         var currencies = new HashSet<string>();
         var selected = new HashSet<string>();
+        var primaries = accounts.OfType<JsonObject>().Where(x=>Text(x,"primary")=="yes")
+            .Select(x=>Text(x,"currency")).ToHashSet();
         var gbp = current?.GbpBank;
         var iban = current?.Iban ?? "";
         var bic = current?.Bic ?? "";
@@ -81,6 +107,10 @@ public static class SetupImport
         {
             var path = $"accounts[{i}]";
             if (accounts[i] is not JsonObject bank) throw new RuleViolation("setupFormat");
+            if (Text(bank,"ownerOib") == "" && Validation.ValidOib(oib)) bank["ownerOib"] = oib;
+            if (Text(bank,"primary") == "")
+                bank["primary"] = Text(bank,"active") != "no" && !selected.Contains(Text(bank,"currency")) &&
+                    !primaries.Contains(Text(bank,"currency")) ? "yes" : "no";
             Group(bank,Fields["accounts"]!["items"]!.AsObject(),path,"currency beneficiary primary route");
             string B(string key) => Text(bank,key);
             var currency = B("currency");
@@ -114,6 +144,10 @@ public static class SetupImport
                     Error(path+".correspondentBic","bic");
             }
             else if (international.Length + code.Length + B("correspondentBic").Length > 0) Error(path+".route");
+            if (currency=="EUR" && international.StartsWith("HR",StringComparison.Ordinal) &&
+                code.Length>=6 && code[4..6]!="HR")
+                Error(path+".bic","bic");
+            if (B("active") == "no" && B("primary") == "yes") Error(path+".primary","setupPrimary");
             if (B("primary") != "yes") continue;
             if (!selected.Add(currency)) Error(path+".primary","setupDuplicate");
             if (currency == "EUR") { iban = international; bic = code; }
@@ -146,18 +180,25 @@ public static class SetupImport
             if (!selected.Contains(F("currency"))) Error("business.currency","setupPrimary");
             var profile = Validation.Taxpayer(new(F("name"),F("address"),oib,vat,F("email"),iban,bic,F("series"),
                 Integer("firstNumber"),F("currency"),F("language"),Integer("terms"),vatId,GbpBank:gbp));
-            var period = new TradePeriod(DateOnly.ParseExact(T("from"),"yyyy-MM-dd",CultureInfo.InvariantCulture),
-                DateOnly.ParseExact(T("to"),"yyyy-MM-dd",CultureInfo.InvariantCulture),Enum.Parse<TradeRegime>(T("regime"),true),
-                Enum.Parse<TradeState>(T("state"),true),Enum.Parse<TradeInsurance>(T("insurance"),true),T("joint")=="yes",
-                vat,vatId,Enum.Parse<FlatRateRelief>(T("relief"),true),T("activities"),T("units"),T("residence"),T("evidence"));
-            var timeline = new TradeTimeline([period],null);
+            var timeline = new TradeTimeline(periods.Select(p =>
+            {
+                string Value(string key) => Text(p.Data,key);
+                var source = Optional(p.Data,"evidence") ?? (doc["sources"] is JsonObject refs
+                    ? Optional(refs,p.Path+".regime") : null) ?? "Ručna potvrda / Manual confirmation";
+                return new TradePeriod(DateOnly.ParseExact(Value("from"),"yyyy-MM-dd",CultureInfo.InvariantCulture),
+                    Value("ongoing")=="yes" ? DateOnly.MaxValue : DateOnly.ParseExact(Value("to"),"yyyy-MM-dd",CultureInfo.InvariantCulture),
+                    Enum.Parse<TradeRegime>(Value("regime"),true),Enum.Parse<TradeState>(Value("state"),true),
+                    Enum.Parse<TradeInsurance>(Value("insurance"),true),Value("joint")=="yes",
+                    Enum.Parse<VatStatus>(Value("vat"),true),Optional(p.Data,"vatId"),Enum.Parse<FlatRateRelief>(Value("relief"),true),
+                    Value("activities"),Value("units"),Value("residence"),source);
+            }).ToArray(),null);
             timeline.Validate(oib);
             return new(doc,errors,profile,timeline);
         }
         catch (RuleViolation ex)
         {
             Error(ex.Code switch {
-                "tradeInvalid" => "tax", "supplierVatId" => "tax.vatId", "paymentTerms" => "business.terms",
+                "tradeInvalid" or "tradeOverlap" => "tax", "supplierVatId" => "tax.vatId", "paymentTerms" => "business.terms",
                 "iban" or "bic" or "gbpSwiftDetails" or "gbpLocalDetails" or "gbpBeneficiaryRequired" => "accounts",
                 _ => "business."+ex.Code },ex.Code);
             return new(doc,errors,null,null);

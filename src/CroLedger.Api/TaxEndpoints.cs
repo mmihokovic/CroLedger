@@ -8,6 +8,7 @@ internal static class TaxEndpoints
     internal static void MapTax(this WebApplication app)
     {
         var setup = app.MapGroup("/api/setup-import").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        setup.MapGet("/current-banks", (BusinessDirectory directory, CancellationToken ct) => directory.BankDraft(ct));
         setup.MapGet("/schema", () => Results.File(SetupImport.Schema, "application/schema+json", "setup-1.0.schema.json"));
         setup.MapGet("/example", () => Results.File(SetupImport.Example, "application/json", "setup-1.0.example.json"));
         setup.MapGet("/banks", () => Results.File(SetupImport.BankExample, "application/json", "setup-1.0.banks.json"));
