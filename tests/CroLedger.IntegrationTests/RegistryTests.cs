@@ -10,7 +10,7 @@ namespace CroLedger.IntegrationTests;
 public sealed class RegistryTests
 {
     private const string Oib = "00000000010";
-    private const string Extract = """
+    internal const string Extract = """
         IZVADAK IZ OBRTNOG REGISTRA
         MBO 12345678 Br. obrtnice 001
         Stanje obrta U radu

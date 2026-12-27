@@ -1,5 +1,7 @@
 # CroLedger implementation roadmap
 
+[UAT-005](requirements/registry-lookup.md) supports local extracts. Keep #109 open for confirmation of an authorized live owner lookup interface and end-to-end verification.
+
 [UAT-009](requirements/setup-import.md) adds reviewed JSON onboarding and bank updates alongside manual setup. Live registry requests remain a separate task.
 
 [Historical discounts](requirements/clif.md) cover issued documents during migration. The separate setup workflow is tracked in [#113](https://github.com/mmihokovic/CroLedger/issues/113).

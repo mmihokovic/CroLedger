@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- First setup checks the trade owner OIB and fills name and address from matching local Trade Register extracts after a valid check digit (#109).
+
 - Add a separate, reviewed setup JSON for sole traders and bank-only updates. Sole traders can use international IBANs. Company validation is unchanged (#113).
 
 - Validate and show discounts and original line totals on imported invoices (#114).

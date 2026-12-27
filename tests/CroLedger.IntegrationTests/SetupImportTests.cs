@@ -36,6 +36,20 @@ public sealed partial class FlatRateTaxReportTests
                     new PasswordHasher<string>().HashPassword("admin",password),ct);
             using var login = await Post(http,"/api/session/login",new { password },ct);
             login.EnsureSuccessStatusCode();
+            const string owner = "/api/registry/owner";
+            using var invalid = await Post(http,owner,new { oib="00000000011" },ct);
+            Assert.Equal(HttpStatusCode.BadRequest,invalid.StatusCode);
+            var request = new { oib="00000000010" };
+            using var offline = await Post(http,owner,request,ct);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable,offline.StatusCode);
+            var folder = Directory.CreateDirectory(Path.Combine(statePath,"trade-register")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(folder,"one.txt"),RegistryTests.Extract,ct);
+            var match = await PostForJson(http,owner,request,ct);
+            Assert.Equal("Test obrt",match.GetProperty("entries")[0].GetProperty("name").GetString());
+            var none = await PostForJson(http,owner,new { oib="11000000004" },ct);
+            Assert.Equal(0,none.GetProperty("entries").GetArrayLength());
+            await File.WriteAllTextAsync(Path.Combine(folder,"two.txt"),RegistryTests.Extract.Replace("12345678","12345679"),ct);
+            Assert.Equal(2,(await PostForJson(http,owner,request,ct)).GetProperty("entries").GetArrayLength());
             var json = Encoding.UTF8.GetString(await http.GetByteArrayAsync(path+"/example",ct));
             Task<JsonElement> Preview(string content) => PostForJson(http,path+"/preview",new { json=content },ct);
             Task<JsonElement> Apply(string content,JsonElement result) => PostForJson(http,path+"/apply",
@@ -52,6 +66,8 @@ public sealed partial class FlatRateTaxReportTests
                 new { json=json.Replace("Example Studio","Altered Studio"),review,confirmed=true },ct);
             await CheckProblem(altered,HttpStatusCode.Conflict,"setupChanged",ct);
             Assert.True((await Apply(json,preview)).GetProperty("applied").GetBoolean());
+            using var existing = await Post(http,owner,request,ct);
+            Assert.Equal(HttpStatusCode.Conflict,existing.StatusCode);
             await Apply(json,await Preview(json));
             await using var issuing = app.Services.CreateAsyncScope();
             var directory = issuing.ServiceProvider.GetRequiredService<BusinessDirectory>();

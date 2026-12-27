@@ -7,12 +7,44 @@ using CroLedger.Infrastructure;
 
 namespace CroLedger.Api;
 
+public sealed record OwnerRequest(string? Oib);
 public sealed record RegistryRequest(string Oib, string Register, Guid? Excluding = null,
     byte[][]? Files = null, string? Text = null);
 public sealed record RegistryPreview(RegistryEntry[] Entries, bool Duplicate);
 
 public sealed class RegistryLookup(HttpClient client, IConfiguration config, InstallationMode mode)
 {
+    // A private, bounded snapshot only. Never send an owner's OIB to the company register.
+    public async Task<RegistryEntry[]> Owner(string? oib, CancellationToken ct)
+    {
+        if (oib is null || !Validation.ValidOib(oib) || oib == "00000000000") throw new RuleViolation("oib");
+        if (mode.IsDemo) throw new RuleViolation("ownerUnavailable", 503);
+        var state = config["CroLedger:StatePath"] ?? config["CroCrap:StatePath"] ?? ".local/state";
+        var folder = new DirectoryInfo(Path.Combine(state, "trade-register"));
+        try
+        {
+            if (!folder.Exists || folder.LinkTarget != null) throw new RuleViolation("ownerUnavailable", 503);
+            var files = folder.EnumerateFiles()
+                .Where(f => f.Extension.ToLowerInvariant() is ".txt" or ".pdf").Take(7).ToArray();
+            if (files.Length is 0 or > 6 || files.Any(f => f.LinkTarget != null) || files.Sum(f => f.Length) > 1_000_000)
+                throw new RuleViolation("ownerUnavailable", 503);
+            var entries = new List<RegistryEntry>();
+            foreach (var file in files)
+            {
+                ct.ThrowIfCancellationRequested();
+                var bytes = await File.ReadAllBytesAsync(file.FullName, ct);
+                var text = file.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase)
+                    ? RegistryExtract.Text(bytes, ct) : new UTF8Encoding(false, true).GetString(bytes);
+                if (RegistryExtract.Trade(text, oib) is { } entry) entries.Add(entry);
+            }
+            return entries.Distinct().OrderBy(e => e.Number).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException or RuleViolation)
+        {
+            throw new RuleViolation("ownerUnavailable", 503);
+        }
+    }
+
     public async Task<RegistryEntry[]> Find(RegistryRequest request, CancellationToken ct)
     {
         if (!Validation.ValidOib(request.Oib) || request.Oib == "00000000000") throw new RuleViolation("oib");
