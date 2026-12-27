@@ -1,95 +1,94 @@
-# CroLedger – eRačuni, fiskalizacija i poslovne knjige
+**English** · [Hrvatski](README.hr.md)
 
-CroLedger se razvija kao cjelovito računovodstveno rješenje otvorenog koda za hrvatske paušalne i druge male obrtnike te za j.d.o.o. i mali d.o.o. Razvojna verzija pokriva prekogranične B2B usluge u EUR, GBP i USD te poslovne knjige j.d.o.o.-a s pripremom i uvozom domaćih eRačuna i radnim evidencijama PDV-a, plaća i godišnjeg zaključka. PDF računa dostupan je na hrvatskom ili engleskom.
+# CroLedger
 
-CroLedger is an open-source accounting project for Croatian flat-rate and other small sole traders, as well as small limited liability companies including j.d.o.o. and d.o.o. The current build covers general-rule cross-border B2B services, receipts in EUR, GBP and USD, and a j.d.o.o. ledger with domestic eInvoice preparation and intake. Foreign-currency invoices show the recorded EUR equivalent. VAT, payroll and annual close workpapers support review. [Product and compliance requirements](docs/compliance/requirements.md) · [Implementation status](docs/implementation-status.md)
+Open-source accounting software for Croatian sole traders and small companies. CroLedger connects invoices, bank receipts and tax records so you can trace a payment from a bank statement to the turnover book (KPR) and the annual flat-rate tax return (PO-SD).
 
-[Dnevnik promjena / Changelog](CHANGELOG.md) · [Pragovi i prijelaz na dohodaša](docs/obrti.md#o03a-izlazak-iz-paušala)
+**In development.** The current focus is on flat-rate sole traders and the transition to income-based bookkeeping. The company demo includes a general ledger for a Croatian simple limited liability company (j.d.o.o.). Broader support for other sole traders and small d.o.o. companies is planned.
 
-**Uvoz podataka** · U izborniku **Uvoz** preuzmite [primjer CLIF 1.0](src/CroLedger.Application/Imports/example.json), pregledajte JSON i provjerite duplikate. Potvrda sprema prijedloge odvojeno od poslovnih knjiga. Za obrt je u povijesti uvoza dostupan zaseban [prijenos računa i početnih stanja](docs/feature-book.md#uvoz-postojećeg-poslovanja).
+[Quick start](#quick-start) · [Company demo](#jdoo-demo) · [Implementation status](docs/implementation-status.md) · [Roadmap](docs/roadmap.md) · [Changelog](CHANGELOG.md)
 
-**Import** · Preview historical data, check duplicates and store proposals for later review. [File specification](docs/requirements/clif.md) · [JSON Schema](src/CroLedger.Application/Imports/clif-1.0.schema.json)
+## Quick start
 
-## CroLedger Community and CroLedger Cloud · Načini korištenja
-
-**CroLedger Community** runs on your own infrastructure with one taxpayer per installation, free of subscription and licence-key requirements. You manage deployment, upgrades and backups. Deploying Community in your own Azure subscription is a planned Bring Your Own Cloud option.
-
-**CroLedger Cloud** is a planned optional paid Azure service operated by CroLedger. The same AGPL-3.0-only accounting application powers both offerings. A Cloud subscription will cover hosting, maintenance, backups and support under its terms. Each taxpayer will control their own books and be able to export them. [Cloud requirements](docs/requirements/cloud.md) · [Roadmap](docs/roadmap.md)
-
-**CroLedger Community** instalirate na vlastitu infrastrukturu, s jednim poreznim obveznikom po instalaciji, bez pretplate i licencnog ključa. Vi upravljate instalacijom, nadogradnjama i sigurnosnim kopijama. Planirana je i instalacija Communityja u vlastitoj Azure pretplati.
-
-**CroLedger Cloud** planirana je opcionalna usluga uz pretplatu kojom CroLedger upravlja u Azureu. Obje ponude koriste istu računovodstvenu aplikaciju otvorenog koda pod licencom AGPL-3.0-only. Pretplata će pokrivati hosting, održavanje, sigurnosne kopije i podršku prema uvjetima usluge. Svaki porezni obveznik upravljat će vlastitim knjigama i moći ih izvesti. [Zahtjevi za Cloud](docs/requirements/cloud.md) · [Plan rada](docs/roadmap.md)
-
-## Planned integrations · Planirane integracije
-
-The roadmap includes a CroLedger plugin for supported ChatGPT conversations, a Document Inbox for selected uploads and permitted Google Drive and Gmail evidence, and separate optional in-app AI. Read results and reversible drafts come from CroLedger's accounting services. Sensitive actions require review in CroLedger. Availability depends on provider approval, the host and the connected account. [Integration requirements](docs/requirements/integrations.md)
-
-Plan uključuje CroLedger plugin za podržane ChatGPT razgovore, ulaznu poštu dokumenata za odabrane datoteke iz Google Drivea, Gmaila ili ručnog uvoza te zasebnu opcionalnu AI pomoć. Nacrti i prijedlozi koriste pravila CroLedgera, a knjiženje, slanje i fiskalizacija traže izričitu potvrdu u aplikaciji. Dostupnost ovisi o podršci i odobrenjima pružatelja te povezanom računu. [Zahtjevi za integracije](docs/requirements/integrations.md)
-
-An opt-in read-only MCP preview is available for synthetic local demos. Lokalni demo podržava probni MCP pristup za čitanje prometa i otvorenih računa. [MCP preview and test](docs/architecture/0003-chatgpt-google.md#local-read-only-preview)
-
-## CroLedger Community quick start · Brzi početak
-
-Start the demo from the repository directory with Docker running. Pokrenite demo iz direktorija repozitorija dok je Docker pokrenut.
+Start Docker, open a terminal in the repository directory and run these commands to start the CroLedger Community demo and display the one-time setup code.
 
 ```sh
 docker compose up -d --build --wait
 docker compose exec app cat /var/lib/croledger/state/setup-code
 ```
 
-Enter the one-time setup code and choose an administrator password with at least 14 characters. On the overview, select **Create EU demo draft** for German design services in EUR or **Create non-EU demo draft** for UK software services in GBP. The language switch is at the top. Issue either draft, download the PDF and record a synthetic receipt. A demo receipt of GBP 600 at EUR 1.175 per GBP gives EUR 705. [Local demo](http://127.0.0.1:8080)
+1. Open the [local demo](http://127.0.0.1:8080). On first use, enter the code and choose an administrator password of 14–128 characters. Use the language switch at the top to change the interface language.
+2. On **Overview**, select **Create EU demo draft** for design services to a German customer in EUR or **Create non-EU demo draft** for software services to a UK customer in GBP.
+3. Issue a sample invoice and download its PDF in English or Croatian. Record a fictitious receipt. For example, GBP 600 at EUR 1.175 per GBP adds EUR 705 to the KPR.
 
-Unesite jednokratni kod i odaberite administratorsku lozinku od najmanje 14 znakova. Na pregledu odaberite **Izradi demo nacrt za EU** ili **Izradi demo nacrt izvan EU-a**. Nakon izdavanja možete preuzeti PDF i evidentirati izmišljeni bankovni primitak. [Lokalni demo](http://127.0.0.1:8080)
+Use fictitious data only. Run `docker compose down` to stop the demo while keeping the database and application state.
 
-Open **Turnover book (KPR) / Knjiga prometa (KPR)** to review linked bank payments and record standalone cash or non-cash receipts. The book shows daily and annual totals, keeps corrections and exports its entries as CSV. Under **Taxes / Porezi**, the administrator can copy the KPR totals into a PO-SD calculation for 2025 or 2026, review them and enter confirmed tax payments. Save the XML and attach the external acknowledgement after submission. [PO-SD workflow](docs/requirements/tax.md#po-sd-for-2025-and-2026)
+## From invoice to tax return
 
-U **Knjiga prometa (KPR) → Revolut izvodi** pregledajte hrvatski Revolut Business PDF ili engleski CSV. Potvrdite promet i arhivirajte izvornik. Sam uvoz ne mijenja KPR. Za GBP uplatu iz PDF-a provjerite datum i odaberite **Dodaj za povezivanje**. Za prihvatljive uplate iz PDF-a ili CSV-a odaberite izdani ili uvezeni račun i potvrdite tečaj primitka. [Uvoz i povezivanje Revolut izvoda](docs/requirements/tax.md#revolut-gbp-statement)
+CroLedger supports cross-border B2B services under the general place-of-supply rule in EUR, GBP and USD. Foreign-currency invoices show the recorded EUR equivalent.
 
-U **Postavke → Upute za uplatu u GBP** unesite podatke za lokalni UK prijenos ili SWIFT. Na GBP nacrtu odaberite način uplate. Pri uvozu izvoda CroLedger ističe otvoreni račun čiji se broj podudara s referencom. [Knjiga značajki](docs/feature-book.md#upute-za-uplatu-na-revolut-gbp)
+| Task | Where to start |
+| --- | --- |
+| Set up a business | Review [registry details by OIB](docs/requirements/registry-lookup.md) before applying them. Confirm your tax profile and bank details separately. |
+| Import existing records | In **Import**, preview the [CLIF 1.0 example](src/CroLedger.Application/Imports/example.json) and check duplicates. Confirmation saves proposals separately from the books. Review and approve the [transfer of invoices and opening balances](docs/feature-book.md#uvoz-postojećeg-poslovanja) in the import history. |
+| Receive GBP payments | In **Settings → GBP payment details**, enter instructions for a UK local transfer or SWIFT. Choose the [payment route](docs/feature-book.md#upute-za-uplatu-na-revolut-gbp) on the draft. |
+| Match bank transactions | In **Turnover book (KPR) → Revolut statements**, review a Croatian Revolut Business PDF or English CSV and archive the original. Import alone leaves KPR unchanged. For PDF receipts, check the date and select **Add for matching**. Review the [suggested invoice and exchange rate](docs/requirements/tax.md#revolut-gbp-statement). You can split a credit or link an existing receipt. |
+| Review receipts | KPR includes linked payments and standalone cash and non-cash receipts, daily and annual totals, correction history and CSV export. Review [credit notes, advances and refunds](docs/requirements/invoice-adjustments.md) separately. |
+| Prepare PO-SD | In **Taxes**, administrators can copy KPR totals for [2025 or 2026](docs/requirements/tax.md#po-sd-for-2025-and-2026), review confirmed tax payments and save XML. File separately and attach the acknowledgement afterwards. |
 
-U **Porezi → Doprinosi** možete pregledati prijedlog obračuna, unijeti potvrđeno zaduženje i uskladiti uplaćene iznose prema PKK-u. [Evidencija doprinosa](docs/requirements/tax.md#flat-rate-contributions)
+[CLIF file format](docs/requirements/clif.md) · [JSON Schema](src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Thresholds and leaving flat-rate taxation](docs/obrti.md#o03a-izlazak-iz-paušala)
 
-U **Porezi → Kalendar obveza** možete pregledati rokove predujmova, doprinosa i predaje PO-SD za odabranu poreznu godinu te otvoriti odgovarajuću evidenciju. [Porezni kalendar](docs/requirements/tax.md#flat-rate-tax-calendar)
+### Tax reconciliation
 
-U **Porezi → Godišnja razlika** evidentirajte uplate i preplate potvrđene na PKK-u uz predani PO-SD. Kalendar prikazuje preostalu godišnju obvezu ili preplatu nakon knjiženih povrata i preknjiženja. [Podmirenje godišnje razlike](docs/requirements/tax.md#annual-po-sd-settlement) · [Povrati i preknjiženja](docs/requirements/tax.md#annual-tax-credit-refunds-and-reallocations)
+- Use the [tax calendar](docs/requirements/tax.md#flat-rate-tax-calendar) to check deadlines for advances, contributions and PO-SD. Compare [contributions](docs/requirements/tax.md#flat-rate-contributions) with the tax authority’s account statement (PKK).
+- In [**Quarterly advances**](docs/requirements/tax.md#quarterly-flat-rate-advances), enter confirmed charges, due dates and payments. Select **Use recorded tax payments** in PO-SD and verify the sum against the PKK.
+- In [**Annual difference**](docs/requirements/tax.md#annual-po-sd-settlement), confirm the [applicable filing](docs/requirements/tax.md#reviewed-po-sd-filings) against ePorezna or the PKK. Record payments and credits. The calendar reflects [refunds and reallocations](docs/requirements/tax.md#annual-tax-credit-refunds-and-reallocations).
 
-Kad postoji više predaja PO-SD-a za istu godinu, u **Godišnjoj razlici** potvrdite predaju koja se primjenjuje za usklađenje prema ePoreznoj ili PKK-u. [Pregled predanih verzija](docs/requirements/tax.md#reviewed-po-sd-filings)
+## j.d.o.o. demo
 
-U **Porezi → Kvartalni predujmovi** upišite potvrđeno zaduženje, dospijeće i pojedinačne uplate prema PKK-u. U obračunu PO-SD odaberite **Popuni iz evidentiranih uplata** i provjerite zbroj prema porezno-knjigovodstvenoj kartici. [Kvartalni predujmovi](docs/requirements/tax.md#quarterly-flat-rate-advances)
-
-`docker compose down` stops the demo while retaining its PostgreSQL and application state volumes.
-
-## j.d.o.o. demo · Demo za j.d.o.o.
-
-Start the company demo with its own database and state volumes on port 8081.
+Use a separate Compose project on port 8081 to isolate the company’s OIB, books and demo data. In a POSIX shell, run the following commands.
 
 ```sh
 CROLEDGER_MODE=CompanyDemo CROLEDGER_PORT=8081 docker compose -p croledger-company up -d --build --wait
 docker compose -p croledger-company exec app cat /var/lib/croledger/state/setup-code
 ```
 
-In PowerShell set `$env:CROLEDGER_MODE = 'CompanyDemo'` and `$env:CROLEDGER_PORT = '8081'` before running the two `docker compose` commands. Open the [company demo](http://127.0.0.1:8081) and complete setup. The separate Compose project keeps the company's OIB, books and demo data isolated.
+In PowerShell, use a new terminal window and run this equivalent sequence.
 
-Open **Poslovne knjige**, enter a reference and open the demo books with EUR 1 of paid capital. Create and issue the EU and non-EU demo drafts from **Pregled**. In **Otvorene stavke**, record a supplier invoice or an invoice already issued through an external channel, with its source PDF or XML and reference. In **Bankovni izvodi**, import and allocate an EUR CSV to the invoices or to an offset account. Open **Dnevnik knjiženja** to review postings and export the trial balance.
+```powershell
+$env:CROLEDGER_MODE = 'CompanyDemo'
+$env:CROLEDGER_PORT = '8081'
+docker compose -p croledger-company up -d --build --wait
+docker compose -p croledger-company exec app cat /var/lib/croledger/state/setup-code
+```
 
-The CSV header is `id,date,amount,reference`. Use one row per bank transaction, a stable bank ID, ISO dates and signed EUR amounts with a decimal point. Enter the statement's starting and ending balances. The first statement starts at the bank balance in the opening books. For example, a EUR 600 receipt for the EUR demo invoice takes a EUR 1 opening balance to EUR 601. [Company requirements](docs/requirements/jdoo.md) · [Implementation status](docs/implementation-status.md)
+1. Open the [company demo](http://127.0.0.1:8081) and complete setup. In **Company books**, enter a reference and open the books with EUR 1 of paid capital.
+2. Issue the EU and non-EU drafts from **Overview**. In **Open items**, record a supplier invoice or an externally issued invoice with the source PDF or XML and its reference.
+3. In **Bank statements**, import a EUR CSV and allocate transactions to invoices or an offset account. Use the header `id,date,amount,reference`, one stable ID per transaction, ISO dates and signed EUR amounts with a decimal point. Enter opening and closing balances. The first statement starts at the opening bank balance. A EUR 600 receipt takes EUR 1 to EUR 601.
+4. Review postings in **Journal** and export the trial balance. **eInvoices and fiscalisation** supports domestic UBL preparation and import, external acknowledgements and unsigned XML requests. The VAT, payroll, assets, inventory and annual close records support review and manual filing through authorised services.
 
-In the company menu, open **eInvoices and fiscalisation** to prepare or archive a domestic UBL invoice, record external evidence and download unsigned request XML. **VAT**, **Payroll**, **Assets and inventory** and **Annual close** connect the workpapers and company registers to the journal. The payroll calculation and annual report exports support review and manual filing through the authorised services. [Company scope](docs/implementation-status.md#jdoo-development-scope)
+[Company requirements](docs/requirements/jdoo.md) · [Implemented features](docs/implementation-status.md#jdoo-development-scope)
 
-U izborniku **Poslovne knjige** otvorite **eRačuni i fiskalizacija** za pripremu ili uvoz domaćeg UBL-a, evidentiranje vanjskih potvrda i preuzimanje nepotpisanih zahtjeva. **PDV**, **Plaće**, **Imovina i zalihe** te **Godišnji zaključak** povezuju radne obračune i evidencije s dnevnikom knjiženja. Radni izvozi služe za provjeru i pripremu prijava u ovlaštenim servisima.
+## Hosting and integrations
 
-## Data and deployment · Podaci i instalacija
+**CroLedger Community** runs on your own infrastructure with one taxpayer per installation, without a subscription or licence key. You manage deployment, upgrades and backups. Deployment in your own Azure subscription is planned.
 
-The Community demo listens on loopback and uses fictitious data. Back up the PostgreSQL database with the books and original documents, and the application state volume with session keys. Direct exchange and official conformity remain pending. [Development and verification](CONTRIBUTING.md) · [Conformity runbook](docs/compliance/conformity-testing.md)
+**CroLedger Cloud** is a [planned subscription service](docs/requirements/cloud.md) on Azure. It will use the same open-source application and include hosting, maintenance, backups and support. Each taxpayer will control and be able to export their books.
 
-Community demo dostupan je lokalno i koristi izmišljene podatke. Sigurnosna kopija obuhvaća PostgreSQL bazu s poslovnim knjigama i dokumentima te spremište stanja aplikacije s ključevima sesije. Izravna razmjena eRačuna i službena provjera sukladnosti još su otvorene.
+A [read-only MCP preview](docs/architecture/0003-chatgpt-google.md#local-read-only-preview) is available for synthetic local demos. [Planned integrations](docs/requirements/integrations.md) include a ChatGPT plugin, a document inbox for selected uploads and authorised Google Drive and Gmail files, and optional in-app AI. Availability depends on provider approval and account access. Posting, sending and fiscalisation require explicit confirmation in CroLedger.
 
-### Upgrading an existing installation
+## Backups and upgrades
 
-Point `ConnectionStrings__CroLedger` and `CroLedger__StatePath` at the existing database and state directory. The old configuration keys are accepted during the upgrade. Sign in again after switching to CroLedger. Issued PDFs remain available from the archive with their original bytes.
+The demo listens on the local loopback interface. Back up both the PostgreSQL database containing books and original documents and the application state volume containing session keys. Direct eInvoice exchange and official conformity testing are still pending.
 
-To reuse the volumes of a Compose demo created under the previous name, use the existing Compose project name with `docker compose -p`. Set `CROLEDGER_DB_NAME`, `CROLEDGER_DB_USER` and `CROLEDGER_DB_PASSWORD` to the values in that installation and set `CROLEDGER_CONNECTION_STRING` to its matching connection string. For the original default demo, the project, database and user were all `crocrap`, with the password `crocrap-demo-fixture`. Use the same startup command and point any setup-code lookup at `/var/lib/croledger/state/setup-code`.
+Point `ConnectionStrings__CroLedger` and `CroLedger__StatePath` to the existing database and state directory. Legacy configuration keys still work during the upgrade. Sign in again after switching to CroLedger. The archive retains the original issued PDFs.
+
+To reuse an older demo’s volumes, use its existing project name with `docker compose -p`. Set `CROLEDGER_DB_NAME`, `CROLEDGER_DB_USER`, `CROLEDGER_DB_PASSWORD` and `CROLEDGER_CONNECTION_STRING` to the matching values. In the original default demo the project, database and user were all `crocrap` and the demo password was `crocrap-demo-fixture`. The setup code is now at `/var/lib/croledger/state/setup-code`.
+
+[Development and testing](CONTRIBUTING.md) · [Product and compliance requirements](docs/compliance/requirements.md) · [Conformity testing](docs/compliance/conformity-testing.md)
 
 ## License
 
-Copyright © 2026 CroLedger contributors. CroLedger is distributed under AGPL-3.0-only. Cloud releases will offer Corresponding Source for the version in use. [Public source](https://github.com/mmihokovic/CroLedger) · [License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Security reporting](SECURITY.md)
+Copyright © 2026 CroLedger contributors. CroLedger is distributed under AGPL-3.0-only. Cloud releases will offer the Corresponding Source for the version in use.
+
+[Source code](https://github.com/mmihokovic/CroLedger) · [License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Report a security issue](SECURITY.md)
