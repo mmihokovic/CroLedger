@@ -39,6 +39,19 @@
           @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
         </select>
       </label>
+      @if (banks().length) {
+        @for (currency of ['EUR','GBP']; track currency) {
+          <label>{{ locale.t('payTo') }} · {{ currency }}
+            <select [name]="'bank'+currency" [ngModel]="(currency==='EUR'?customer.eurAccount:customer.gbpAccount) ?? null"
+              (ngModelChange)="currency==='EUR'?customer.eurAccount=$event:customer.gbpAccount=$event">
+              <option [ngValue]="null">{{ locale.t('bankDefault') }}</option>
+              @for (bank of banks(); track bank.id) {
+                @if (bank.currency===currency) { <option [value]="bank.id">{{ bank.label }}</option> }
+              }
+            </select>
+          </label>
+        }
+      }
       <label>{{ locale.t('invoiceLanguage') }}
         <select name="language" [(ngModel)]="customer.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
       </label>

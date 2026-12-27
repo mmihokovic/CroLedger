@@ -1,5 +1,9 @@
 # Knjiga značajki CroLedgera
 
+**UAT-011 – UAT-017** U početnom postavljanju kopiraj upute s praznim predloškom u ChatGPT. Odgovori na pitanja, provjeri sažetak i zalijepi završni JSON. U pregledu klikni označeno polje za dopunu. Dodatni izvori dostupni su na zahtjev. Za djelatnosti i poslovne jedinice dodaj zasebne retke. Za otvoreno porezno razdoblje odaberi **Još traje**. Kod promjene prvo upiši završni datum starog razdoblja.
+
+U **Postavkama** otvori **Uredi bankovne račune** za dodavanje i deaktiviranje. Odaberi zadani račun po valuti i po potrebi drugi račun za kupca. Na nacrtu provjeri primatelja, banku i datum dospijeća. [Upute](requirements/setup-import.md).
+
 **UAT-005** [OIB vlasnika obrta](requirements/registry-lookup.md) automatski provjerava lokalne izvatke pri prvom postavljanju. Izravna pretraga državnog registra još nije povezana.
 
 **UAT-009** Na početnom zaslonu odaberi **Postavi uz AI (JSON)** ili ručni unos. [CroLedgerSetup 1.0](requirements/setup-import.md) preuzima obrt, razdoblje i bankovne upute. Naknadne promjene računa dostupne su u postavkama. Povijesne račune uvozi zasebno putem CLIF-a.

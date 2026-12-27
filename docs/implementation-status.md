@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#125** Guided setup supports earlier tax periods, repeatable activity and unit fields, account preferences and a specific due date. The user controls all communication with ChatGPT. No automatic uploads or live bank verification.
+
 **#109** First setup checks the owner OIB and searches administrator-provided local extracts. Direct registry access remains unverified. No schema change.
 
 **#113** [Local setup import](requirements/setup-import.md) was exercised on an isolated HTTPS installation. Paste, cancel, file input, missing email, correction, explicit confirmation and a bank-only update passed. Existing production data was not used. No database migration.

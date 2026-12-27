@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Guided HR/EN trade setup with a copyable ChatGPT template, field review links, tax history and multiple bank accounts. Choose a payment account per customer or invoice and a future due date. Existing JSON records remain readable. No database migration (#125).
+
 - First setup checks the trade owner OIB and fills name and address from matching local Trade Register extracts after a valid check digit (#109).
 
 - Add a separate, reviewed setup JSON for sole traders and bank-only updates. Sole traders can use international IBANs. Company validation is unchanged (#113).

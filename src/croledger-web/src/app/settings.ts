@@ -24,7 +24,7 @@ interface NumberPreview {
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {
       @if (taxpayer.form==='obrt' && api.session()?.isAdmin && !api.session()?.isDemo) {
-        <a mat-stroked-button routerLink="/setup-import">{{ locale.t(firstSetup() ? 'setupAI' : 'setupBankAI') }}</a>
+        <a mat-stroked-button routerLink="/setup-import">{{ locale.t(firstSetup() ? 'setupAI' : 'bankManage') }}</a>
       }
       @if (firstSetup() && taxpayer.form === 'obrt' && api.session()?.isAdmin) {
         <section class="panel">
@@ -40,6 +40,7 @@ interface NumberPreview {
       <section class="panel">
         <h2>{{ locale.t('taxpayer') }}</h2>
         @if (api.session()?.isDemo) { <p class="notice">{{ locale.t('demoProfile') }}</p> }
+        <small>{{ locale.t('requiredStar') }}</small>
         <form #profile="ngForm" (input)="saved.set(false)" (change)="saved.set(false)" (ngSubmit)="save(taxpayer)">
           <fieldset class="form-grid profile-fields" [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
             <label>{{ locale.t('legalForm') }}
@@ -96,12 +97,7 @@ interface NumberPreview {
               </select>
             </label>
             <label>{{ locale.t('email') }}<input type="email" name="email" required email maxlength="150" [(ngModel)]="taxpayer.email"></label>
-            <label>{{ locale.t('iban') }}
-              <input name="iban" [required]="taxpayer.form === 'jdoo' || !!taxpayer.bic" maxlength="42" [(ngModel)]="taxpayer.iban">
-            </label>
-            <label>{{ locale.t('bic') }}
-              <input name="bic" [required]="taxpayer.form === 'jdoo' || !!taxpayer.iban" maxlength="13" [(ngModel)]="taxpayer.bic">
-            </label>
+            <h3 class="wide">{{ locale.t('invoiceDefaults') }}</h3>
             <label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series" (ngModelChange)="preview(taxpayer)"></label>
             <label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber" (ngModelChange)="preview(taxpayer)"></label>
             @if (taxpayer.form === 'obrt' && api.session()?.isAdmin) {
@@ -128,6 +124,13 @@ interface NumberPreview {
             </label>
             <label>{{ locale.t('paymentTerms') }}
               <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="taxpayer.paymentTermsDays">
+            </label>
+            <h3 class="wide">{{ locale.t('payTo') }}</h3>
+            <label>{{ locale.t('iban') }}
+              <input name="iban" [required]="taxpayer.form === 'jdoo' || !!taxpayer.bic" maxlength="42" [(ngModel)]="taxpayer.iban">
+            </label>
+            <label>{{ locale.t('bic') }}
+              <input name="bic" [required]="taxpayer.form === 'jdoo' || !!taxpayer.iban" maxlength="13" [(ngModel)]="taxpayer.bic">
             </label>
             <section class="book-fields wide">
               <h3>{{ locale.t('gbpPaymentDetails') }}</h3>
@@ -192,7 +195,7 @@ interface NumberPreview {
       </section>
     } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
   `,
-  styles: ['.profile-fields { border: 0; padding: 0; margin: 0; min-width: 0; }'],
+  styles: ['label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem} .profile-fields { border: 0; padding: 0; margin: 0; min-width: 0; }'],
 })
 export class SettingsPage {
   readonly api = inject(Api);

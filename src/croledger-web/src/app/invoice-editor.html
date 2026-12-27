@@ -28,13 +28,23 @@
           @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
         </select>
       </label>
+      @if (banks().length && (draft.currency==='GBP' || draft.currency==='EUR')) {
+        <label>{{ locale.t('payTo') }}
+          <select name="paymentAccount" required [ngModel]="draft.paymentAccount" (ngModelChange)="pick(draft,$event)">
+            @for (bank of banks(); track bank.id) {
+              @if (bank.currency===draft.currency) { <option [value]="bank.id">{{ bank.label }}</option> }
+            }
+          </select>
+          @if (!account(draft)) { <small class="error">{{ locale.t('bankChanged') }}</small> }
+        </label>
+      }
       @if (draft.currency === 'GBP') {
         @let gbp = profile()?.gbpBank;
         <label>{{ locale.t('gbpPaymentRoute') }}
-          <select name="gbpPaymentRoute" [(ngModel)]="draft.gbpPaymentRoute">
-            <option [ngValue]="null">{{ locale.t('gbpStandard') }}</option>
-            <option value="local" [disabled]="!gbp?.sortCode">{{ locale.t('gbpLocal') }}</option>
-            <option value="swift" [disabled]="!gbp?.iban">{{ locale.t('gbpSwift') }}</option>
+          <select name="gbpPaymentRoute" [required]="!!draft.paymentAccount" [(ngModel)]="draft.gbpPaymentRoute">
+            <option [ngValue]="null">{{ draft.paymentAccount?'—':locale.t('gbpStandard') }}</option>
+            <option value="local" [disabled]="!(account(draft)?.local ?? gbp?.sortCode)">{{ locale.t('gbpLocal') }}</option>
+            <option value="swift" [disabled]="!(account(draft)?.swift ?? gbp?.iban)">{{ locale.t('gbpSwift') }}</option>
           </select>
           <a routerLink="/settings">{{ locale.t('gbpPaymentDetails') }}</a>
         </label>
@@ -42,8 +52,9 @@
       <label>{{ locale.t('invoiceLanguage') }}
         <select name="language" [(ngModel)]="draft.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
       </label>
-      <label>{{ locale.t('paymentTerms') }}
-        <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="draft.paymentTermsDays">
+      <label>{{ locale.t('due') }} *
+        <input type="date" name="dueDate" required [min]="dateAfter(1)" [ngModel]="draft.dueDate" (ngModelChange)="setDue(draft,$event)">
+        @if (draft.dueDate && today && draft.dueDate <= today) { <small class="error">{{ locale.t('futureDue') }}</small> }
       </label>
       <label>{{ locale.t('vatScope') }}
         <select name="vatScope" [(ngModel)]="draft.vatScope">

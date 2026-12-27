@@ -117,10 +117,14 @@ public static class Validation
         };
     }
 
+    private static string? BankKey(string? id) => id is null || id.Length == 64 && id.All(char.IsAsciiHexDigit)
+        ? id : throw new RuleViolation("bankChanged");
+
     public static CustomerDetails Customer(CustomerDetails input) => input with
     {
         Name = Require(input.Name, 150, "name"),
         Address = Require(input.Address, 250, "address"),
+        EurAccount = BankKey(input.EurAccount), GbpAccount = BankKey(input.GbpAccount),
         BillingCountry = Country(input.BillingCountry, "billingCountry"),
         TaxEstablishment = OptionalCountry(input.TaxEstablishment),
         BusinessIdentifier = Optional(input.BusinessIdentifier, 80, "businessIdentifier"),
@@ -151,7 +155,7 @@ public static class Validation
             ExchangeRate = input.Currency == "EUR" ? null : ExchangeRate(input.ExchangeRate),
             AccountingRate = input.Currency == "EUR" ? null : ExchangeRate(input.AccountingRate),
             VatVerification = Optional(input.VatVerification, 250, "vatVerificationRequired"),
-            PaymentTermsDays = Terms(input.PaymentTermsDays), Lines = lines
+            PaymentAccount = BankKey(input.PaymentAccount), PaymentTermsDays = Terms(input.PaymentTermsDays), Lines = lines
         };
     }
 

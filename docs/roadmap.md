@@ -1,5 +1,7 @@
 # CroLedger implementation roadmap
 
+[Guided setup #125](requirements/setup-import.md) covers UAT-011 through UAT-017. Repeat user acceptance testing on an empty Local profile with both manual and assisted entry.
+
 [UAT-005](requirements/registry-lookup.md) supports local extracts. Keep #109 open for confirmation of an authorized live owner lookup interface and end-to-end verification.
 
 [UAT-009](requirements/setup-import.md) adds reviewed JSON onboarding and bank updates alongside manual setup. Live registry requests remain a separate task.

@@ -74,12 +74,21 @@ public sealed partial class FlatRateTaxReportTests
             var invoices = issuing.ServiceProvider.GetRequiredService<InvoicingService>();
             var customer = await directory.SaveCustomer(null,new("Fictitious London Ltd","Example House, London","GB","GB",
                 CustomerKind.Business,"SYNTHETIC",null,"GBP","en",30),ct);
+            var choices = await http.GetFromJsonAsync<JsonElement>("/api/payment-accounts",ct);
+            var firstKey = choices[0].GetProperty("id").GetString();
+            Assert.DoesNotContain("00001234",choices.GetRawText());
             var date = new DateOnly(2026,12,12);
             var draft = await invoices.Create(new(customer.Id,"GBP","en",date,30,CroatianVatScope.OutsideScope,"GB",
                 "Synthetic B2B classification",[new("Services","hour",1m,600m,0m)],true,
                 CrossBorderVatTreatment.NonEuReverseCharge,new(1.175m,date,"Synthetic rate"),GbpPaymentRoute:GbpPaymentRoute.Local),ct);
             Assert.Equal("2026-INV-000001",draft.ProposedNumber);
+            var overdue = await invoices.Create(draft.Draft with { DueDate=date },ct);
+            var problem = await Assert.ThrowsAsync<RuleViolation>(()=>invoices.Issue(overdue.Summary.Id,new(overdue.Version),"admin",ct));
+            Assert.Equal("futureDue",problem.Code);
+            draft = await invoices.Update(draft.Summary.Id,new(draft.Version,draft.Draft with
+                { DueDate=new DateOnly(2027,1,7), PaymentAccount=firstKey }),ct);
             var issued = await invoices.Issue(draft.Summary.Id,new(draft.Version,draft.ProposedNumber),"admin",ct);
+            Assert.Equal(new DateOnly(2027,1,7),issued.Summary.DueDate);
             var pdf = await invoices.GetPdf(issued.Summary.Id,ct);
             var update = JsonNode.Parse(json)!.AsObject();
             update["scope"]="banks";
@@ -87,6 +96,12 @@ public sealed partial class FlatRateTaxReportTests
             update.Remove("tax");
             update.Remove("sources");
             update["accounts"]![0]!["accountNumber"]="00005678";
+            var extra = update["accounts"]![0]!.DeepClone();
+            extra["primary"]="no";
+            extra["route"]="local";
+            extra["iban"]=extra["bic"]=null;
+            extra["accountNumber"]="00004321";
+            update["accounts"]!.AsArray().Add(extra);
             var bank = update.ToJsonString();
             var before = await Preview(bank);
             await Apply(bank,before);
@@ -94,6 +109,36 @@ public sealed partial class FlatRateTaxReportTests
                 new { json=bank,review=before.GetProperty("review").GetString(),confirmed=true },ct);
             await CheckProblem(stale,HttpStatusCode.Conflict,"setupChanged",ct);
             await Apply(bank,await Preview(bank));
+            var options = await http.GetFromJsonAsync<JsonElement>("/api/payment-accounts",ct);
+            Assert.Equal(2,options.GetArrayLength());
+            var secondary = options[1].GetProperty("id").GetString();
+            await using var fresh = app.Services.CreateAsyncScope();
+            var other = fresh.ServiceProvider.GetRequiredService<InvoicingService>();
+            var clients = fresh.ServiceProvider.GetRequiredService<BusinessDirectory>();
+            var secondCustomer = await clients.SaveCustomer(null,customer.Details with { Name="Second Ltd", GbpAccount=secondary },ct);
+            var expired = await other.Create(draft.Draft,ct);
+            var unavailable = await Assert.ThrowsAsync<RuleViolation>(()=>other.Issue(expired.Summary.Id,new(expired.Version),"admin",ct));
+            Assert.Equal("bankChanged",unavailable.Code);
+            var alternative = await other.Create(draft.Draft with { CustomerId=secondCustomer.Id,PaymentAccount=null,DueDate=null },ct);
+            var selected = await other.Issue(alternative.Summary.Id,new(alternative.Version),"admin",ct);
+            Assert.Equal(secondary,selected.Draft.PaymentAccount);
+            var secondPdf = await other.GetPdf(selected.Summary.Id,ct);
+            using (var document = UglyToad.PdfPig.PdfDocument.Open(secondPdf.Content))
+            {
+                var text = string.Concat(document.GetPages().Select(p=>p.Text));
+                Assert.Contains("00004321",text);
+                Assert.DoesNotContain("00005678",text);
+            }
+            var preferenceOverride = await other.Create(alternative.Draft with
+                { PaymentAccount=options[0].GetProperty("id").GetString() },ct);
+            var overridden = await other.Issue(preferenceOverride.Summary.Id,new(preferenceOverride.Version),"admin",ct);
+            Assert.Equal(options[0].GetProperty("id").GetString(),overridden.Draft.PaymentAccount);
+            extra["active"]="no";
+            var disabled = update.ToJsonString();
+            await Apply(disabled,await Preview(disabled));
+            Assert.Single((await http.GetFromJsonAsync<JsonElement>("/api/payment-accounts",ct)).EnumerateArray());
+            Assert.Equal(secondPdf.Content,(await other.GetPdf(selected.Summary.Id,ct)).Content);
+            Assert.Equal(date.AddDays(30),selected.Summary.DueDate);
             Assert.Single((await http.GetFromJsonAsync<JsonElement>("/api/tax/profile",ct)).EnumerateArray());
             Assert.Equal(pdf.Content,(await invoices.GetPdf(issued.Summary.Id,ct)).Content);
             var saved = await http.GetFromJsonAsync<JsonElement>("/api/taxpayer",ct);

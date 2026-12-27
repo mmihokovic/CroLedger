@@ -10,6 +10,62 @@ public sealed class SetupImportTests
 {
     private static string Example => Encoding.UTF8.GetString(SetupImport.Example);
 
+    [Fact]
+    public void GuidedSetupDefaultsListsAndOpenPeriodRoundTrip()
+    {
+        var doc = JsonNode.Parse(Example)!;
+        var tax = doc["tax"]!;
+        doc["business"]!["terms"] = null;
+        tax["vat"] = null;
+        tax["evidence"] = null;
+        tax["activities"] = new JsonArray("Programming","Design");
+        tax["units"] = new JsonArray("Zagreb","Split");
+        tax["ongoing"] = "yes";
+        tax["to"] = null;
+        var first = tax.DeepClone();
+        first["from"]="2025-01-01";
+        first["to"]="2025-06-30";
+        first["ongoing"]="no";
+        var second = first.DeepClone();
+        second["from"]="2025-07-01";
+        second["to"]="2025-12-31";
+        second["regime"]="income";
+        second["vat"]="outsideRegister";
+        doc["history"] = new JsonArray(first,second);
+        var check = SetupImport.Check(doc.ToJsonString(),null);
+        Assert.Empty(check.Errors);
+        Assert.Equal(30,check.Profile!.PaymentTermsDays);
+        Assert.Equal(VatStatus.OutsideRegister,check.Profile.VatStatus);
+        Assert.Equal(check.Profile.Oib,check.Data["accounts"]![0]!["ownerOib"]!.ToString());
+        var periods = check.Tax!.Periods;
+        Assert.Equal(3,periods.Length);
+        Assert.Equal(DateOnly.MaxValue,periods[2].To);
+        Assert.Equal("Programming | Design",periods[2].Activities);
+        Assert.Equal("Zagreb | Split",periods[2].Units);
+        Assert.Equal(periods,SetupImport.Check(check.Data.ToJsonString(),null).Tax!.Periods);
+        second["to"]="2026-01-01";
+        Assert.Contains(SetupImport.Check(doc.ToJsonString(),null).Errors,e=>e.Code=="tradeOverlap");
+    }
+
+    [Fact]
+    public void MultipleAccountsHaveOneActiveDefaultPerCurrency()
+    {
+        var doc = JsonNode.Parse(Example)!;
+        var accounts = doc["accounts"]!.AsArray();
+        for (var i=0;i<13;i++)
+        {
+            var row = accounts[0]!.DeepClone();
+            row["route"]="local";
+            row["iban"]=row["bic"]=null;
+            row["accountNumber"]=i.ToString("D8");
+            row["primary"]=null;
+            accounts.Add(row);
+        }
+        Assert.Empty(SetupImport.Check(doc.ToJsonString(),null).Errors);
+        accounts[0]!["active"]="no";
+        Assert.Contains(SetupImport.Check(doc.ToJsonString(),null).Errors,e=>e.Code=="setupPrimary");
+    }
+
     [Theory]
     [InlineData("11000000004","11000000005","business.oib")]
     [InlineData("GB96DEMO00000000001234","GB00DEMO00000000001234","accounts[0].iban")]

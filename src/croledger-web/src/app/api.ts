@@ -63,7 +63,10 @@ export interface CompanyProfile {
   paidCapital: string;
 }
 
+export interface BankChoice { id:string; currency:string; label:string; primary:boolean; local:boolean; swift:boolean }
 export interface Customer {
+  eurAccount?:string|null;
+  gbpAccount?:string|null;
   name: string;
   address: string;
   billingCountry: string;
@@ -87,6 +90,8 @@ export interface Line {
 }
 
 export interface Draft {
+  dueDate?:string|null;
+  paymentAccount?:string|null;
   customerId: string;
   currency: Currency;
   language: Language;

@@ -1,3 +1,4 @@
+import { Entries } from './entries';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,9 +22,10 @@ export const regimes: Record<TradePeriod['regime'], Message> = {
 };
 
 @Component({
-  imports: [FormsModule, RouterLink, MatButtonModule],
+  imports: [Entries, FormsModule, RouterLink, MatButtonModule],
   templateUrl: './trade-profile.html',
   styles: [`
+    label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem}
     fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
     .panel { margin-bottom: 1rem; }
     summary { cursor: pointer; font-weight: 600; }
@@ -59,8 +61,8 @@ export class TradeProfilePage {
         this.prior = structuredClone(current.prior2026 ?? this.prior);
       } else {
         const year = this.api.session()!.today.slice(0, 4);
-        this.periods = [{ from: year + '-01-01', to: year + '-12-31', regime: 'flatRate',
-          state: 'active', insurance: '', joint: false, vatStatus: taxpayer.vatStatus === 'unknown' ? '' : taxpayer.vatStatus,
+        this.periods = [{ from: year + '-01-01', to: '9999-12-31', regime: 'flatRate',
+          state: 'active', insurance: '', joint: false, vatStatus: taxpayer.vatStatus === 'unknown' ? 'outsideRegister' : taxpayer.vatStatus,
           vatIdentifier: taxpayer.vatIdentifier, relief: 'none', activities: '', units: '', residence: '', evidence: '' }];
       }
       this.ready.set(true);
@@ -73,19 +75,23 @@ export class TradeProfilePage {
     this.request = crypto.randomUUID();
   }
 
+  defaultVat(p:TradePeriod) {
+    if (p.regime==='flatRate' && !p.vatStatus) p.vatStatus='outsideRegister';
+  }
+
   add(): void {
     this.change();
     const last = this.periods.at(-1)!;
     const day = new Date(last.to + 'T00:00:00Z');
     day.setUTCDate(day.getUTCDate() + 1);
     const from = day.toISOString().slice(0, 10);
-    this.periods.push({ ...last, from, to: from.slice(0, 4) + '-12-31', evidence: '' });
+    this.periods.push({ ...last, from, to: '9999-12-31', evidence: '' });
   }
 
   save(): Promise<void> {
     return this.state.run(async () => {
       if (!this.reviewed) return;
-      const periods = this.periods.map(p => ({ ...p, vatIdentifier: p.vatIdentifier?.trim().toUpperCase() || null }))
+      const periods = this.periods.map(p => ({ ...p, evidence:p.evidence.trim() || 'Ručna potvrda / Manual confirmation', vatIdentifier: p.vatIdentifier?.trim().toUpperCase() || null }))
         .sort((a, b) => a.from.localeCompare(b.from));
       const prior2026 = this.prior.source === 'archive' ? null : { ...this.prior,
         receiptsEur: this.prior.source === 'external' ? decimalInput(this.prior.receiptsEur ?? '') : null };
