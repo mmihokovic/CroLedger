@@ -6,6 +6,7 @@ using System.Xml.Linq;
 using CroLedger.Application;
 using CroLedger.Domain;
 using CroLedger.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -152,6 +153,56 @@ public sealed partial class FlatRateTaxReportTests
             var report = Assert.Single(reread.GetProperty("reports").EnumerateArray());
             Assert.Equal("TEST-PO-SD", report.GetProperty("filing").GetProperty("reference").GetString());
             Assert.False(report.GetProperty("kprChanged").GetBoolean());
+
+            using var anonymous = app.CreateClient(new() { AllowAutoRedirect = false });
+            using var deniedTrace = await anonymous.GetAsync(tracePath, ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, deniedTrace.StatusCode);
+            // Exercise a backup restore into an isolated database, then change only the receipt identity.
+            var restored = new NpgsqlConnectionStringBuilder(connection);
+            var user = restored.Username!;
+            var dump = await postgres.ExecAsync(["pg_dump", "-U", user, "-Fc", "-f", "/tmp/posd.dump", restored.Database!], ct);
+            Assert.Equal(0, dump.ExitCode);
+            restored.Database = "rehearsal";
+            Assert.Equal(0, (await postgres.ExecAsync(["createdb", "-U", user, "rehearsal"], ct)).ExitCode);
+            var recovery = await postgres.ExecAsync(
+                ["pg_restore", "-e", "-U", user, "-d", "rehearsal", "/tmp/posd.dump"], ct);
+            Assert.Equal(0, recovery.ExitCode);
+            const string purpose = "CroLedger synthetic recovery probe";
+            var probe = app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(purpose).Protect("test");
+            var recoveredState = Directory.CreateDirectory(Path.Combine(statePath, "recovered")).FullName;
+            var recoveredKeys = Directory.CreateDirectory(Path.Combine(recoveredState, "keys")).FullName;
+            foreach (var key in Directory.GetFiles(Path.Combine(statePath, "keys"), "*.xml"))
+                File.Copy(key, Path.Combine(recoveredKeys, Path.GetFileName(key)));
+            await using (var copy = new DemoApi(restored.ConnectionString, recoveredState, clock))
+            {
+                var protector = copy.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector(purpose);
+                Assert.Equal("test", protector.Unprotect(probe));
+                using var client = copy.CreateClient(new() { AllowAutoRedirect = false });
+                using var auth = await Post(client, "/api/session/login", new { password }, ct);
+                auth.EnsureSuccessStatusCode();
+                Assert.Equal(xml, await client.GetByteArrayAsync(reportPath + "/xml", ct));
+                Assert.Equal(acknowledgement, await client.GetByteArrayAsync(reportPath + "/filing", ct));
+                var before = await client.GetFromJsonAsync<JsonElement>(tracePath, ct);
+                Assert.Equal(trace.GetProperty("book").GetRawText(), before.GetProperty("book").GetRawText());
+                var payments = $"/api/invoices/{invoiceId}/payments";
+                using var undo = await Post(client, $"{payments}/{originalPaymentId}/reverse",
+                    new { id = Guid.NewGuid(), reference = "RESTORE-TEST", reason = "Synthetic identity correction" }, ct);
+                undo.EnsureSuccessStatusCode();
+                var replacementId = Guid.NewGuid();
+                await PostForJson(client, payments, new {
+                    id = replacementId, receivedOn = "2026-12-10", amount = "600", euroPerUnit = "1.175",
+                    rateDate = "2026-12-10", rateEvidence = "Synthetic", treatment = "turnover",
+                    exclusionReason = (string?)null, bankReference = "Synthetic bank reference"
+                }, ct);
+                var result = await client.GetFromJsonAsync<JsonElement>(path, ct);
+                Assert.True(Assert.Single(result.GetProperty("reports").EnumerateArray()).GetProperty("kprChanged").GetBoolean());
+                var changed = await client.GetFromJsonAsync<JsonElement>(tracePath, ct);
+                Assert.Equal(originalPaymentId, Assert.Single(changed.GetProperty("receiptIds").EnumerateArray()).GetGuid());
+                var active = Assert.Single(changed.GetProperty("current").EnumerateArray(), e => e.GetProperty("included").GetBoolean());
+                Assert.Equal(replacementId, active.GetProperty("id").GetGuid());
+                Assert.Equal(705m, Amount(active, "euroAmount"));
+                Assert.Equal(xml, await client.GetByteArrayAsync(reportPath + "/xml", ct));
+            }
 
             await CheckTurnoverBook(http, invoiceId, originalPaymentId, ct);
             var after = await http.GetFromJsonAsync<JsonElement>(tracePath, ct);

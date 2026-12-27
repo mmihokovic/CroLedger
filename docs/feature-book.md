@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**O05.14** [Probni prijenos i obnova](release-0.10.md) odvajaju provjere kroz preglednik od testova API-ja. Storno i ponovni unos iste svote moraju promijeniti identitet primitka.
+
 **O03A.5** Usporedi otvorene stavke u izvezenom TO-KPI/Izdani.csv sa stanjem na početku dana prijelaza. Kasnije uplate zatvaraju početne stavke bez ponovnog povećanja paušalnih primitaka.
 
 **O02.1** Na pregledu otvori mjesečnu provjeru. Odaberi godinu, mjesec, oznaku računa i valutu. Pokrivenost datumima ne potvrđuje saldo. Provjeri rješenje i uplate prema PKK-u u evidenciji svake obveze.

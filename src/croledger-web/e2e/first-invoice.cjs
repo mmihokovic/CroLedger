@@ -11,8 +11,11 @@ module.exports = async function firstInvoice(page, get) {
   const button = name => page.getByRole('button', { name, exact: true });
   const sample = await get('imports/example');
   delete sample.transactions;
+  sample.openingBalances = [{account:'SYN-GBP', date:today, currency:'GBP', amount:'5000', sourceFile:'history.xlsx'}];
   const previous = { ...sample.invoices[0], issueDate: yesterday, sourceFile: 'history.xlsx' };
   sample.invoices = [21, 22].map(n => ({ ...previous, number: n + '-1-1', sourceLocation: 'Invoices!A' + n }));
+  const settlementYear = today > year+'-01-08' ? Number(year) : Number(year)-1;
+  sample.invoices.push({...previous,number:'DEC-40',issueDate:(settlementYear-1)+'-12-22',sourceLocation:'December!A40'});
   await page.goto('/imports');
   await page.locator('input[type=file]').setInputFiles({
     name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sample))
@@ -24,8 +27,14 @@ module.exports = async function firstInvoice(page, get) {
   await page.getByRole('link', { name: 'Transfer to register' }).first().click();
   await page.getByRole('heading', { name: 'Original documents' }).waitFor();
   const missing = page.getByLabel('Why is the original missing?');
-  assert.equal(await missing.count(), 2);
+  assert.equal(await missing.count(), 4);
   for (const field of await missing.all()) await field.fill('Generated test row without a real document');
+  const december = page.locator('article').filter({hasText:'DEC-40'});
+  await december.getByRole('button',{name:'Add prior settlement'}).click();
+  await december.locator('input[type=date]').fill(settlementYear+'-01-08');
+  await december.locator('input[inputmode=decimal]').fill('3999');
+  await december.locator('.form-grid input[maxlength="500"]').fill('Synthetic January statement');
+  await december.getByText('1.00 GBP',{exact:true}).waitFor();
   // On 1 January the previous day belongs to a different numbering year.
   const sameYear = yesterday.startsWith(year);
   if (sameYear) await page.getByLabel('Numbering continuity', { exact: true }).selectOption({ label: '22 → 23-1-1' });
@@ -35,6 +44,10 @@ module.exports = async function firstInvoice(page, get) {
   await button('Apply transfer').click();
   await page.getByText('Transfer applied', { exact: true }).waitFor();
   assert.deepEqual(await kpr(), before);
+  await december.getByText('1.00 GBP',{exact:true}).waitFor();
+  const coverage = await get('receipts/revolut/coverage?account=SYN-GBP&currency=GBP');
+  assert.equal(coverage.openingCount, 1);
+  assert.equal(Number(coverage.check.opening), 5000);
   const expected = sameYear ? '23-1-1' : year + '-DEV-000001';
   await page.goto('/settings');
   await page.getByText(sameYear ? '22-1-1 → ' + expected : expected, { exact: true }).waitFor();
@@ -73,12 +86,19 @@ module.exports = async function firstInvoice(page, get) {
   await page.goto('/receipts/revolut');
   await page.locator('input[type=file]').setInputFiles({
     name: 'split.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('Date completed (UTC),ID,Type,Currency,Amount,Fee\n' + today + ',SPLIT37,TRANSFER,GBP,1000,0')
+    buffer: Buffer.from('Date completed (UTC),ID,Type,Currency,Amount,Fee,Total amount,Fee currency,Description\n' +
+      today + ',SPLIT37,TRANSFER,GBP,1000,0,1000,GBP,Third party payer\n' +
+      today + ',FEE40,TRANSFER,GBP,4000,-1,3999,GBP,Fee review\n' +
+      today + ',REFUND40,TRANSFER,GBP,-25.50,0,-25.50,GBP,Customer refund')
   });
   await page.locator('form:has(input[type=file])').getByRole('button', { name: 'Preview statement', exact: true }).click();
   await page.getByLabel(/I checked the account/).check();
   await button('Import statement').click();
   const row = page.locator('tr').filter({ hasText: 'SPLIT37' });
+  const fee = page.locator('tr').filter({ hasText: 'FEE40' });
+  await fee.waitFor();
+  assert.equal(await fee.getByRole('button',{name:'Allocate or link'}).count(),0);
+  assert.deepEqual(await kpr(), before);
   await row.getByRole('button', { name: 'Allocate or link' }).click();
   await page.locator('label').filter({ hasText: expected + ' ·' }).locator('input').fill('900');
   await page.locator('[name="splitRate"]').fill('1.175');
@@ -103,5 +123,27 @@ module.exports = async function firstInvoice(page, get) {
   assert.deepEqual(await kpr(), posted);
   assert.deepEqual(await (await page.request.get(path)).body(), pdf);
   console.log('Verified partial credit on an issued UK invoice and unchanged KPR and PDF.');
+  await page.locator('[name=linkNumber]').fill('CN-DEMO-40');
+  await page.locator('[name=linkAmount]').fill('200');
+  await page.locator('[name=linkEvidence]').fill('Synthetic additional credit');
+  await page.locator('[name=linkConfirmed]').check();
+  await button('Save link or correction').click();
+  await page.getByText(/CN-DEMO-40/).waitFor();
+  const links = () => get('invoices/' + invoice.summary.id + '/adjustments');
+  assert.equal(Number((await links()).customerBalance),25.50);
+  await page.locator('[name=linkKind]').selectOption('refund');
+  for (const [field, text] of [['linkCredit','CN-DEMO-40'],['linkSource','25.5']]) {
+    const select = page.locator('[name='+field+']');
+    await select.selectOption(await select.locator('option').filter({hasText:text}).getAttribute('value'));
+  }
+  await page.locator('[name=linkEvidence]').fill('Synthetic refund bank reference');
+  await page.locator('[name=linkConfirmed]').check();
+  const saved = page.waitForResponse(r=>r.url().endsWith('/adjustments') && r.request().method()==='POST');
+  await button('Save link or correction').click();
+  assert((await saved).ok());
+  assert.equal(Number((await links()).customerBalance),0);
+  assert.deepEqual(await kpr(), posted);
+  assert.deepEqual(await (await page.request.get(path)).body(), pdf);
+  console.log('Verified opening, third-party payment, fee, credit and refund without duplicate turnover.');
   return { path, pdf };
 };

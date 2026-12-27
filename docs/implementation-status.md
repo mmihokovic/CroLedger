@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#40** [Migration and recovery evidence](release-0.10.md) includes the bank, transfer and PO-SD expectations, a disposable database comparison and outstanding manual acceptance cases.
+
 **#78 · 27 December 2026** [PostgreSQL handover regression](../tests/CroLedger.IntegrationTests/HandoverTests.cs) and [boundary cases](../tests/CroLedger.UnitTests/TradeLimitsTests.cs). The earlier Edge checks below cover both languages, the alert, filing drafts and the confirmation screen. The additional unpaid invoice was checked by API and ZIP, not replayed manually in Edge.
 
 - Two GBP 1,200 invoices. Before 1 November only GBP 200 was paid, leaving GBP 1,000 and 1,200 in the exported opening column. At 1.20 EUR per GBP, EUR 240 remains in the flat-rate period. The GBP 100 on the boundary and GBP 900 later contribute EUR 1,200 once after confirmation. Remaining customer balances are GBP 0 and 1,200. Supplier balance is EUR 400 − 90 − 10 − 120 = 180. Replay, reversal, protected profile and archive identity are asserted.
