@@ -750,6 +750,7 @@ public sealed partial class FlatRateTaxReportTests
             var today = await http.GetFromJsonAsync<JsonElement>(path, ct);
             var quarter = CalendarRow(today, "advance", 4);
             Assert.Equal("dueToday", quarter.GetProperty("status").GetString());
+            Assert.Equal(20.85m, Amount(quarter, "paidEur"));
             Assert.Equal(30m, Amount(quarter, "outstandingEur"));
             Assert.Equal("settled", CalendarRow(today, "advance", 1).GetProperty("status").GetString());
             var contribution = CalendarRow(today, "monthlyContribution", 12);

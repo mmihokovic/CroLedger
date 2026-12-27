@@ -108,7 +108,7 @@ public sealed class FlatRateTaxCalendar(CroLedgerDb db, BusinessDirectory direct
                 TaxCalendarStatus.Planned);
         var outstanding = Math.Max(0m, assessment.AmountEur - quarter.PaidEur);
         return new(TaxCalendarKind.Advance, quarter.Number, assessment.DueOn, TaxCalendarDateBasis.Confirmed,
-            PaymentStatus(outstanding, assessment.DueOn, today), assessment.AmountEur, outstanding, assessment.Evidence);
+            PaymentStatus(outstanding, assessment.DueOn, today), assessment.AmountEur, outstanding, assessment.Evidence, PaidEur: quarter.PaidEur);
     }
 
     private static TaxCalendarEntry Contribution(ContributionPeriod period, DateOnly today)
@@ -122,7 +122,7 @@ public sealed class FlatRateTaxCalendar(CroLedgerDb db, BusinessDirectory direct
         var outstanding = amounts?.Total ?? (facts.Assessed.Total == 0m ? 0m : (decimal?)null);
         var status = outstanding is { } amount ? PaymentStatus(amount, facts.DueOn, today) : TaxCalendarStatus.ToReconcile;
         return new(kind, month, facts.DueOn, TaxCalendarDateBasis.Confirmed, status, facts.Assessed.Total,
-            outstanding, facts.Evidence, amounts, facts.Settlement?.AsOf);
+            outstanding, facts.Evidence, amounts, facts.Settlement?.AsOf, PaidEur: facts.Settlement?.Paid.Total);
     }
 
     private static TaxCalendarEntry Posd(int year, PosdDeadlineConfirmation? confirmed, PosdSettlement? filing, DateOnly today)

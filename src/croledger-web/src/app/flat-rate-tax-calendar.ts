@@ -6,6 +6,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Api, RequestState } from './api';
 import { Locale, Message } from './locale';
 
+import type { Coverage } from './revolut';
+
 type Kind = 'advance' | 'monthlyContribution' | 'annualContribution' | 'posdFiling' | 'posdDifference' | 'posdCredit';
 type Status = 'planned' | 'open' | 'dueToday' | 'overdue' | 'settled' | 'filed' | 'toConfirm' | 'toReconcile'
   | 'reviewFilings' | 'creditAvailable' | 'creditCleared';
@@ -17,6 +19,7 @@ interface CalendarEntry {
   dueOn: string | null;
   dateBasis: DateBasis | null;
   status: Status;
+  paidEur: string | null;
   assessedEur: string | null;
   outstandingEur: string | null;
   creditRemainingEur: string | null;
@@ -51,10 +54,41 @@ export class FlatRateTaxCalendarPage {
   readonly state = new RequestState();
   readonly data = signal<CalendarYear | null>(null);
   readonly editor = signal<{ id: string; expectedVersion: number; dueOn: string; evidence: string } | null>(null);
+  readonly months = Array.from({length:12},(_,i)=>i+1);
+  private readonly requestedMonth = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('month'));
+  readonly month = signal(this.months.includes(this.requestedMonth) ? this.requestedMonth : 0);
+  readonly bankState = new RequestState();
+  readonly coverage = signal<Coverage|null>(null);
+  account = 'MAIN';
+  currency = 'GBP';
+  readonly covered = computed(() => {
+    const year = this.data()?.year;
+    const month = this.month();
+    if (!year || !month) return false;
+    const days = new Date(Date.UTC(year,month,0)).getUTCDate();
+    const prefix = year+'-'+String(month).padStart(2,'0')+'-';
+    const windows = this.coverage()?.windows ?? [];
+    for (let i=1;i<=days;i++) {
+      const date=prefix+String(i).padStart(2,'0');
+      if (!windows.some(w=>w.from && w.to && w.from<=date && date<=w.to)) return false;
+    }
+    return true;
+  });
+  checkBank() {
+    this.coverage.set(null);
+    const query=new URLSearchParams({account:this.account.trim(),currency:this.currency});
+    return this.bankState.run(async()=>this.coverage.set(await this.api.get<Coverage>('/receipts/revolut/coverage?'+query)));
+  }
   readonly onlyOpen = signal(false);
   readonly years = [2027, 2026, 2025];
   readonly entries = computed(() => {
-    const rows = this.data()?.entries ?? [];
+    const month = this.month();
+    const view = this.data();
+    const rows = view?.entries.filter(e=>!month || !e.dueOn ||
+      (Number(e.dueOn.slice(0,4))===view.year && Number(e.dueOn.slice(5,7))===month) ||
+      (e.kind==='monthlyContribution' && e.period===month) ||
+      (e.kind==='advance' && e.period!==null && e.period*3===month) ||
+      (month===12 && e.kind.startsWith('posd'))) ?? [];
     return this.onlyOpen() ? rows.filter(row => row.status !== 'settled' && row.status !== 'filed' && row.status !== 'creditCleared') : rows;
   });
   readonly kinds: Record<Kind, Message> = {

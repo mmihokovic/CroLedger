@@ -23,6 +23,12 @@ import { PaymentTable } from './payment-table';
         </a>
       </section>
     }
+    @if (api.session()?.isAdmin && api.session()?.form === 'obrt') {
+      <a mat-stroked-button routerLink="/taxes/calendar"
+        [queryParams]="{year:api.session()?.today?.slice(0,4), month:api.session()?.today?.slice(5,7)}">
+        {{ locale.t('monthlyReview') }}
+      </a>
+    }
     <div class="page-head">
       <h1>{{ locale.t('dashboard') }}</h1>
       <div class="actions">

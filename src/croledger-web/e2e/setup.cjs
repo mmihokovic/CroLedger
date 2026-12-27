@@ -11,6 +11,7 @@ async function run() {
     const session = {signedIn: true, isAdmin: true, form: 'obrt', today: '2026-03-01', isDemo: false};
     const history = [];
     let taxpayer = null;
+    let complete = false;
     let continued = false;
     const writes = [];
     await page.route('**/*', route => {
@@ -21,6 +22,18 @@ async function run() {
       if (!path.startsWith('/api/')) {
         const file = request.resourceType() === 'document' ? 'index.html' : path;
         return route.fulfill({path: join(__dirname, '../dist/croledger-web/browser', file)});
+      }
+      if (path === '/api/tax/calendar/2026') return route.fulfill({ json:{
+        year:2026, hasPosdWorkflow:true, confirmedDeadlines:[], entries:[{
+          kind:'advance', period:1, dueOn:'2026-03-31', dateBasis:'confirmed', evidence:'Q1 TEST',
+          assessedEur:'50.85', paidEur:complete?'50.85':'20.85', outstandingEur:complete?'0':'30',
+          creditRemainingEur:null, status:complete?'settled':'open'
+        }] } });
+      if (path === '/api/receipts/revolut/coverage') {
+        assert.equal(request.method(),'GET');
+        return route.fulfill({ json:{account:'MAIN',currency:'GBP',windows:[
+          {from:'2026-03-01',to:'2026-03-14'}, {from:complete?'2026-03-15':'2026-03-16',to:'2026-03-31'}
+        ]} });
       }
       if (path === '/api/registry/preview') {
         assert.equal(request.method(), 'POST');
@@ -109,6 +122,20 @@ async function run() {
     await page.waitForLoadState('networkidle');
     await expect(guide).toHaveCount(0);
     assert.deepEqual(writes, ['/api/taxpayer', '/api/taxpayer/continue-series', '/api/tax/profile']);
+    await page.getByText('Mjesečna provjera',{exact:true}).first().click();
+    const check = page.getByText('Provjeri razdoblje izvoda');
+    await check.click();
+    await expect(page.getByText(/Razdoblje izvoda nepotpuno/)).toBeVisible();
+    const row=page.locator('tr').filter({hasText:'Q1 TEST'});
+    await expect(row).toContainText('20,85');
+    await expect(row).toContainText('30,00');
+    complete=true;
+    await page.reload();
+    await check.click();
+    await expect(page.getByText(/Datumi pokriveni/)).toBeVisible();
+    await expect(row).toContainText('0,00');
+    await expect(row).not.toContainText('20,85');
+    assert.equal(writes.length,3);
     taxpayer = null;
     for (const mode of [{isDemo: true}, {isDemo: false, isAdmin: false}, {isAdmin: true, form: 'jdoo'}]) {
       Object.assign(session, mode);

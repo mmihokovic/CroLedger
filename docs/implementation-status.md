@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#91** The calendar reads recorded payments separately from outstanding amounts. The PostgreSQL test checks EUR 50.85 less 20.85 leaves 30.00. The browser fixture checks a missing 15 March and a complete month after reload. Coverage concerns dates for one account and currency only.
+
 **#90** New PO-SD versions freeze KPR and bank allocations. The PostgreSQL regression checks GBP 600 × 1.175 = EUR 705, differences of EUR 500 cash and EUR 295 non-cash and a subsequent reversal. No XML or schema change.
 
 ## UAT-003 · Registry previews
