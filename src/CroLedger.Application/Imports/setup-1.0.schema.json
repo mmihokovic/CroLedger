@@ -1,0 +1,493 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CroLedger Setup 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "scope"
+  ],
+  "properties": {
+    "format": {
+      "const": "CroLedgerSetup"
+    },
+    "version": {
+      "const": "1.0"
+    },
+    "scope": {
+      "enum": [
+        "full",
+        "banks"
+      ]
+    },
+    "business": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Trade name",
+          "x-hr": "Naziv obrta",
+          "maxLength": 500
+        },
+        "oib": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Owner OIB",
+          "x-hr": "OIB vlasnika",
+          "maxLength": 500
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Address",
+          "x-hr": "Sjedište",
+          "maxLength": 500
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Email",
+          "x-hr": "E-mail",
+          "maxLength": 500
+        },
+        "mbo": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Trade register ID",
+          "x-hr": "MBO",
+          "maxLength": 500
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Registry status",
+          "x-hr": "Status u registru",
+          "maxLength": 500
+        },
+        "started": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Started",
+          "x-hr": "Početak rada",
+          "maxLength": 500,
+          "format": "date"
+        },
+        "series": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Series",
+          "x-hr": "Serija",
+          "maxLength": 500
+        },
+        "firstNumber": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "First number",
+          "x-hr": "Prvi broj",
+          "maxLength": 500
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Invoice currency",
+          "x-hr": "Valuta računa",
+          "maxLength": 500,
+          "enum": [
+            "EUR",
+            "GBP",
+            null
+          ]
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Invoice language",
+          "x-hr": "Jezik računa",
+          "maxLength": 500,
+          "enum": [
+            "hr",
+            "en",
+            null
+          ]
+        },
+        "terms": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Payment terms (days)",
+          "x-hr": "Rok plaćanja u danima",
+          "maxLength": 500
+        }
+      }
+    },
+    "tax": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "From",
+          "x-hr": "Od",
+          "maxLength": 500,
+          "format": "date"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "To",
+          "x-hr": "Do",
+          "maxLength": 500,
+          "format": "date"
+        },
+        "regime": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Tax regime",
+          "x-hr": "Porezni režim",
+          "maxLength": 500,
+          "enum": [
+            "flatRate",
+            "income",
+            "profit",
+            null
+          ]
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Trade state",
+          "x-hr": "Stanje",
+          "maxLength": 500,
+          "enum": [
+            "active",
+            "seasonal",
+            "suspended",
+            "closed",
+            null
+          ]
+        },
+        "insurance": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Insurance",
+          "x-hr": "Osiguranje",
+          "maxLength": 500,
+          "enum": [
+            "mainActivity",
+            "otherActivity",
+            "none",
+            null
+          ]
+        },
+        "joint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Joint trade",
+          "x-hr": "Zajednički obrt",
+          "maxLength": 500,
+          "enum": [
+            "yes",
+            "no",
+            null
+          ]
+        },
+        "vat": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "VAT status",
+          "x-hr": "Status PDV-a",
+          "maxLength": 500,
+          "enum": [
+            "outsideRegister",
+            "registered",
+            null
+          ]
+        },
+        "vatId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "VAT ID",
+          "x-hr": "PDV ID",
+          "maxLength": 500
+        },
+        "relief": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Relief",
+          "x-hr": "Olakšica",
+          "maxLength": 500,
+          "enum": [
+            "none",
+            "vukovar",
+            "assistedArea",
+            "firstGroupIsland",
+            null
+          ]
+        },
+        "activities": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Activities",
+          "x-hr": "Djelatnosti",
+          "maxLength": 500
+        },
+        "units": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Business units",
+          "x-hr": "Poslovne jedinice",
+          "maxLength": 500
+        },
+        "residence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Residence",
+          "x-hr": "Prebivalište",
+          "maxLength": 500
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Evidence",
+          "x-hr": "Dokaz",
+          "maxLength": 500
+        }
+      }
+    },
+    "accounts": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Currency",
+            "x-hr": "Valuta",
+            "maxLength": 500,
+            "enum": [
+              "EUR",
+              "GBP",
+              null
+            ]
+          },
+          "primary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Use for invoicing",
+            "x-hr": "Za izdavanje",
+            "maxLength": 500,
+            "enum": [
+              "yes",
+              "no",
+              null
+            ]
+          },
+          "ownerOib": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Owner OIB",
+            "x-hr": "OIB vlasnika",
+            "maxLength": 500
+          },
+          "beneficiary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Beneficiary",
+            "x-hr": "Primatelj",
+            "maxLength": 500
+          },
+          "beneficiaryAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Beneficiary address",
+            "x-hr": "Adresa primatelja",
+            "maxLength": 500
+          },
+          "bankName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Bank name",
+            "x-hr": "Naziv banke",
+            "maxLength": 500
+          },
+          "bankAddress": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Bank address",
+            "x-hr": "Adresa banke",
+            "maxLength": 500
+          },
+          "registration": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Registration number",
+            "x-hr": "Registracijski broj",
+            "maxLength": 500
+          },
+          "opened": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Opened",
+            "x-hr": "Otvoren",
+            "maxLength": 500,
+            "format": "date"
+          },
+          "issued": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Confirmation issued",
+            "x-hr": "Potvrda izdana",
+            "maxLength": 500,
+            "format": "date"
+          },
+          "sortCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "UK sort code",
+            "x-hr": "UK sort code",
+            "maxLength": 500
+          },
+          "accountNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "UK account number",
+            "x-hr": "UK broj računa",
+            "maxLength": 500
+          },
+          "iban": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "IBAN",
+            "x-hr": "IBAN",
+            "maxLength": 500
+          },
+          "bic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "BIC/SWIFT",
+            "x-hr": "BIC/SWIFT",
+            "maxLength": 500
+          },
+          "correspondentBic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Intermediary BIC",
+            "x-hr": "Posrednički BIC",
+            "maxLength": 500
+          },
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Payment route",
+            "x-hr": "Način plaćanja",
+            "maxLength": 500,
+            "enum": [
+              "sepa",
+              "international",
+              "local",
+              "swift",
+              "both",
+              null
+            ]
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "maxProperties": 240,
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 250
+      }
+    }
+  }
+}

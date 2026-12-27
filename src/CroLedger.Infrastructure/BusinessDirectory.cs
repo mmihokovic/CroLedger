@@ -115,7 +115,8 @@ public sealed partial class BusinessDirectory(CroLedgerDb db, InstallationMode m
                 throw new RuleViolation("fixedTaxpayer", 409);
             if (hasBooks && previous.Iban != details.Iban)
                 throw new RuleViolation("fixedBookAccount", 409);
-            taxpayer.DetailsJson = JsonSerializer.Serialize(details);
+            taxpayer.DetailsJson = WithSetup(details, previous.Oib == details.Oib && previous.Form == details.Form
+                ? System.Text.Json.Nodes.JsonNode.Parse(taxpayer.DetailsJson)!["SetupEvidence"] : null);
         }
         if (details.Form == TaxpayerForm.Jdoo && !await db.BookAccounts.AnyAsync(ct))
             db.BookAccounts.AddRange(CompanyLedger.SuggestedAccounts());

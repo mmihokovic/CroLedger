@@ -7,6 +7,14 @@ internal static class TaxEndpoints
 {
     internal static void MapTax(this WebApplication app)
     {
+        var setup = app.MapGroup("/api/setup-import").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        setup.MapGet("/schema", () => Results.File(SetupImport.Schema, "application/schema+json", "setup-1.0.schema.json"));
+        setup.MapGet("/example", () => Results.File(SetupImport.Example, "application/json", "setup-1.0.example.json"));
+        setup.MapPost("/preview", (SetupRequest input, BusinessDirectory directory, BusinessClock clock, HttpContext http, CancellationToken ct) =>
+            directory.Setup(input, false, http.User.Identity!.Name!, clock, ct));
+        setup.MapPost("/apply", (SetupRequest input, BusinessDirectory directory, BusinessClock clock, HttpContext http, CancellationToken ct) =>
+            directory.Setup(input, true, http.User.Identity!.Name!, clock, ct));
+
         var monitor = app.MapGroup("/api/tax/limits/{year:int}").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
         monitor.MapGet("", (int year, TurnoverMonitor service, CancellationToken ct) => service.Read(year, ct));
         monitor.MapGet("/conversion", (int year, TradeConversions service, CancellationToken ct) => service.Preview(year, ct));

@@ -1,0 +1,47 @@
+{
+  "format": "CroLedgerSetup",
+  "version": "1.0",
+  "scope": "full",
+  "business": {
+    "name": "Example Studio",
+    "address": "Example 1, Zagreb",
+    "email": "studio@example.invalid",
+    "oib": "11000000004",
+    "currency": "GBP",
+    "series": "INV",
+    "firstNumber": "1",
+    "terms": "30",
+    "language": "en",
+    "started": "2025-01-01"
+  },
+  "tax": {
+    "regime": "flatRate",
+    "state": "active",
+    "to": "2026-12-31",
+    "insurance": "mainActivity",
+    "joint": "no",
+    "vat": "outsideRegister",
+    "relief": "none",
+    "activities": "Software",
+    "units": "Zagreb",
+    "residence": "Zagreb",
+    "evidence": "Synthetic decision",
+    "from": "2026-01-01"
+  },
+  "accounts": [
+    {
+      "currency": "GBP",
+      "primary": "yes",
+      "beneficiary": "Example Studio",
+      "sortCode": "00-00-00",
+      "accountNumber": "00001234",
+      "iban": "GB96DEMO00000000001234",
+      "bic": "DEMOGB20",
+      "route": "both"
+    }
+  ],
+  "sources": {
+    "business.name": "Synthetic extract",
+    "accounts[0].iban": "Synthetic GBP confirmation"
+  }
+}
