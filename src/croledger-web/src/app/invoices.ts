@@ -8,7 +8,8 @@ import { Locale } from './locale';
 interface Historical {
   id:string; batchId:string; paid:string; open:string;
   data:{number:string; issueDate:string; dueDate?:string; customer:string; country:string; total:string;
-    currency:string; sourceFile:string; lines:{description:string; quantity:string; unitPrice:string}[]};
+    currency:string; sourceFile:string; discountPercent?:string; discountAmount?:string;
+    lines:{description:string; quantity:string; unitPrice:string; discountPercent?:string; discountAmount?:string; lineTotal?:string; total?:string}[]};
 }
 
 @Component({
@@ -78,7 +79,20 @@ interface Historical {
               · {{ locale.t('hiOpen') }} {{ row.open }} {{ d.currency }}</summary>
             <p>{{ locale.t('hiRead') }} · {{ d.country }} · {{ locale.t('due') }} {{ locale.date(d.dueDate ?? null) }}</p>
             @for (line of d.lines; track $index) {
-              <p>{{ line.description }} · {{ line.quantity }} × {{ line.unitPrice }} {{ d.currency }}</p>
+              <p>{{ line.description }} · {{ line.quantity }} × {{ line.unitPrice }} {{ d.currency }}
+                @if (line.discountPercent || line.discountAmount) {
+                  · {{ locale.t('clifDiscount') }}
+                  @if (line.discountPercent) { {{ line.discountPercent }}% }
+                  @if (line.discountAmount) { {{ line.discountAmount }} {{ d.currency }} }
+                }
+                @if (line.lineTotal || line.total) { = {{ line.lineTotal ?? line.total }} {{ d.currency }} }
+              </p>
+            }
+            @if (d.discountPercent || d.discountAmount) {
+              <p>{{ locale.t('clifDiscount') }}
+                @if (d.discountPercent) { {{ d.discountPercent }}% }
+                @if (d.discountAmount) { {{ d.discountAmount }} {{ d.currency }} }
+              </p>
             }
             <a [routerLink]="['/imports',row.batchId,'transfer']">{{ locale.t('hiEvidence') }}</a> ·
             <a [href]="'/api/imports/'+row.batchId+'/original'">{{ locale.t('clifOriginal') }} · JSON</a>

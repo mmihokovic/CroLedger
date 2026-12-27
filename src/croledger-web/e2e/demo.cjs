@@ -76,6 +76,12 @@ async function run() {
       assert(invalid.errors.some(e => e.code === code));
       assert.equal(await button('Save proposals').count(), 0);
     }
+    const discounted = await preview('list.xlsx','Sales!A2:J2', {
+      lines:[{...sample.invoices[0].lines[0],discountPercent:'10',lineTotal:'3600'}],
+      discountAmount:'100', total:'3500'
+    });
+    assert.equal(discounted.added,1);
+    assert.deepEqual(discounted.errors,[]);
     const first = await preview('list.xlsx', 'Sales!A2:J2');
     assert.equal(first.added, 1);
     await page.getByLabel('I reviewed the sources and want to save the new proposals.').check();

@@ -243,6 +243,15 @@
         },
         "total": {
           "$ref": "#/$defs/money"
+        },
+        "discountPercent": {
+          "$ref": "#/$defs/unit"
+        },
+        "discountAmount": {
+          "$ref": "#/$defs/money"
+        },
+        "lineTotal": {
+          "$ref": "#/$defs/money"
         }
       }
     },
@@ -308,6 +317,12 @@
           "items": {
             "$ref": "#/$defs/text"
           }
+        },
+        "discountPercent": {
+          "$ref": "#/$defs/unit"
+        },
+        "discountAmount": {
+          "$ref": "#/$defs/money"
         }
       }
     },
@@ -366,6 +381,12 @@
           "items": {
             "$ref": "#/$defs/text"
           }
+        },
+        "discountPercent": {
+          "$ref": "#/$defs/unit"
+        },
+        "discountAmount": {
+          "$ref": "#/$defs/money"
         }
       }
     },

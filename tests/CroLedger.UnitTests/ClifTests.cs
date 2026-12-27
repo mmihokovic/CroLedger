@@ -9,6 +9,42 @@ namespace CroLedger.UnitTests;
 public sealed class ClifTests
 {
     private static ClifFile Read(string text) => ClifReader.Read(Encoding.UTF8.GetBytes(text));
+    [Fact]
+    public void PreservesDiscountsWithoutChangingSourceTotals()
+    {
+        var file = JsonNode.Parse(Example)!;
+        file.AsObject().Remove("transactions");
+        var invoice = file["invoices"]![0]!;
+        var line = invoice["lines"]![0]!;
+        line["quantity"] = "1";
+        line["unitPrice"] = "20.05";
+        line["discountPercent"] = "10";
+        line["discountAmount"] = "2.01";
+        line["lineTotal"] = "18.04";
+        invoice["discountAmount"] = "1.04";
+        invoice["tax"] = "2";
+        invoice["total"] = "19";
+        ClifFile Parse() => Read(file.ToJsonString());
+        var valid = Parse();
+        Assert.Empty(valid.Errors);
+        line["discountPercent"] = "10.0";
+        Assert.Equal(valid.Rows[0].Fingerprint, Parse().Rows[0].Fingerprint);
+        line.AsObject().Remove("discountPercent");
+        Assert.Empty(Parse().Errors);
+        Assert.NotEqual(valid.Rows[0].Fingerprint, Parse().Rows[0].Fingerprint);
+        invoice["discountPercent"] = "50";
+        Assert.Contains(Parse().Errors, e => e.Code == "clifDiscountInvalid");
+        invoice["discountAmount"] = "9.02";
+        invoice["total"] = "11.02";
+        Assert.Empty(Parse().Errors);
+        line["lineTotal"] = "18.05";
+        Assert.Contains(Parse().Errors, e => e.Path.EndsWith(".lineTotal", StringComparison.Ordinal));
+        line["discountAmount"] = "-1";
+        Assert.Contains(Parse().Errors, e => e.Code == "clifDiscountInvalid");
+        invoice["discountPercent"] = "101";
+        Assert.Contains(Parse().Errors, e => e.Path.EndsWith(".discountPercent", StringComparison.Ordinal));
+    }
+
     private static string Example => Encoding.UTF8.GetString(ClifSchema.Example);
 
     [Fact]
