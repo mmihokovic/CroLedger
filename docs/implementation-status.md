@@ -1,5 +1,10 @@
 # CroLedger implementation status
 
+**#78 · 27 December 2026** [PostgreSQL handover regression](../tests/CroLedger.IntegrationTests/HandoverTests.cs) and [boundary cases](../tests/CroLedger.UnitTests/TradeLimitsTests.cs). The earlier Edge checks below cover both languages, the alert, filing drafts and the confirmation screen. The additional unpaid invoice was checked by API and ZIP, not replayed manually in Edge.
+
+- Two GBP 1,200 invoices. Before 1 November only GBP 200 was paid, leaving GBP 1,000 and 1,200 in the exported opening column. At 1.20 EUR per GBP, EUR 240 remains in the flat-rate period. The GBP 100 on the boundary and GBP 900 later contribute EUR 1,200 once after confirmation. Remaining customer balances are GBP 0 and 1,200. Supplier balance is EUR 400 − 90 − 10 − 120 = 180. Replay, reversal, protected profile and archive identity are asserted.
+- The trigger is a separate reviewed supply of EUR 60,000.01. No filing was sent. The operator must confirm dates and applicable forms. Final KPI verification belongs to 0.11.
+
 **#91** The calendar reads recorded payments separately from outstanding amounts. The PostgreSQL test checks EUR 50.85 less 20.85 leaves 30.00. The browser fixture checks a missing 15 March and a complete month after reload. Coverage concerns dates for one account and currency only.
 
 **#90** New PO-SD versions freeze KPR and bank allocations. The PostgreSQL regression checks GBP 600 × 1.175 = EUR 705, differences of EUR 500 cash and EUR 295 non-cash and a subsequent reversal. No XML or schema change.

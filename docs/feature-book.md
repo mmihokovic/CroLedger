@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**O03A.5** Usporedi otvorene stavke u izvezenom TO-KPI/Izdani.csv sa stanjem na početku dana prijelaza. Kasnije uplate zatvaraju početne stavke bez ponovnog povećanja paušalnih primitaka.
+
 **O02.1** Na pregledu otvori mjesečnu provjeru. Odaberi godinu, mjesec, oznaku računa i valutu. Pokrivenost datumima ne potvrđuje saldo. Provjeri rješenje i uplate prema PKK-u u evidenciji svake obveze.
 
 **O03.1** Iz spremljenog PO-SD-a otvori sastav KPR-a i izvode. Poveznice iz KPR-a vode do verzija koje uključuju primitak. Za stare verzije dostupni su samo identiteti, bez rekonstrukcije izvoda.
