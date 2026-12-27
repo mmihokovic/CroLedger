@@ -161,11 +161,14 @@
           </tr></thead>
           <tbody>
             @for (row of view.entries; track row.id) {
-              <tr>
+              <tr [id]="'kpr-'+row.id" [class.notice]="focusId===row.id">
                 <td>{{ locale.date(row.receivedOn) }}</td>
                 <td>
                   @if (row.invoiceId) { <a [routerLink]="['/invoices', row.invoiceId]">{{ row.documentNumber }}</a> }
                   @else { <strong>{{ row.documentNumber }}</strong> }
+                  @for (r of versions.get(row.id); track r.id) {
+                    <br><a [routerLink]="['/taxes/trace',view.year,r.id]" [queryParams]="{receipt:row.id}">PO-SD · {{ locale.date(r.savedAt.slice(0,10)) }} · {{ r.id.slice(-8) }}</a>
+                  }
                   <br><small>{{ row.description }} · {{ row.reference }}</small>
                 </td>
                 <td>{{ locale.t(row.channel === 'cash' ? 'kprCash' : 'kprNonCash') }}</td>

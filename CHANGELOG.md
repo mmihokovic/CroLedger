@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Trace saved PO-SD totals to KPR entries, statement allocations and later corrections (#90).
+
 - **UAT-003.** Preview Croatian trade extracts or optionally request company data from the Court Register. Apply selected details in setup, customer and partner forms. No credentials are needed for local extracts.
 
 - **O05.13.** Link an existing credit note, standalone advance or CSV refund from an issued invoice for a flat-rate trade outside VAT. Open balances and linked evidence update without a second KPR entry. Invoice CSV gains adjusted and open columns. Back up before InvoiceAdjustments. Rollback is guarded after use.

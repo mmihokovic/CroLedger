@@ -1,0 +1,52 @@
+@if (state.error(); as code) { <p role="alert">{{ locale.error(code) }}</p> }
+@if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+@if (data(); as d) {
+  <a routerLink="/taxes" [queryParams]="{year:d.year}">← PO-SD {{ d.year }}</a>
+  <h1>{{ locale.t('traceTitle') }}</h1>
+  <p>{{ locale.date(d.savedAt.slice(0,10)) }} · {{ d.id }}</p>
+  <section class="panel">
+    <strong>PO-SD · {{ locale.t('kprCash') }} {{ d.cashEur }} EUR · {{ locale.t('kprNonCash') }} {{ d.nonCashEur }} EUR</strong>
+    <p>{{ locale.t('traceDelta') }} · {{ locale.t('kprCash') }} {{ d.cashDelta }} EUR · {{ locale.t('kprNonCash') }} {{ d.nonCashDelta }} EUR</p>
+    @if (d.book) { <strong>KPR · {{ d.book.totalEur }} EUR</strong> }
+    @else { <p>{{ locale.t('traceLegacy') }}</p>
+      @for (id of d.receiptIds; track id) { <a routerLink="/receipts" [queryParams]="{year:d.year,receipt:id}">{{ id }}</a><br> }
+    }
+  </section>
+  @if (d.book) {
+    @for (g of groups(); track g.key) {
+      <h2>{{ locale.t(g.key) }} ({{ g.rows.length }})</h2>
+      @for (r of g.rows; track r.e.id) {
+        @let e = r.e;
+        <article class="panel" [class.selected]="e.id===focus">
+          <strong>{{ locale.date(e.receivedOn) }} · {{ e.documentNumber }} · {{ e.euroAmount }} EUR</strong>
+          <p>{{ e.description }} · {{ e.reference }}</p>
+          <a routerLink="/receipts" [queryParams]="{year:d.year,receipt:e.id}">KPR · {{ e.id.slice(-8) }}</a> ·
+          @if (e.invoiceId) { <a [routerLink]="['/invoices',e.invoiceId]">{{ e.documentNumber }}</a> }
+          @else if (r.batch) { <a [routerLink]="['/imports',r.batch,'transfer']">CLIF · {{ e.documentNumber }}</a> }
+          @else { {{ locale.t('traceStandalone') }} }
+          @if (e.currency !== 'EUR') {
+            <p>{{ e.amount }} {{ e.currency }} × {{ e.euroPerUnit }} EUR/{{ e.currency }} · {{ locale.date(e.rateDate) }} · {{ e.rateEvidence }}</p>
+          }
+          @if (r.bank; as b) {
+            <p>Revolut · {{ b.line.transactionId }} · {{ locale.date(b.line.date) }} · {{ b.line.amountGbp }} GBP</p>
+            @for (s of b.line.shares; track s.receiptId) { <div>{{ s.document }} · {{ s.amountGbp }} GBP</div> }
+            @if (b.archiveId) { <a [href]="'/api/receipts/revolut/archive/'+b.archiveId+'/original'">{{ locale.t('revolutTitle') }}</a> }
+            <small> SHA-256 · {{ b.line.statementSha256 }}</small>
+          }
+          @if (e.exclusionReason) { <p>{{ e.exclusionReason }}</p> }
+          @if (e.reversal) { <p>{{ locale.t('kprCorrected') }} · {{ e.reversal.reason }} · {{ e.reversal.reference }}</p> }
+          @else if (r.reversal) { <p>{{ locale.t('traceAfter') }} · {{ locale.date(r.reversal.recordedAt.slice(0,10)) }} · {{ r.reversal.reason }} · {{ r.reversal.reference }}</p> }
+        </article>
+      }
+    }
+    <h2>{{ locale.t('traceBank') }} ({{ unmatched().length }})</h2>
+    @for (b of unmatched(); track $index) {
+      <p>{{ locale.date(b.line.date) }} · {{ b.line.transactionId }} · {{ b.line.remainingGbp ?? b.line.amountGbp }} GBP ·
+        {{ b.classification ?? locale.t('traceUnlinked') }}</p>
+    }
+  }
+  <h2>{{ locale.t('traceLater') }} ({{ later().length }})</h2>
+  @for (e of later(); track e.id) {
+    <p><a routerLink="/receipts" [queryParams]="{year:d.year,receipt:e.id}">{{ e.documentNumber }} · {{ e.euroAmount }} EUR · {{ e.id.slice(-8) }}</a></p>
+  }
+}

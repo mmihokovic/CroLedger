@@ -23,6 +23,11 @@ import { closeEn, closeHr } from './close-messages';
 import { tradeEn, tradeHr } from './trade-messages';
 
 const en = {
+  traceTitle: 'PO-SD receipt breakdown', traceDelta: 'Difference (reported less recorded at save)',
+  traceLegacy: 'This version contains receipt IDs only. Links open the current KPR.',
+  traceIncluded: 'Included at save', traceExcluded: 'Excluded at save', traceStandalone: 'Standalone KPR entry without an invoice link',
+  traceAfter: 'Reversed since saving', traceBank: 'Unallocated or classified GBP credits at save',
+  traceUnlinked: 'No allocation', traceLater: 'Current receipts missing from this version',
   regTitle: 'Look up by OIB', regTrade: 'Trade Register', regCourt: 'Court Register', regBusinessId: 'OIB or business identifier',
   regHint: 'Enter the owner’s OIB above. Download a free extract and read it on this CroLedger installation. The file is not saved or sent to the register.',
   regFile: 'Text PDFs (up to 6, 1 MB combined)', regPaste: 'Or paste the extract text',
@@ -183,6 +188,11 @@ const en = {
 export type Message = keyof typeof en;
 
 const hr: Record<Message, string> = {
+  traceTitle: 'Sastav primitaka PO-SD-a', traceDelta: 'Razlika (PO-SD umanjen za KPR pri spremanju)',
+  traceLegacy: 'Ova verzija čuva samo oznake primitaka. Poveznice otvaraju trenutačni KPR.',
+  traceIncluded: 'Uključeno pri spremanju', traceExcluded: 'Isključeno pri spremanju', traceStandalone: 'Samostalni primitak u KPR-u bez veze s računom',
+  traceAfter: 'Stornirano nakon spremanja', traceBank: 'Neraspoređene ili razvrstane GBP uplate pri spremanju',
+  traceUnlinked: 'Bez raspodjele', traceLater: 'Trenutačni primici iz KPR-a kojih nema u ovoj verziji',
   regTitle: 'Dohvat po OIB-u', regTrade: 'Obrtni registar', regCourt: 'Sudski registar', regBusinessId: 'OIB ili poslovni identifikator',
   regHint: 'Gore unesite OIB vlasnika. Preuzmite besplatan izvadak i učitajte ga u ovu instalaciju CroLedgera. Datoteka se ne sprema niti šalje registru.',
   regFile: 'Tekstualni PDF izvadci (do 6, ukupno 1 MB)', regPaste: 'Ili zalijepite tekst izvatka',

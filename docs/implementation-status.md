@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#90** New PO-SD versions freeze KPR and bank allocations. The PostgreSQL regression checks GBP 600 × 1.175 = EUR 705, differences of EUR 500 cash and EUR 295 non-cash and a subsequent reversal. No XML or schema change.
+
 ## UAT-003 · Registry previews
 
 [Registry lookup](requirements/registry-lookup.md) reads trade extracts locally and supports opt-in authenticated Court Register lookup for Croatian partners. No owner OIB is automatically forwarded. Synthetic tests cover matching, two PDFs, duplicate warnings, invalidation, disabled access, mocked OAuth and setup, customer and supplier forms. Live Court Register credentials and real trade PDF layouts remain unverified. No schema change.

@@ -107,6 +107,11 @@ public sealed partial class FlatRateTaxReportTests
             using var saved = await Post(http, path + "/reports", input, ct);
             saved.EnsureSuccessStatusCode();
             var snapshot = await saved.Content.ReadFromJsonAsync<JsonElement>(ct);
+            var tracePath = reportPath + "/trace";
+            var trace = await http.GetFromJsonAsync<JsonElement>(tracePath, ct);
+            Assert.Equal(500m, Amount(trace, "cashDelta"));
+            Assert.Equal(295m, Amount(trace, "nonCashDelta"));
+            Assert.Equal(705m, Amount(trace.GetProperty("book"), "nonCashEur"));
             var hashOfXml = snapshot.GetProperty("xmlSha256").GetString();
             Assert.Equal(id, snapshot.GetProperty("id").GetGuid());
             using var retry = await Post(http, path + "/reports", input, ct);
@@ -149,6 +154,12 @@ public sealed partial class FlatRateTaxReportTests
             Assert.False(report.GetProperty("kprChanged").GetBoolean());
 
             await CheckTurnoverBook(http, invoiceId, originalPaymentId, ct);
+            var after = await http.GetFromJsonAsync<JsonElement>(tracePath, ct);
+            Assert.Equal(trace.GetProperty("book").GetRawText(), after.GetProperty("book").GetRawText());
+            Assert.Contains(after.GetProperty("current").EnumerateArray(), e => e.GetProperty("id").GetGuid() == originalPaymentId &&
+                e.GetProperty("reversal").ValueKind == JsonValueKind.Object);
+            using var wrong = await http.GetAsync(tracePath.Replace("/2026/", "/2025/"), ct);
+            Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
             using var undercountedCash = await Post(http, path + "/preview", facts with { cashEur = "64.99" }, ct);
             await CheckProblem(undercountedCash, HttpStatusCode.Conflict, "flatRateReconcile", ct);
             var revised = await PostForJson(http, path + "/preview", facts with { cashEur = "65", nonCashEur = "677.50" }, ct);
