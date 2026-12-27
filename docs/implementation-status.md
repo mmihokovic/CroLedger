@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#114** CLIF import accepts line and document discounts. The unit test rounds 10% of 20.05 to 2.01, checks the remaining 18.04, deducts 1.04 and adds 2 in tax to reach 19. No changes to issuing or ledger posting.
+
 **#40** [Migration and recovery evidence](release-0.10.md) includes the bank, transfer and PO-SD expectations, a disposable database comparison and outstanding manual acceptance cases.
 
 **#78 · 27 December 2026** [PostgreSQL handover regression](../tests/CroLedger.IntegrationTests/HandoverTests.cs) and [boundary cases](../tests/CroLedger.UnitTests/TradeLimitsTests.cs). The earlier Edge checks below cover both languages, the alert, filing drafts and the confirmation screen. The additional unpaid invoice was checked by API and ZIP, not replayed manually in Edge.

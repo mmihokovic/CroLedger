@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Validate and show discounts and original line totals on imported invoices (#114).
+
 - Verify the original PO-SD XML, filing attachment and receipt identity after a PostgreSQL restore (#40).
 
 - Verify both unpaid and partially collected GBP invoices against the exported opening balances (#78).

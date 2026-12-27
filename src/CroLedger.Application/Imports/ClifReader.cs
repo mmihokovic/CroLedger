@@ -129,7 +129,7 @@ public static class ClifReader
                         writer.WriteEndArray();
                     }
                     else if (field.Name == "transactionId") writer.WriteStringValue(BankId(field.Value.GetString()!));
-                    else if (field.Name is "quantity" or "unitPrice" or "tax" or "total" or "amount" or "fee" or "eurPerUnit")
+                    else if (field.Name is "quantity" or "unitPrice" or "discountPercent" or "discountAmount" or "lineTotal" or "tax" or "total" or "amount" or "fee" or "eurPerUnit")
                         writer.WriteStringValue(Number(item, field.Name).ToString("G29", CultureInfo.InvariantCulture));
                     else field.Value.WriteTo(writer);
                 }
@@ -142,6 +142,27 @@ public static class ClifReader
 
     private static decimal Number(JsonElement obj, string key) =>
         decimal.Parse(obj.GetProperty(key).GetString()!, CultureInfo.InvariantCulture);
+
+    private static decimal Discounted(JsonElement item, decimal basis, string path, List<ImportIssue> errors)
+    {
+        var percentage = item.TryGetProperty("discountPercent", out _);
+        var fixedAmount = item.TryGetProperty("discountAmount", out _);
+        if (!percentage && !fixedAmount) return basis;
+        var rate = percentage ? Number(item, "discountPercent") : 0m;
+        if (rate is < 0 or > 100)
+        {
+            errors.Add(new(path + ".discountPercent", "clifDiscountInvalid"));
+            return basis;
+        }
+        var calculated = Money.Round(basis * rate / 100m);
+        var amount = fixedAmount ? Number(item, "discountAmount") : calculated;
+        if (amount < 0 || amount > basis || (percentage && calculated != amount))
+        {
+            errors.Add(new(path + ".discountAmount", "clifDiscountInvalid"));
+            return basis;
+        }
+        return basis - amount;
+    }
 
     private static void ValidateRow(ClifRow row, List<ImportIssue> errors)
     {
@@ -159,20 +180,28 @@ public static class ClifReader
                 var tax = data.TryGetProperty("tax", out _) ? row.Amount("tax") : 0m;
                 if (total <= 0m) Error("total");
                 if (tax < 0m || tax > total) Error("tax");
-                if (!data.TryGetProperty("lines", out var lines)) break;
-                var sum = tax;
+                if (!data.TryGetProperty("lines", out var lines))
+                {
+                    if (data.TryGetProperty("discountAmount", out _) || data.TryGetProperty("discountPercent", out _))
+                        Error("lines", "clifRequired");
+                    break;
+                }
+                var sum = 0m;
                 var i = 0;
                 foreach (var line in lines.EnumerateArray())
                 {
                     var qty = Number(line, "quantity");
                     if (qty <= 0m) Error($"lines[{i}].quantity");
-                    var lineNet = Money.Round(qty * Number(line, "unitPrice"));
+                    var gross = Money.Round(qty * Number(line, "unitPrice"));
+                    var lineNet = Discounted(line, gross, $"{row.Path}.lines[{i}]", errors);
+                    if (line.TryGetProperty("lineTotal", out _) && lineNet != Number(line, "lineTotal"))
+                        Error($"lines[{i}].lineTotal", "clifMath");
                     if (line.TryGetProperty("total", out _) && lineNet != Number(line, "total"))
                         Error($"lines[{i}].total", "clifMath");
                     sum += lineNet;
                     i++;
                 }
-                if (sum != total) Error("total", "clifMath");
+                if (Discounted(data, sum, row.Path, errors) + tax != total) Error("total", "clifMath");
                 break;
             case "transactions":
                 if (row.Amount("amount") == 0m) Error("amount");

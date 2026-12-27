@@ -1,0 +1,32 @@
+{
+  "format": "CroLedger",
+  "version": "1.0",
+  "business": {
+    "oib": "00000000000",
+    "form": "obrt",
+    "regime": "flatRate"
+  },
+  "invoices": [
+    {
+      "number": "SYN-D",
+      "issueDate": "2025-12-22",
+      "customer": "Example UK Ltd",
+      "country": "GB",
+      "currency": "GBP",
+      "total": "3500.00",
+      "lines": [
+        {
+          "description": "Software development",
+          "quantity": "20",
+          "unitPrice": "200.00",
+          "discountPercent": "10",
+          "discountAmount": "400.00",
+          "lineTotal": "3600.00"
+        }
+      ],
+      "sourceFile": "example-invoices.xlsx",
+      "sourceLocation": "December!A1:F22",
+      "discountAmount": "100.00"
+    }
+  ]
+}
