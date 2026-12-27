@@ -1,0 +1,32 @@
+{
+  "format": "CroLedgerSetup",
+  "version": "1.0",
+  "scope": "banks",
+  "business": {
+    "oib": "11000000004"
+  },
+  "accounts": [
+    {
+      "currency": "GBP",
+      "primary": "yes",
+      "beneficiary": "Example Studio",
+      "sortCode": "00-00-00",
+      "accountNumber": "00001234",
+      "iban": "GB96DEMO00000000001234",
+      "bic": "DEMOGB20",
+      "route": "both"
+    },
+    {
+      "currency": "EUR",
+      "primary": "yes",
+      "beneficiary": "Example Studio",
+      "iban": "GB96DEMO00000000001234",
+      "bic": "DEMOGB20",
+      "route": "international"
+    }
+  ],
+  "sources": {
+    "accounts[0].iban": "Synthetic GBP confirmation",
+    "accounts[1].iban": "Separate synthetic EUR confirmation"
+  }
+}

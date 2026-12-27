@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Add a separate, reviewed setup JSON for sole traders and bank-only updates. Sole traders can use international IBANs. Company validation is unchanged (#113).
+
 - Validate and show discounts and original line totals on imported invoices (#114).
 
 - Verify the original PO-SD XML, filing attachment and receipt identity after a PostgreSQL restore (#40).

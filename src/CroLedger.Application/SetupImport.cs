@@ -11,6 +11,7 @@ public static class SetupImport
 {
     public static byte[] Schema => ClifSchema.Resource("setup-1.0.schema.json");
     public static byte[] Example => ClifSchema.Resource("setup-1.0.example.json");
+    public static byte[] BankExample => ClifSchema.Resource("setup-1.0.banks.json");
     private static readonly JsonObject Fields = JsonNode.Parse(Schema)!["properties"]!.AsObject();
 
     public static SetupCheck Check(string json, TaxpayerDetails? current)
@@ -67,6 +68,8 @@ public static class SetupImport
             if (doc["tax"] is not JsonObject tax) throw new RuleViolation("setupFormat");
             Group(tax, Fields["tax"]!.AsObject(),"tax","from to regime state insurance joint vat relief activities units residence evidence");
         }
+        if (!banksOnly && business["started"] != null && doc["tax"]!["from"] != null &&
+            string.CompareOrdinal(Text(business,"started"), Text(doc["tax"]!.AsObject(),"from")) > 0) Error("tax.from");
         if (accounts.Count == 0) Error("accounts","clifRequired");
         var keys = new HashSet<string>();
         var currencies = new HashSet<string>();
@@ -81,6 +84,9 @@ public static class SetupImport
             Group(bank,Fields["accounts"]!["items"]!.AsObject(),path,"currency beneficiary primary route");
             string B(string key) => Text(bank,key);
             var currency = B("currency");
+            if (B("beneficiary").Length > 150) Error(path+".beneficiary");
+            if (B("sortCode").Length > 12) Error(path+".sortCode");
+            if (B("issued") != "" && string.CompareOrdinal(B("opened"),B("issued")) > 0) Error(path+".opened");
             currencies.Add(currency);
             if (B("ownerOib").Length > 0 && B("ownerOib") != oib) Error(path+".ownerOib","fixedTaxpayer");
             var route = B("route");

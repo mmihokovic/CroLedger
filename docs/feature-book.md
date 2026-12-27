@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**UAT-009** Na početnom zaslonu odaberi **Postavi uz AI (JSON)** ili ručni unos. [CroLedgerSetup 1.0](requirements/setup-import.md) preuzima obrt, razdoblje i bankovne upute. Naknadne promjene računa dostupne su u postavkama. Povijesne račune uvozi zasebno putem CLIF-a.
+
 **UAT-010** Pri uvozu Excel računa kroz CLIF prikaži [popuste](examples/clif-discount.json) na stavci i računu. Zadrži izvornu cijenu. Nerazjašnjene razlike pregledaj prije spremanja.
 
 **O05.14** [Probni prijenos i obnova](release-0.10.md) odvajaju provjere kroz preglednik od testova API-ja. Storno i ponovni unos iste svote moraju promijeniti identitet primitka.
