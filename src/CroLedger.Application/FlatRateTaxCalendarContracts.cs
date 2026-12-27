@@ -13,7 +13,7 @@ public sealed record TaxCalendarEntry(
     TaxCalendarKind Kind, int? Period, DateOnly? DueOn, TaxCalendarDateBasis? DateBasis, TaxCalendarStatus Status,
     decimal? AssessedEur = null, decimal? OutstandingEur = null, string? Evidence = null,
     ContributionAmounts? OutstandingContributions = null, DateOnly? ReconciledOn = null,
-    DateOnly? FiledOn = null, string? FilingReference = null, decimal? CreditRemainingEur = null);
+    DateOnly? FiledOn = null, string? FilingReference = null, decimal? CreditRemainingEur = null, decimal? PaidEur = null);
 
 public sealed record ConfirmPosdDeadline(Guid Id, int ExpectedVersion, DateOnly DueOn, string Evidence);
 

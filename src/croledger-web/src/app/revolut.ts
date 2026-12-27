@@ -29,7 +29,7 @@ interface PdfCredit {
 }
 interface Invoice { historical:boolean; id: string; number: string; customer: string; issueDate: string; outstandingGbp: string; matchesReference: boolean }
 interface StatementArchive { id:string; account:string; name:string; digest:string; actor:string; savedAt:string }
-interface Coverage {
+export interface Coverage {
   account:string; currency:string; openingCount:number; pending:number; unlinked:number; disputed:number;
   windows:{from:string|null; to:string|null; source:string; opening:string|null; closing:string|null}[];
   check:{opening:string|null; movement:string|null; expected:string|null; closing:string|null; difference:string|null;

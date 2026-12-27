@@ -14,6 +14,34 @@
   </form>
   @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
   @if (data(); as view) {
+    <section class="book-fields">
+      <h2>{{ locale.t('monthlyReview') }} · {{ view.year }}</h2>
+      <label>{{ locale.t('monthlyReview') }}
+        <select name="month" [ngModel]="month()" (ngModelChange)="month.set($event)">
+          <option [ngValue]="0">{{ locale.t('monthlyAll') }}</option>
+          @for (m of months; track m) { <option [ngValue]="m">{{ m }}/{{ view.year }}</option> }
+        </select>
+      </label>
+      @if (month()) {
+        <p>{{ locale.t('monthlyScope') }}</p>
+        <form class="filters" (ngSubmit)="checkBank()">
+          <label>{{ locale.t('monthlyAccount') }}
+            <input name="bank" required maxlength="86" [(ngModel)]="account" (ngModelChange)="coverage.set(null)" [disabled]="bankState.busy()">
+          </label>
+          <select aria-label="ISO 4217" name="currency" [(ngModel)]="currency" (ngModelChange)="coverage.set(null)" [disabled]="bankState.busy()">
+            <option>GBP</option><option>EUR</option><option>USD</option>
+          </select>
+          <button mat-stroked-button [disabled]="!account.trim() || bankState.busy()">{{ locale.t('monthlyBank') }}</button>
+        </form>
+        @if (bankState.error(); as error) { <p role="alert">{{ locale.error(error) }}</p> }
+        @if (coverage(); as bank) {
+          <p role="status" [class.notice]="!covered()">{{ bank.account }} · {{ bank.currency }} ·
+            {{ locale.t(covered() ? 'monthlyCovered' : 'monthlyMissing') }}</p>
+        }
+        <a routerLink="/receipts/revolut">{{ locale.t('revolutTitle') }}</a>
+        <p>{{ locale.t('monthlyNext') }}</p>
+      }
+    </section>
     <app-limits [year]="view.year - 1" [revision]="view" [carryOver]="true" />
     <app-limits [year]="view.year" [revision]="view" />
     <div class="actions receipt-form">
@@ -95,6 +123,12 @@
                     @if (entry.assessedEur !== null) { <br> }
                     <small>{{ locale.t('posdCreditRemaining') }}</small> <span>{{ locale.money(entry.creditRemainingEur, 'EUR') }}</span>
                   }
+                  @if (entry.paidEur != null) {
+                    <br><small>{{ locale.t('monthlyPaid') }}</small> {{ locale.money(entry.paidEur,'EUR') }}
+                  }
+                  @if (month() && (entry.status==='planned' || entry.status==='toConfirm' || entry.status==='toReconcile')) {
+                    <br><small>{{ locale.t('monthlyUnknown') }}</small>
+                  }
                   @if (entry.outstandingEur !== null) {
                     <br><small>{{ locale.t('calendarOutstanding') }}</small> <span>{{ locale.money(entry.outstandingEur, 'EUR') }}</span>
                   }
@@ -118,7 +152,7 @@
       </div>
     } @else if (!view.entries.length) {
       <p class="notice">{{ locale.t('tradeUnavailable') }} <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a></p>
-    } @else { <p>{{ locale.t('calendarNoOpen') }}</p> }
+    } @else { <p>{{ locale.t(month() ? 'monthlyEmpty' : 'calendarNoOpen') }}</p> }
 
     @if (view.confirmedDeadlines.length > 1) {
       <details>
