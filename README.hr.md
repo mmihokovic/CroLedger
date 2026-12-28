@@ -6,7 +6,7 @@ Računovodstvena aplikacija otvorenog koda za hrvatske obrtnike i mala trgovačk
 
 **Aplikacija je u razvoju.** Trenutačni prioriteti su paušalni obrt i prijelaz na vođenje poslovnih knjiga po dohotku. U demonstraciji za j.d.o.o. možete isprobati glavnu knjigu. Planiramo proširiti podršku za ostale obrtnike i male d.o.o.
 
-[Brzi početak](#brzi-početak) · [Demo za društva](#demo-za-jdoo) · [Stanje razvoja](docs/implementation-status.md) · [Plan rada](docs/roadmap.md) · [Dnevnik promjena](CHANGELOG.md)
+[Rječnik pojmova](docs/glossary.md) · [Vodič kroz značajke](docs/feature-book.hr.md) · [Brzi početak](#brzi-početak) · [Demo za društva](#demo-za-jdoo) · [Stanje razvoja](docs/implementation-status.md) · [Plan rada](docs/roadmap.md) · [Dnevnik promjena](CHANGELOG.md)
 
 ## Brzi početak
 
@@ -29,14 +29,14 @@ CroLedger podržava prekogranične usluge poslovnim kupcima prema općem pravilu
 
 | Zadatak | Gdje početi |
 | --- | --- |
-| Postavljanje obrta | Provjerite [podatke iz registra po OIB-u](docs/requirements/registry-lookup.md) prije primjene. Zasebno potvrdite porezni profil i bankovne podatke. |
-| Uvoz postojećeg poslovanja | U izborniku **Uvoz** pregledajte [primjer CLIF 1.0](src/CroLedger.Application/Imports/example.json) i provjerite duplikate. Potvrda sprema prijedloge odvojeno od poslovnih knjiga. U povijesti uvoza zasebno pregledajte i potvrdite [prijenos računa i početnih stanja](docs/feature-book.md#uvoz-postojećeg-poslovanja). |
-| Naplata u GBP | U **Postavke → Upute za uplatu u GBP** unesite podatke za lokalni prijenos u Ujedinjenom Kraljevstvu ili SWIFT. Na nacrtu odaberite [način uplate](docs/feature-book.md#upute-za-uplatu-na-revolut-gbp). |
+| Postavljanje obrta | Provjerite [podatke iz registra po OIB-u](docs/requirements/registry-lookup.hr.md) prije primjene. Zasebno potvrdite porezni profil i bankovne podatke. |
+| Uvoz postojećeg poslovanja | U izborniku **Uvoz** pregledajte [primjer CLIF 1.0](src/CroLedger.Application/Imports/example.json) i provjerite duplikate. Potvrda sprema prijedloge odvojeno od poslovnih knjiga. U povijesti uvoza zasebno pregledajte i potvrdite [prijenos računa i početnih stanja](docs/feature-book.hr.md#uvoz-postojećeg-poslovanja). |
+| Naplata u GBP | U **Postavke → Upute za uplatu u GBP** unesite podatke za lokalni prijenos u Ujedinjenom Kraljevstvu ili SWIFT. Na nacrtu odaberite [način uplate](docs/feature-book.hr.md#upute-za-uplatu-na-revolut-gbp). |
 | Povezivanje bankovnih uplata | U **Knjiga prometa (KPR) → Revolut izvodi** pregledajte hrvatski Revolut Business PDF ili engleski CSV i arhivirajte izvornik. Sam uvoz ne mijenja KPR. Za uplate iz PDF-a provjerite datum i odaberite **Dodaj za povezivanje**. Provjerite [predloženi račun i tečaj](docs/requirements/tax.md#revolut-gbp-statement). Uplatu možete raspodijeliti ili povezati s postojećim primitkom. |
-| Provjera primitaka | KPR prikazuje povezane uplate, zasebne gotovinske i bezgotovinske primitke, dnevne i godišnje zbrojeve te povijest ispravaka. Dostupan je izvoz u CSV. Zasebno pregledajte [odobrenja, predujmove i povrate](docs/requirements/invoice-adjustments.md). |
+| Provjera primitaka | KPR prikazuje povezane uplate, zasebne gotovinske i bezgotovinske primitke, dnevne i godišnje zbrojeve te povijest ispravaka. Dostupan je izvoz u CSV. Zasebno pregledajte [odobrenja, predujmove i povrate](docs/requirements/invoice-adjustments.hr.md). |
 | Priprema PO-SD-a | U izborniku **Porezi** administrator može prenijeti zbrojeve iz KPR-a za [2025. ili 2026.](docs/requirements/tax.md#po-sd-for-2025-and-2026), provjeriti uplate poreza i spremiti XML. Obrazac predajte zasebno i potom priložite potvrdu o zaprimanju. |
 
-[Format datoteke CLIF](docs/requirements/clif.md) · [JSON shema](src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Pragovi i prijelaz na dohodaša](docs/obrti.md#o03a-izlazak-iz-paušala)
+[Format datoteke CLIF](docs/requirements/clif.md) · [JSON shema](src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Pragovi i prijelaz na dohodaša](docs/obrti.hr.md#o03a-izlazak-iz-paušala)
 
 ### Usklađivanje poreznih obveza
 

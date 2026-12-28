@@ -6,7 +6,7 @@ Open-source accounting software for Croatian sole traders and small companies. C
 
 **In development.** The current focus is on flat-rate sole traders and the transition to income-based bookkeeping. The company demo includes a general ledger for a Croatian simple limited liability company (j.d.o.o.). Broader support for other sole traders and small d.o.o. companies is planned.
 
-[Quick start](#quick-start) · [Company demo](#jdoo-demo) · [Implementation status](docs/implementation-status.md) · [Roadmap](docs/roadmap.md) · [Changelog](CHANGELOG.md)
+[Croatian accounting glossary](docs/glossary.md) · [Quick start](#quick-start) · [Company demo](#jdoo-demo) · [Implementation status](docs/implementation-status.md) · [Roadmap](docs/roadmap.md) · [Changelog](CHANGELOG.md)
 
 ## Quick start
 
@@ -30,13 +30,13 @@ CroLedger supports cross-border B2B services under the general place-of-supply r
 | Task | Where to start |
 | --- | --- |
 | Set up a business | Review [registry details by OIB](docs/requirements/registry-lookup.md) before applying them. Confirm your tax profile and bank details separately. |
-| Import existing records | In **Import**, preview the [CLIF 1.0 example](src/CroLedger.Application/Imports/example.json) and check duplicates. Confirmation saves proposals separately from the books. Review and approve the [transfer of invoices and opening balances](docs/feature-book.md#uvoz-postojećeg-poslovanja) in the import history. |
-| Receive GBP payments | In **Settings → GBP payment details**, enter instructions for a UK local transfer or SWIFT. Choose the [payment route](docs/feature-book.md#upute-za-uplatu-na-revolut-gbp) on the draft. |
+| Import existing records | In **Import**, preview the [CLIF 1.0 example](src/CroLedger.Application/Imports/example.json) and check duplicates. Confirmation saves proposals separately from the books. Review and approve the [transfer of invoices and opening balances](docs/feature-book.md#import-an-existing-business) in the import history. |
+| Receive GBP payments | In **Settings → GBP payment details**, enter instructions for a UK local transfer or SWIFT. Choose the [payment route](docs/feature-book.md#revolut-gbp-payment-instructions) on the draft. |
 | Match bank transactions | In **Turnover book (KPR) → Revolut statements**, review a Croatian Revolut Business PDF or English CSV and archive the original. Import alone leaves KPR unchanged. For PDF receipts, check the date and select **Add for matching**. Review the [suggested invoice and exchange rate](docs/requirements/tax.md#revolut-gbp-statement). You can split a credit or link an existing receipt. |
 | Review receipts | KPR includes linked payments and standalone cash and non-cash receipts, daily and annual totals, correction history and CSV export. Review [credit notes, advances and refunds](docs/requirements/invoice-adjustments.md) separately. |
 | Prepare PO-SD | In **Taxes**, administrators can copy KPR totals for [2025 or 2026](docs/requirements/tax.md#po-sd-for-2025-and-2026), review confirmed tax payments and save XML. File separately and attach the acknowledgement afterwards. |
 
-[CLIF file format](docs/requirements/clif.md) · [JSON Schema](src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Thresholds and leaving flat-rate taxation](docs/obrti.md#o03a-izlazak-iz-paušala)
+[CLIF file format](docs/requirements/clif.md) · [JSON Schema](src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Thresholds and leaving flat-rate taxation](docs/obrti.md#o03a-leaving-flat-rate-taxation)
 
 ### Tax reconciliation
 

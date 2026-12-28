@@ -1,16 +1,18 @@
-# O05.11 · Razvrstavanje Revolut prometa
+# O05.11 · Reviewing Revolut transactions
 
-U prikazu izvoda odaberite godinu i stavku arhiviranog CSV-a. Pregledajte račun, datum, bankovni ID, opis, iznos, naknadu i neto u prikazanoj valuti. Izvornik ostaje u arhivi. Upišite oznaku dokaza i razlog pa izričito potvrdite odluku. Za stariji izravni uvoz bez arhive potrebno je dodati odgovarajući izvorni CSV.
+**English** · [Hrvatski](bank-review.hr.md)
 
-- **TOPUP.** Provjerite nalogodavca i vezu s računom. Vlastita nadoplata ostaje izvan povezivanja. Dokazana uplata kupca u GBP bez naknade i konverzije omogućuje zasebnu potvrdu naplate. Razvrstavanje samo po sebi ne mijenja KPR. Dokaz procjenjuje korisnik.
-- **Naknada.** Priljev od 4.000 GBP s naknadom 1 GBP daje neto 3.999 GBP. Takav slučaj ostaje za dodatnu provjeru. Kod stvarne uplate 3.999 GBP bez naknade na račun od 4.000 GBP preostaje 1 GBP. Automatizirano knjiženje naknada čeka provjeru poreznog postupanja.
-- **Vlastiti prijenos.** Traže se različite oznake računa, suprotni iznosi u istoj valuti i potvrda vlasništva. Za konverziju su potrebne dvije suprotne strane istog bankovnog događaja s odgovarajućim valutama i vremenom. Uparivanje radi unutar iste godine. Nedostajuća strana ostaje označena. Za razdvajanje odaberite Pregled. Povijest čuva dokaz, operatera i vrijeme. Za knjižene ili zaključane stavke izravna promjena nije dopuštena.
-- **Preklapanje.** Usporedba datuma banke i bruto ili neto iznosa konzervativno zaustavlja moguću dvostruku naplatu iz PDF-a i CSV-a. Jednaki iznosi mogu zahtijevati dodatnu provjeru.
+Select the year and an archived CSV entry. Compare account, date, bank ID, description, amount, fee and net in the displayed currency. Supply an evidence reference and a reason, then confirm. The original remains archived. For an older direct import, add the original CSV first.
 
-## HNB i datum primjene
+- **TOPUP.** Check the sender against the invoice. Exclude own top-ups. A documented GBP customer payment without fees or conversion can proceed to a separate receipt confirmation. Classification alone leaves KPR unchanged. The user assesses the evidence.
+- **Fee.** GBP 4,000 with a GBP 1 fee nets GBP 3,999 and needs review. A fee-free payment of GBP 3,999 against a GBP 4,000 invoice leaves GBP 1 due. Automatic fee posting awaits confirmation of tax treatment.
+- **Transfer.** Confirm ownership, distinct account references and opposite amounts in the same currency. For exchange, match opposite legs of one event by currency and time within the same year. Flag missing legs. Choose Review to unlink. History retains evidence, operator and time. Posted or locked entries cannot be edited directly.
+- **Overlap.** A matching bank date and gross or net amount can block a duplicate PDF and CSV receipt. Equal amounts may need manual review.
 
-[Pravilnik, izmjena članka 11. stavka 4.](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2022_12_156_2546.html) za obuhvaćene inozemne primitke govori o objavi na dan isplate. [HNB API v3](https://api.hnb.hr/) koristi datum primjene. [HNB raspored objava](https://www.hnb.hr/statistika/statisticki-podaci/financijski-sektor/sredisnja-banka-hnb/devizni-tecajevi/tecajna-lista-za-klijente-hnb) isključuje neradne dane sustava TARGET.
+## HNB exchange rate dates
 
-Korisnik odabire datum primjene i provjerava odgovara li njegova lista konkretnom primitku. Datum primjene, objave i bankovne transakcije mogu se razlikovati. Za neradni dan aplikacija ne pomiče datum. Bez jednoznačnog odgovora za zatraženi datum koristi se ručni unos s dokazom. Prije stvarnog knjiženja potvrditi primjenjiv datum i postupanje za neradni dan za svoj slučaj.
+The [amendment to Article 11(4)](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2022_12_156_2546.html) refers to publication on the payment date for the foreign receipts it covers. [HNB API v3](https://api.hnb.hr/) uses the effective date. The [publication schedule](https://www.hnb.hr/statistika/statisticki-podaci/financijski-sektor/sredisnja-banka-hnb/devizni-tecajevi/tecajna-lista-za-klijente-hnb) excludes TARGET closing days.
 
-Na zahtjev se HNB-u šalju samo datum i GBP. Prijedlog prikazuje izvornu kotaciju GBP za EUR i recipročnu vrijednost za jedan GBP na osam decimala. Sintetski primjer 0,800000 GBP za 1 EUR daje 1,25 EUR za GBP. Provjerite zaokruživanje prije potvrde. Prihvaćanjem se popunjavaju iznos tečaja i dokaz, a potvrda naplate sprema ih uz primitak. Naknadni dohvat nema pristup izmjeni primitka.
+Check which rate applies before posting. Publication, effective and transaction dates may differ. The app does not shift non-working days. If the selected date has no unambiguous result, enter a rate and evidence manually. Confirm the applicable date and non-working day treatment for your case.
+
+On request only the date and GBP go to HNB. Review GBP per EUR, its reciprocal to eight decimals and rounding. A synthetic GBP 0.800000 per EUR gives EUR 1.25 per GBP. Accepting fills in rate and evidence. Confirming the receipt saves both. A later lookup cannot change that receipt.

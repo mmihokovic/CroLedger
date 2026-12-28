@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- [Croatian–English accounting glossary](docs/glossary.md) and English editions of the sole trader guides. Croatian editions remain available from the language links (#130).
+
 - Guided HR/EN trade setup with a copyable ChatGPT template, field review links, tax history and multiple bank accounts. Choose a payment account per customer or invoice and a future due date. Existing JSON records remain readable. No database migration (#125).
 
 - First setup checks the trade owner OIB and fills name and address from matching local Trade Register extracts after a valid check digit (#109).
@@ -46,7 +48,7 @@ This log starts with the current development cycle. See the [implementation stat
 
 - **O05.5.** Confirm PDF credits, rank open GBP invoices and allocate confirmed Revolut payments to issued or imported invoices. Preserve partial balances, KPR corrections and overlap checks. Back up PostgreSQL before applying RevolutAllocations.
 
-- **O05.4.** Preview and archive Croatian Revolut Business PDF and extended CSV statements. Check currency balances and duplicates before confirmation. [Usage](docs/feature-book.md#revolut-izvodi)
+- **O05.4.** Preview and archive Croatian Revolut Business PDF and extended CSV statements. Check currency balances and duplicates before confirmation. [Usage](docs/feature-book.md#revolut-statements)
 
 - **O05.3.6.** Protect historical transfers with reasoned reversals and dependency checks.
 
@@ -60,14 +62,14 @@ This log starts with the current development cycle. See the [implementation stat
 
 - **O05.3.1.** Add historical invoice storage and read-only trade invoice history.
 
-- **Trade conversion (O03A.4).** Compare schedules, track provisional payments and carry forward reviewed balances on the same OIB. Explicit confirmation creates a protected profile revision and separates KPR from the working income register. Mixed-year final reporting remains blocked. [Usage](docs/obrti.md#prijelaz-i-knjige)
+- **Trade conversion (O03A.4).** Compare schedules, track provisional payments and carry forward reviewed balances on the same OIB. Explicit confirmation creates a protected profile revision and separates KPR from the working income register. Mixed-year final reporting remains blocked. [Usage](docs/obrti.md#transition-and-books)
 
 - **Trade profiles and annual review.** Record dated activity periods, reconcile the 2026 books and retain the evidence for closing or reopening a year.
 - **Domestic invoices for trades.** Review domestic invoice routes, prepare and archive UBL documents and record evidence of externally fiscalised consumer sales.
 - **Historical import (O05.1–2).** Validate CLIF 1.0 files, inspect duplicate candidates and save import proposals separately from the books. See the [file specification](docs/requirements/clif.md).
 - **Threshold monitoring (O03A.1).** The dashboard, KPR and tax calendar distinguish collected receipts, projected collections and reviewed domestic VAT turnover. Alerts start at 90% and distinguish reaching the limit from exceeding it.
-- **Transition cases (O03A.2).** Review crossing-day amounts, exchange rates and sources, record VAT registration and track separate RPO and P-PDV deadlines. The case retains evidence of each filing stage and flags corrections after the underlying data changes. Open prior-year obligations remain visible on the dashboard and calendar. [Croatian instructions](docs/obrti.md#o03a-izlazak-iz-paušala)
-- **Accountant handover (O03A.3).** Prepare a draft or reviewed ZIP from the transition case. It includes Croatian PDF worksheets, separate outstanding receivables and payables, KPR evidence and a checksum manifest. [Usage](docs/obrti.md#paket-za-prijelaz)
+- **Transition cases (O03A.2).** Review crossing-day amounts, exchange rates and sources, record VAT registration and track separate RPO and P-PDV deadlines. The case retains evidence of each filing stage and flags corrections after the underlying data changes. Open prior-year obligations remain visible on the dashboard and calendar. [Transition instructions](docs/obrti.md#o03a-leaving-flat-rate-taxation)
+- **Accountant handover (O03A.3).** Prepare a draft or reviewed ZIP from the transition case. It includes Croatian PDF worksheets, separate outstanding receivables and payables, KPR evidence and a checksum manifest. [Usage](docs/obrti.md#transition-package)
 
 ### Changed
 

@@ -1,16 +1,18 @@
-# O05.10 · Pokrivenost izvoda
+# O05.10 · Statement coverage
 
-U pregledu izvoda unesite istu oznaku kao u početnom stanju CLIF-a i valutu. Koristite zasebnu oznaku za svaki bankovni račun. Za Revolut je to dosadašnja oznaka, npr. MAIN. Za MT940 pri uvozu unesite polje 25, a u početnom stanju i pregledu prefiks MT940: i istu oznaku, npr. MT940:TESTGBP.
+**English** · [Hrvatski](statement-coverage.hr.md)
 
-Unesite oba uključiva datuma s izvoda. Za CSV se provjerava dan banke u UTC-u. Prazni datumi na Revolutu ostaju nepoznati kao i na starim arhivama. Uvoz istog sadržaja ne dopisuje datume. Izvodi s nepoznatim razdobljem sprečavaju potvrdu ukupne pokrivenosti. Provjera vrijedi za raspon priloženih izvoda, bez pretpostavke da pokrivaju cijelu godinu.
+Use the currency and unique account reference from the CLIF opening balance. Keep the existing Revolut reference, for example MAIN. For MT940 enter field 25 at import and prefix it with MT940: in the opening balance and review, for example MT940:TESTGBP.
 
-Polazište je jedno aktivno stanje na prvi dan ili početak prvog izvoda ako nema uvezenog stanja. Pregled prikazuje broj povezanih stanja. Više početnih stanja ili nepodudaranje datuma zahtijeva pregled. Razlika je zatečeni završni saldo umanjen za početni saldo i jedinstveni neto promet. Praznine i preklapanja ostaju označeni i uz razliku nula. Kod spornog preklapanja PDF-a i CSV-a zbroj se ne potvrđuje. Nepotvrđeni PDF priljevi mogu biti i među nepovezanim priljevima. Brojači se ne zbrajaju. Usklađeni saldo ne potvrđuje ispravnost KPR-a.
+Enter both inclusive statement dates. CSV checks use the bank day in UTC. Missing Revolut dates and legacy archives have unknown coverage. Importing the same content again cannot fill dates. Unknown periods prevent confirmation. Coverage applies only to the supplied range, with no assumption of a full year.
 
-## MT940 · ograničeni profil
+Start with one active balance on day one, or the first statement opening if none was imported. Review the linked count, multiple openings and mismatched dates. Subtract the opening balance and unique net movements from the observed closing balance. Zero difference does not clear gaps or overlaps. A disputed PDF/CSV overlap prevents total confirmation. Unconfirmed PDF inflows can also count as unmatched. Do not add these counts. Check KPR separately.
 
-[Referentni opis polja MT940](https://gtb.bankofchina.co.id/cm_wcm/KnowledgeCentre/files/656255996_32/62e1a777ac0e3723297c4bcd3bc4d6e2/MT940_user_guide_en.pdf). Jedan UTF-8 zapis bez omotnice u datoteci .mt940, do 1 MB i 3000 transakcija. Podržani su GBP, EUR i USD, datum YYMMDD u 21. stoljeću, oznaka C ili D, decimalni zarez i dvije decimale. Ovaj profil pretpostavlja da 60F i 62F odgovaraju prvom i zadnjem uključenom danu, a datum valute u 61 je dan knjiženja. Ne koristiti za druge konvencije. Nisu podržani dodatni datum knjiženja, retci 86, nastavci zapisa i privremena stanja. Obvezna je stabilna jedinstvena bankovna referenca nakon dvije kose crte. Identitet uključuje format i račun. Nema prijenosa u Revolut uplate ni upisa u KPR.
+## Limited MT940 profile
 
-Sintetski uzorak za 1. do 10. siječnja 2026.
+[MT940 field reference](https://gtb.bankofchina.co.id/cm_wcm/KnowledgeCentre/files/656255996_32/62e1a777ac0e3723297c4bcd3bc4d6e2/MT940_user_guide_en.pdf). Supply one unenveloped UTF-8 message per .mt940 file, up to 1 MB and 3,000 transactions. Use GBP, EUR or USD, 21st-century YYMMDD dates, C or D and a decimal comma with two places. Fields 60F and 62F must be the first and last included day. The field 61 value date must be the booking day. Exclude other conventions, extra booking dates, field 86, continuations and interim balances. Require a unique stable bank reference after the double slash. Identity includes format and account. This route creates neither Revolut payments nor KPR entries.
+
+Synthetic example for 1–10 January 2026
 
 ```text
 :20:TEST
@@ -21,4 +23,4 @@ Sintetski uzorak za 1. do 10. siječnja 2026.
 :62F:C260110GBP5100,00
 ```
 
-Sljedeći izvod od 11. do 20. siječnja počinje s 5100,00 GBP. Nakon terećenja od 50,00 GBP završava s 5050,00 GBP. Isti se rezultat očekuje obrnutim redom uvoza. Podrška je provjeravana na sintetskim datotekama.
+The 11–20 January statement opens at GBP 5,100.00. A GBP 50.00 debit leaves GBP 5,050.00. Importing in reverse order should give the same result. Verification used synthetic files.

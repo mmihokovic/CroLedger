@@ -4,7 +4,7 @@
 
 [Example with both levels](../examples/clif-discount.json). Use a positive discountAmount in document currency, a discountPercent from 0 to 100, or both for a single reduction. When both are present the amounts must agree. Keep the original quantity and unitPrice. Round each product and each percentage reduction to two places, half away from zero. lineTotal and the original line-level total both mean the amount after the line discount. If supplied they must match. Apply the document reduction to the sum of discounted lines, then add the stated tax. A document discount needs lines. Never infer a different date from a filename or adjust an inconsistent price. Discrepancies stay in preview for review and cannot be transferred as receivables. An Excel source alone suffices.
 
-[JSON Schema](../../src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Minimal workflow example](../../src/CroLedger.Application/Imports/example.json) · [All nine sections](../examples/clif-complete.json) · [Trade roadmap](../obrti.md#o05-bankovni-izvodi-naplate-i-povrati)
+[JSON Schema](../../src/CroLedger.Application/Imports/clif-1.0.schema.json) · [Minimal workflow example](../../src/CroLedger.Application/Imports/example.json) · [All nine sections](../examples/clif-complete.json) · [Trade roadmap](../obrti.md#o05-statements-collections-and-refunds)
 
 ## Scope and workflow
 
