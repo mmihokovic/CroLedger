@@ -1,5 +1,14 @@
 # CroLedger development
 
+## Project language
+
+- Write all new and updated project work in English, even when the request or UAT feedback is in Croatian. This includes issue titles, bodies, acceptance criteria, project fields, milestones, labels, comments, branches, commits, pull requests, reviews, code, tests, technical documentation, roadmap and changelog. Reply to the user in their language.
+- Keep the interface bilingual (Croatian and English) and Croatian user guides in explicitly linked `*.hr.md` editions, including `README.hr.md`. Keep the default edition in English. Update both editions when behaviour changes.
+- Preserve Croatian legal names, form codes, schema keys and exact UI quotes. Explain unfamiliar terms in English at first use and add new terms to the [glossary](docs/glossary.md). Never invent translated form IDs. Preserve requirement IDs, links and checklist states when translating.
+- Check the language before publishing on GitHub and during PR review. Leave historical discussions and commits intact.
+
+## Workflow
+
 - Read CONTRIBUTING.md and docs/development.md. Match the request to its source requirement, GitHub issue and acceptance checks. For trade work also read docs/obrti.md and docs/feature-book.md.
 - Use one short-lived branch per issue from current main. Document any temporary stacked base. Keep existing work intact. Never force-push shared branches. Use a pull request with linked issues, migration notes, test evidence and remaining limits.
 - Track work through Backlog, Ready, In Progress, Testing, Review, Done. Identify blockers and the next action. Close only verified scope. Do not mark an external check complete based on a simulation.

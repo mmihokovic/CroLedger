@@ -66,7 +66,7 @@ Checked 24 December 2026 against the [transition rules and limits](requirements/
 
 ## O01.1 First UK invoice
 
-Checked 24 December 2026. [Owner checklist](feature-book.md#o011-prvi-račun-za-poslovnog-kupca-u-uk-u) · [Browser rehearsal](../src/croledger-web/e2e/first-invoice.cjs) · [Source register](compliance/sources.md)
+Checked 24 December 2026. [Owner checklist](feature-book.md#o011-first-uk-business-invoice) · [Browser rehearsal](../src/croledger-web/e2e/first-invoice.cjs) · [Source register](compliance/sources.md)
 
 A Croatian sole trader outside the VAT register supplies ordinary custom development to a taxable business receiving it at its UK establishment. Verify business evidence, establishment and exceptions first. Under [VAT Act Arts. 17(1), 78 and 79](https://narodne-novine.nn.hr/clanci/sluzbeni/full/2013_06_73_1451.html), the assumed place of supply is the UK, outside Croatian VAT. Use the reverse charge designation when the recipient accounts for VAT, checking [HMRC Notice 741A, sections 5–6](https://www.gov.uk/guidance/vat-place-of-supply-of-services-notice-741a) and the customer’s circumstances. The scenario is neither a consumer sale nor a domestic eInvoice transaction under [Fiscalisation Act Arts. 2 and 38](https://narodne-novine.nn.hr/clanci/sluzbeni/2025_06_89_1233.html). Reassess domestic, consumer and exceptional services separately.
 
@@ -76,7 +76,7 @@ The isolated test imported 21-1-1 and 22-1-1 without reissuing them. The next dr
 
 ## Confirmed profile change and working register
 
-O03A.4, checked locally on 19 December 2026. [Usage](obrti.md#prijelaz-i-knjige) · [Conversion](../src/CroLedger.Infrastructure/TradeConversions.cs) · [Boundary tests](../tests/CroLedger.UnitTests/ConversionTests.cs)
+O03A.4, checked locally on 19 December 2026. [Usage](obrti.md#transition-and-books) · [Conversion](../src/CroLedger.Infrastructure/TradeConversions.cs) · [Boundary tests](../tests/CroLedger.UnitTests/ConversionTests.cs)
 
 - The handover scenario carries GBP 1,000 into the register. EUR 240 remains in the flat-rate assessment and EUR 1,200 belongs to the income period. A provisional EUR 120 payment reduces the EUR 300 payable to EUR 180. Replaying a request leaves both totals unchanged. An overpayment fails and a separate reversal restores the balance.
 - Edge at 390 px opened the page from the handover, recorded an expense and required a separate checkbox and decision reference before confirmation. The test used an isolated synthetic database. No external filing or account connection was involved.
@@ -84,7 +84,7 @@ O03A.4, checked locally on 19 December 2026. [Usage](obrti.md#prijelaz-i-knjige)
 
 ## Accountant handover
 
-O03A.3, checked locally on 18 December 2026. [Usage](obrti.md#paket-za-prijelaz) · [API tests](../tests/CroLedger.IntegrationTests/HandoverTests.cs) · [Export](../src/CroLedger.Infrastructure/HandoverArchive.cs)
+O03A.3, checked locally on 18 December 2026. [Usage](obrti.md#transition-package) · [API tests](../tests/CroLedger.IntegrationTests/HandoverTests.cs) · [Export](../src/CroLedger.Infrastructure/HandoverArchive.cs)
 
 - The PostgreSQL test issued a GBP 1,200 invoice, collected GBP 200 before the cutoff, GBP 100 on the day and GBP 900 afterwards. The opening receivable remained GBP 1,000. The same test checked supplier credit and partial payment, formula escaping, missing evidence, duplicate and stale requests, archive checksums and byte-identical download.
 - In Edge, the case opened the package editor, accepted a manual payable and produced two reviewed versions. The mobile view fit 390 px. Croatian and English download controls worked. The ZIP contained the conditional VAT draft. A subsequent GBP-only December crossing exported a draft with the boundary day separate and without a P-PDV worksheet. Earlier archived bytes were unchanged.
@@ -92,7 +92,7 @@ O03A.3, checked locally on 18 December 2026. [Usage](obrti.md#paket-za-prijelaz)
 
 ## Transition cases and deadlines
 
-O03A.2, checked locally on 18 December 2026. [Usage](obrti.md#o03a-izlazak-iz-paušala) · [Schedule tests](../tests/CroLedger.UnitTests/TransitionScheduleTests.cs) · [Workflow tests](../tests/CroLedger.IntegrationTests/TransitionCaseTests.cs)
+O03A.2, checked locally on 18 December 2026. [Usage](obrti.md#o03a-leaving-flat-rate-taxation) · [Schedule tests](../tests/CroLedger.UnitTests/TransitionScheduleTests.cs) · [Workflow tests](../tests/CroLedger.IntegrationTests/TransitionCaseTests.cs)
 
 - In Edge, two supply reviews moved the domestic crossing from an F1 sale to a UBL invoice. Both links opened the corresponding archived document and the earlier F1 link remained in the history. The dashboard and calendar also linked back to an unresolved 2025 case.
 - The Edge check used a synthetic GBP receipt dated 14 October, followed by acknowledgement, review, filing, receipt and decision. The proposed RPO deadline was 22 October and the proposed start of bookkeeping was 1 November. Reversing the receipt left the earlier decision available for correction. The check covered the calendar, both languages and a 390 px viewport.
@@ -101,7 +101,7 @@ O03A.2, checked locally on 18 December 2026. [Usage](obrti.md#o03a-izlazak-iz-pa
 
 ## In-year trade limits
 
-O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and usage](obrti.md#o03a-izlazak-iz-paušala) · [Rules](../src/CroLedger.Domain/TradeLimits.cs) · [Boundary tests](../tests/CroLedger.UnitTests/TradeLimitsTests.cs) · [API tests](../tests/CroLedger.IntegrationTests/TurnoverMonitorTests.cs)
+O03A.1, checked locally on 18 December 2026 with synthetic records. [Scope and usage](obrti.md#o03a-leaving-flat-rate-taxation) · [Rules](../src/CroLedger.Domain/TradeLimits.cs) · [Boundary tests](../tests/CroLedger.UnitTests/TradeLimitsTests.cs) · [API tests](../tests/CroLedger.IntegrationTests/TurnoverMonitorTests.cs)
 
 - The dashboard, KPR and calendar show effective receipts, a separate estimate for outstanding foreign invoices and the status of domestic VAT turnover. Review dated UBL, F1 and manual supplies explicitly. A change in the source documents or the covered date requires renewed confirmation. The panel does not submit forms or change the tax profile.
 - Edge exercised KPR posting at EUR 54,000, 60,000 and 60,000.01, the dashboard, KPR and calendar in both languages at 390 px, the domestic supply editor and selection of 2025. Reversals restored the starting receipt total. Adding one manual supply to reviewed F1 and UBL documents took VAT turnover to EUR 60,000.01 while receipts stayed at EUR 390.96.
@@ -156,7 +156,7 @@ O05.1 and O05.2, checked locally on 18 December 2026 with synthetic documents. [
 
 ## Domestic trade invoices
 
-Verified on 18 December 2026 with synthetic identities, local PostgreSQL and Edge. [O04 scope](obrti.md#o04-domaći-računi-i-fiskalizacija-za-oba-obrta) · [Workflow](requirements/tax.md#domestic-invoices-for-trades)
+Verified on 18 December 2026 with synthetic identities, local PostgreSQL and Edge. [O04 scope](obrti.md#o04-domestic-invoices-and-fiscalisation) · [Workflow](requirements/tax.md#domestic-invoices-for-trades)
 
 - Edge exercised the year boundary outside the VAT register, intermediary XML intake, failure and retry, rejection, outbound preparation in a VAT-registered test period, XML download, separate exchange and issue evidence, and later JIR entry after a simulated connection outage. The close screen opened the invoice associated with a December KPR receipt. A failed collection report kept the 20 January 2027 deadline visible. A successful retry cleared the outstanding item.
 - [API tests](../tests/CroLedger.IntegrationTests/TradeFiscalTests.cs) cover access control, route selection, evidence retries, duplicate prevention, KPR linking, numbering gaps and excess refunds. [Unit tests](../tests/CroLedger.UnitTests/CompanyOperationsTests.cs) cover the issue-year KPD edition, document references and inconsistent prices, quantities and VAT.
@@ -166,7 +166,7 @@ Verified on 18 December 2026 with synthetic identities, local PostgreSQL and Edg
 
 ## 2026 year close
 
-Verified locally on 17 December 2026 using isolated synthetic data. [O03](obrti.md#o03-kpr-i-zatvaranje-2026) · [User workflow and limitations](requirements/tax.md#2026-closing)
+Verified locally on 17 December 2026 using isolated synthetic data. [O03](obrti.md#o03-kpr-and-the-2026-close) · [User workflow and limitations](requirements/tax.md#2026-closing)
 
 - Edge exercised the Taxes link, review, lock, ZIP download and reasoned reopen. At 390 px the page fit the viewport. An independent total short by EUR 0.01 and domestic turnover of EUR 60,000.01 produced distinct bank and VAT checks. Both pages of a 26-entry KPR PDF were inspected after rendering with Poppler. Cash and noncash each totalled EUR 130.13, combined EUR 260.26.
 - With June and July suspended, the test had ten activity months and a EUR 1,412.50 base. The 50% holder's confirmed EUR 706.25 yielded EUR 84.75 before advances. The interrupted PO-SD and holder PO-SD passed local XSD v3-0 checks. The PO-SD-Z passed v1-0 from the same official schema package. The joint review locked and reopened.
@@ -175,7 +175,7 @@ Verified locally on 17 December 2026 using isolated synthetic data. [O03](obrti.
 
 ## Trade profiles and 2027 estimates
 
-Verified 17 December 2026 on synthetic data. [O01 and O02](obrti.md#o01-porezni-profil-obrta) · [Tax sources and limitations](requirements/tax.md#trade-profiles-and-the-2027-calculation)
+Verified 17 December 2026 on synthetic data. [O01 and O02](obrti.md#o01-sole-trader-tax-profile) · [Tax sources and limitations](requirements/tax.md#trade-profiles-and-the-2027-calculation)
 
 - The dated profile is available in Settings and Taxes. The new migration adds a revision table without rewriting old documents. The local profile requires explicit confirmation. An unconfigured demo retains the synthetic flat-rate flow. The income and profit profiles do not implement their separate books.
 - The mobile-width Edge check switched between income and flat-rate treatment, verified that income hid the PO-SD form and checked the 2027 tax of EUR 3,240 on EUR 55,000 of synthetic receipts. It showed twelve expected months and proposed EUR 1,083 per complete month from a separately evidenced preceding return. Croatian and English labels were exercised. An issued PDF and a 2026 PO-SD XML remained byte-identical after changing the 2027 regime.

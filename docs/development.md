@@ -1,6 +1,6 @@
 # CroLedger development
 
-Track work in [CroLedger Development](https://github.com/users/mmihokovic/projects/1). The project is private to its authorised users. The [repository issues](https://github.com/mmihokovic/CroLedger/issues) and pull requests are public. Use synthetic examples throughout.
+Track work in [CroLedger Development](https://github.com/users/mmihokovic/projects/1). The project is private to its authorised users. The [repository issues](https://github.com/mmihokovic/CroLedger/issues) and pull requests are public. Use synthetic examples throughout. Apply the [project language policy](../AGENTS.md#project-language) when turning Croatian feedback into English issues. Keep statutory identifiers and link the [Croatian accounting glossary](glossary.md).
 
 ## Requirements inventory
 

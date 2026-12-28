@@ -1,27 +1,29 @@
-# UAT-003 · Podaci iz registara
+# UAT-003 · Registry lookup
 
-## UAT-005 · Prvo postavljanje obrta (#109)
+**English** · [Hrvatski](registry-lookup.hr.md)
 
-U polje **OIB vlasnika obrta** unesite 11 znamenki. Nakon provjere kontrolne znamenke CroLedger automatski traži vlasnika u lokalnim izvacima. Jedan pogodak popunjava prazna polja naziva i adrese. Za više obrta odaberite MBO. Provjerite prikazano stanje, djelatnost i datum početka ako ih izvadak sadrži. Ti podaci služe za pregled. Spremanje profila i potvrda poreznih i bankovnih podataka ostaju zasebni.
+## UAT-005 · First setup (#109)
 
-Administrator može unaprijed staviti do šest izvadaka (PDF s tekstom ili UTF-8 TXT, zajedno do 1 MB) u privatnu podmapu `trade-register` unutar `CroLedger:StatePath` na poslužitelju. Jedan aktualni izvadak po obrtu. Pristup ograničite na administratora i CroLedger. Nakon postavljanja uklonite kopije. Pretraga je dostupna samo prijavljenom administratoru prije prvog spremanja profila. Učitavanje kroz obrazac ne stvara tu mapu.
+Enter the owner's 11-digit OIB. After checksum validation CroLedger searches local extracts. A single match fills empty name and address fields. Select the MBO for multiple trades. Compare status, activity and start date if present. These details are for review. Save the profile and confirm tax and bank details separately.
 
-[Otvoreni podaci](https://data.gov.hr/ckan/dataset/obrtni-registar) upućuju na HTML pretraživač. Izravan dohvat po OIB-u ostaje otvoren do potvrde dopuštenog sučelja. Bez lokalnih izvadaka upotrijebite postupak u nastavku.
+An administrator can place up to six current extracts (one per trade, text PDF or UTF-8 TXT, 1 MB combined) in the private `trade-register` subdirectory of `CroLedger:StatePath`. Limit access to the administrator and CroLedger. Remove copies after setup. Only an authenticated administrator can search these before the first profile save. Uploading via the form does not create that directory.
 
-## Obrt
+[Open data](https://data.gov.hr/ckan/dataset/obrtni-registar) points to an HTML search. A permitted direct owner OIB interface remains unconfirmed. Without local extracts use the following procedure.
 
-U Postavkama upišite OIB vlasnika i otvorite **Dohvat po OIB-u**. Na [Portalu Obrtnog registra](https://portor.gov.hr/index.php/pretrazivanje-obrta/) besplatno preuzmite izvadak. Učitajte do šest zasebnih tekstualnih PDF-ova ukupne veličine do 1 MB ili zalijepite tekst jednog izvatka. Potreban je prepoznatljiv naslov, MBO, naziv i OIB u dijelu o vlasniku ili ortacima. Za više obrta odaberite odgovarajući MBO. PDF se obrađuje u pozadini na vašem CroLedger poslužitelju, bez trajne pohrane i bez slanja registru.
+## Sole traders
 
-Javno podržan API za pretragu po OIB-u vlasnika i uvjete takvog pristupa nismo potvrdili. Provjerite [objašnjenje OIB-a i izvadaka](https://portor.gov.hr/index.php/pitanja-i-odgovori/). Čitanje teksta ne provjerava autentičnost, potpis ni ažurnost dokumenta. Skenovi bez teksta i drugi rasporedi mogu zahtijevati ručni unos. U jednom dokumentu očekuje se jedan obrt.
+In Settings enter the owner's OIB and expand **Dohvat po OIB-u** (lookup by OIB). Download a free extract from the [Trade Register](https://portor.gov.hr/index.php/pretrazivanje-obrta/). Upload up to six separate text PDFs totalling 1 MB or paste the text of one extract. Each must identify a single trade, a recognisable heading, MBO, name and OIB in the owner or partners section. Select the MBO when needed. Your CroLedger server processes PDFs without persistent storage or forwarding to the register.
 
-## Hrvatski kupci i dobavljači
+See the [registry FAQ](https://portor.gov.hr/index.php/pitanja-i-odgovori/). Text extraction does not verify signatures, authenticity or freshness. Scans without text or unfamiliar layouts may require manual entry.
 
-U Kupcima za državu HR upišite OIB u polje poslovnog identifikatora. U dokumentima i početnim stanjima društva koristite polje OIB-a ili identifikatora partnera. Odaberite odgovarajući registar. Za obrt se koristi izvadak. Samo odabirom Sudskog registra i klikom na **Dohvati podatke** šaljete OIB društva državnom servisu. Izbjegavajte slanje osobnog OIB-a u Sudski registar. Upozorenje na isti OIB među hrvatskim kupcima ili u otvorenim stavkama služi kao pomoć pri provjeri. Isti OIB može obuhvaćati više obrta.
+## Croatian customers and suppliers
 
-Pregledajte naziv, adresu i ostale dostupne podatke. **Primijeni na obrazac** mijenja naziv i dostupnu adresu. Na dokumentima i početnim stanjima gdje postoji samo naziv partnera prenosi se samo naziv. MBO/MBS, status, početak rada ili osnivanje i djelatnost prikazuju se za usporedbu. Ispravite podatke i zasebno spremite obrazac. Porezni režim, PDV, PDV-ID, račun za plaćanje i datumi profila ostaju za zasebnu provjeru.
+Use the business identifier for HR customers or the OIB / partner ID in company documents and opening balances. For trades use an extract. Only selecting the Court Register and clicking **Dohvati podatke** (fetch details) sends the company OIB to the government service. Avoid sending a personal OIB. Review duplicate warnings for Croatian customers or open items. Several trades can share an OIB.
 
-## Postavljanje Sudskog registra
+Compare the name and address. **Primijeni na obrazac** (apply to form) copies the name and available address, or just the name on forms with only a partner name. Compare MBO/MBS, status, start or incorporation date and activity separately. Correct and save the form. Verify regime, VAT registration, VAT ID, payment account and profile dates independently.
 
-[Upute za pristup](https://data.gov.hr/ckan/dataset/sudski-registar) zahtijevaju [registraciju](https://sudreg-data.gov.hr/). Prije uključivanja provjerite aktualne uvjete i eventualne naknade. Integracija koristi [službenu specifikaciju](https://sudreg-data.gov.hr/api/javni/dokumentacija/open_api) v3.0.4, OAuth client credentials i detalji_subjekta po OIB-u. U Compose okruženju privatno postavite `CROLEDGER_SUDREG_CLIENT_ID` i `CROLEDGER_SUDREG_CLIENT_SECRET` te ponovno stvorite servis app. Za izravno pokretanje poslužitelja koristite `CroLedger__Sudreg__ClientId` i `CroLedger__Sudreg__ClientSecret`. Ne objavljujte postavke, ispis konfiguracije, OIB, izvatke ni tokene. U demonstraciji i bez postavki vanjski je poziv isključen. Ne uključujte bilježenje tijela zahtjeva ili punih izlaznih URL-ova.
+## Court Register configuration
 
-Prije stvarne uporabe provjerite izvadak u rasporedu koji koristite i usporedite dohvat za poznato društvo sa službenim izvorom. Razvojne provjere koriste sintetske PDF-ove i simulirani odgovor registra. Nema izmjene baze podataka ni automatskog spremanja.
+The [access instructions](https://data.gov.hr/ckan/dataset/sudski-registar) require [registration](https://sudreg-data.gov.hr/). Check terms and potential fees first. The integration uses the [official specification](https://sudreg-data.gov.hr/api/javni/dokumentacija/open_api) v3.0.4, OAuth client credentials and `detalji_subjekta` by OIB. Privately set `CROLEDGER_SUDREG_CLIENT_ID` and `CROLEDGER_SUDREG_CLIENT_SECRET` and recreate the Compose app service. For direct hosting use `CroLedger__Sudreg__ClientId` and `CroLedger__Sudreg__ClientSecret`. Keep settings, config output, OIBs, extracts and tokens private. Disable logging of request bodies and full outgoing URLs. External lookup is disabled in demo and without configuration.
+
+Before real use verify the extract layout and compare a known company with the official register. Development checks use synthetic PDFs and simulated responses. No database change or automatic save.

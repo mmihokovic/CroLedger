@@ -4,6 +4,7 @@ Closes #
 Requirement ID, applicable profiles, tax regime and VAT status
 
 ## Review
+- [ ] Project text is in English and Croatian terms are explained in the glossary where needed
 - [ ] Acceptance criteria and regression tests covered
 - [ ] Upgrade, backup and rollback considered
 - [ ] Synthetic evidence only, no secrets or personal documents

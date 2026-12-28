@@ -5,6 +5,8 @@ title: "[requirement ID] "
 labels: feature
 ---
 
+<!-- Write the title and description in English. Keep Croatian form codes and explain local terms. -->
+
 ## Outcome
 Who benefits, expected behaviour and source requirement
 
