@@ -1,3 +1,4 @@
+import { SetupHelp } from './setup-help';
 import { Section, SetupSections, Step, sectionName } from './setup-sections';
 import { Entries } from './entries';
 import { Component, computed, inject, signal, input, output, OnInit } from '@angular/core';
@@ -21,7 +22,7 @@ interface Result {
 
 @Component({
   selector:"app-setup-import",
-  imports:[SetupSections,Entries,FormsModule,MatButtonModule,RouterLink],
+  imports:[SetupHelp,SetupSections,Entries,FormsModule,MatButtonModule,RouterLink],
   templateUrl:'./setup-import.html',
   styles:[`
     :host {display:block}

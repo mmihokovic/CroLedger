@@ -1,3 +1,4 @@
+import { SetupHelp } from './setup-help';
 import { ActivatedRoute } from '@angular/router';
 import { SetupSections, Section, Step } from './setup-sections';
 import { SetupImportPage } from './setup-import';
@@ -17,7 +18,7 @@ interface NumberPreview {
 }
 
 @Component({
-  imports: [SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
+  imports: [SetupHelp,SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   template: `
     <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
     </div>
@@ -53,13 +54,13 @@ interface NumberPreview {
                 <option value="obrt">{{ locale.t('obrt') }}</option><option value="jdoo">{{ locale.t('jdoo') }}</option>
               </select>
             </label>
-            <label>{{ locale.t(taxpayer.form === 'obrt' ? 'ownerOib' : 'oib') }}
+            <div><label>{{ locale.t(taxpayer.form === 'obrt' ? 'ownerOib' : 'oib') }}
               <input name="oib" required maxlength="11" inputmode="numeric" pattern="[0-9]{11}"
                 [ngModel]="taxpayer.oib" (ngModelChange)="changeOib(taxpayer,$event)">
               @if (taxpayer.form === 'obrt' && taxpayer.oib.length === 11 && !validOwner(taxpayer.oib)) {
                 <small class="error" role="alert">{{ locale.t('ownerInvalid') }}</small>
               }
-            </label>
+            </label><app-setup-help field="oib" /></div>
             @if (owner.status(); as status) {
               <section class="wide" aria-live="polite">
                 <p>{{ locale.t(status) }}</p>
@@ -89,24 +90,24 @@ interface NumberPreview {
               <app-registry-lookup class="wide" [owner]="true" [oib]="taxpayer.oib" [currentName]="taxpayer.name"
                 [currentAddress]="taxpayer.address" (applyEntry)="owner.reset();taxpayer.name=$event.name;taxpayer.address=$event.address" />
             }
-            <label>{{ locale.t('supplierVatIdentifier') }}
+            <div><label>{{ locale.t('supplierVatIdentifier') }}
               <input name="vatIdentifier" maxlength="32" [(ngModel)]="taxpayer.vatIdentifier">
               <small>{{ locale.t('supplierVatHelp') }}</small>
-            </label>
+            </label><app-setup-help field="vatId" /></div>
             <label class="wide">{{ locale.t('address') }}<textarea name="address" required maxlength="250" [(ngModel)]="taxpayer.address"></textarea></label>
-            <label>{{ locale.t('vatStatus') }}
+            <div><label>{{ locale.t('vatStatus') }}
               <select name="vat" [(ngModel)]="taxpayer.vatStatus">
                 <option value="unknown">{{ locale.t('unknown') }}</option>
                 <option value="outsideRegister">{{ locale.t('outsideRegister') }}</option>
                 <option value="registered">{{ locale.t('registered') }}</option>
               </select>
-            </label>
+            </label><app-setup-help field="vat" /></div>
             <label>{{ locale.t('email') }}<input type="email" name="email" required email maxlength="150" [(ngModel)]="taxpayer.email"></label>
           </fieldset>
           <fieldset [hidden]="section()!=='billing'" class="form-grid profile-fields" [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
             <h3 class="wide">{{ locale.t('invoiceDefaults') }}</h3>
-            <label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series" (ngModelChange)="preview(taxpayer)"></label>
-            <label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber" (ngModelChange)="preview(taxpayer)"></label>
+            <div><label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series" (ngModelChange)="preview(taxpayer)"></label><app-setup-help field="series" /></div>
+            <div><label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber" (ngModelChange)="preview(taxpayer)"></label><app-setup-help field="firstNumber" /></div>
             @if (taxpayer.form === 'obrt' && api.session()?.isAdmin) {
               <div class="wide">
                 <div aria-live="polite">
@@ -121,17 +122,17 @@ interface NumberPreview {
                 <a routerLink="/imports">{{ locale.t('previewImport') }}</a>
               </div>
             }
-            <label>{{ locale.t('currency') }}
+            <div><label>{{ locale.t('currency') }}
               <select name="currency" [(ngModel)]="taxpayer.currency">
                 @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
               </select>
-            </label>
+            </label><app-setup-help field="currency" /></div>
             <label>{{ locale.t('invoiceLanguage') }}
               <select name="language" [(ngModel)]="taxpayer.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
             </label>
-            <label>{{ locale.t('paymentTerms') }}
+            <div><label>{{ locale.t('paymentTerms') }}
               <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="taxpayer.paymentTermsDays">
-            </label>
+            </label><app-setup-help field="terms" /></div>
           </fieldset>
           @if (!guided(taxpayer)) {
           <fieldset [hidden]="section()!=='business'" class="form-grid profile-fields" [disabled]="api.session()?.isDemo || !api.session()?.isAdmin">
@@ -192,10 +193,10 @@ interface NumberPreview {
             <form (ngSubmit)="continueSeries(n)">
               <h2>{{ locale.t('continueTitle') }}</h2>
               <p>{{ locale.t('continueGuide') }}</p>
-              <label>{{ locale.t('continueLast') }} · {{ n.year }} · {{ n.series }}
+              <div><label>{{ locale.t('continueLast') }} · {{ n.year }} · {{ n.series }}
                 <input name="previous" required maxlength="48" placeholder="23-1-1" [ngModel]="previous"
                   (ngModelChange)="changePrevious($event)" [disabled]="continuation.busy()">
-              </label>
+              </label><app-setup-help field="previous" /></div>
               @if (expected) {
                 <p aria-live="polite"><strong>{{ previous }} → {{ expected }}</strong></p>
                 <label><input type="checkbox" name="confirmSequence" [(ngModel)]="confirmed">

@@ -1,3 +1,4 @@
+import { SetupHelp } from './setup-help';
 import { Entries } from './entries';
 import { Component, inject, signal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -23,7 +24,7 @@ export const regimes: Record<TradePeriod['regime'], Message> = {
 
 @Component({
   selector:'app-trade-profile',
-  imports: [Entries, FormsModule, RouterLink, MatButtonModule],
+  imports: [SetupHelp,Entries, FormsModule, RouterLink, MatButtonModule],
   templateUrl: './trade-profile.html',
   styles: [`
     label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem}

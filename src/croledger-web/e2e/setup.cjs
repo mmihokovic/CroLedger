@@ -97,6 +97,10 @@ async function run() {
     await step('billing').focus();
     await page.keyboard.press('Enter');
     await expect(page.getByText('2026-INV-000001',{exact:true})).toBeVisible();
+    const help=page.locator('[data-help=firstNumber]');
+    await help.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(help.locator('p')).toContainText('Pregled ništa ne rezervira');
     await field('firstNumber').fill('24');
     await expect(page.getByText('2026-INV-000024',{exact:true})).toBeVisible();
     await step('business').click();

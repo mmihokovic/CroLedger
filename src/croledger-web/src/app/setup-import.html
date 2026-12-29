@@ -79,6 +79,7 @@
                       }
                     </label>
                   }
+                  <app-setup-help [field]="f.key" />
                   @for (issue of view.errors; track $index) {
                     @if (issue.path===f.path) { <small class="error">{{ locale.error(issue.code) }}</small> }
                   }
