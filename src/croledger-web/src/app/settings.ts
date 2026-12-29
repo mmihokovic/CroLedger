@@ -240,6 +240,7 @@ export class SettingsPage {
       this.manual.set(null);
       this.firstSetup.set(false);
       this.details.set(profile);
+      if(profile.gbpBank)this.gbpBank={...profile.gbpBank};
       this.remember(profile);
 
       this.saved.set(true);
@@ -279,7 +280,7 @@ export class SettingsPage {
     this.syncing.set(true);
     try {
       const current=await this.api.get<Taxpayer>('/taxpayer');
-      t.iban=current.iban; t.bic=current.bic;
+      t.iban=current.iban; t.bic=current.bic; t.gbpBank=current.gbpBank;
       this.gbpBank=current.gbpBank??{beneficiary:'',sortCode:null,accountNumber:null,iban:null,bic:null,correspondentBic:null};
       await this.bankSummary();
       this.syncing.set(false);
@@ -415,9 +416,17 @@ export class SettingsPage {
     }
     return this.state.run(async () => {
       this.saved.set(false);
+      if(this.guided(details)){
+        const current=await this.api.get<Taxpayer>('/taxpayer');
+        if(current.iban!==details.iban || current.bic!==details.bic ||
+           JSON.stringify(current.gbpBank)!==JSON.stringify(details.gbpBank)){
+          this.state.error.set('setupChanged');
+          return;
+        }
+      }
       const company = details.company;
       const updated = await this.api.put<Taxpayer>('/taxpayer', {
-        ...details, gbpBank: this.gbpBank,
+        ...details, gbpBank: this.guided(details) ? details.gbpBank : this.gbpBank,
         company: company && { ...company, shareCapital: decimalInput(company.shareCapital), paidCapital: decimalInput(company.paidCapital) },
       });
       if (updated.gbpBank) this.gbpBank = { ...updated.gbpBank };
