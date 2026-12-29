@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**UAT-018–020.** Ručni unos, pregled JSON-a i Postavke dijele iste cjeline. Provjerite obrt sa samo GBP računom, pogreške, više stavki, uski zaslon i tipkovnicu. Zasebno pregledajte objašnjenja i ranije poslovanje. Promjena cjeline čuva unos bez knjiženja i pomicanja brojača.
+
 [English](feature-book.md) · **Hrvatski**
 
 **UAT-011 – UAT-017** U početnom postavljanju kopiraj upute s praznim predloškom u ChatGPT. Odgovori na pitanja, provjeri sažetak i zalijepi završni JSON. U pregledu klikni označeno polje za dopunu. Dodatni izvori dostupni su na zahtjev. Za djelatnosti i poslovne jedinice dodaj zasebne retke. Za otvoreno porezno razdoblje odaberi **Još traje**. Kod promjene prvo upiši završni datum starog razdoblja.
@@ -7,6 +9,10 @@
 U **Postavkama** otvori **Uredi bankovne račune** za dodavanje i deaktiviranje. Odaberi zadani račun po valuti i po potrebi drugi račun za kupca. Na nacrtu provjeri primatelja, banku i datum dospijeća. [Upute](requirements/setup-import.md).
 
 **UAT-005** [OIB vlasnika obrta](requirements/registry-lookup.hr.md) automatski provjerava lokalne izvatke pri prvom postavljanju. Izravna pretraga državnog registra još nije povezana.
+
+U Postavkama za pojedino polje otvori **Kako ispuniti?**. Prelazak između cjelina čuva unos do napuštanja stranice. Podatke obrta i postavke izdavanja spremi zajedno. Porezna razdoblja, promjene bankovnih uputa i nastavak numeracije potvrđuju se zasebno.
+
+Nakon postavljanja otvori **Ranije poslovanje** iz Pregleda ili Postavki. Odaberi početak rada, uvoz, samo nastavak numeracije ili kasniju odluku. Za uvoz možeš neovisno označiti račune, otvorene stavke i bankovne transakcije. Unesi oznaku iz arhive, valutu i traženo razdoblje. Praznine se odnose na datume, a broj nepovezanih i spornih stavki na cijelu arhivu računa u toj valuti. Uvozi izvode prema stvarnim datumima na dokumentu. Nakon osvježavanja ponovno odaberi opseg. Potvrđeni uvozi ostaju u evidenciji.
 
 **UAT-009** Na početnom zaslonu odaberi **Postavi uz AI (JSON)** ili ručni unos. [CroLedgerSetup 1.0](requirements/setup-import.md) preuzima obrt, razdoblje i bankovne upute. Naknadne promjene računa dostupne su u postavkama. Povijesne račune uvozi zasebno putem CLIF-a.
 

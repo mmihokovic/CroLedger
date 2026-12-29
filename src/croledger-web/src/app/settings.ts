@@ -1,3 +1,9 @@
+import { PriorActivity } from './prior-activity';
+import { SetupHelp } from './setup-help';
+import { ActivatedRoute } from '@angular/router';
+import { SetupSections, Section, Step } from './setup-sections';
+import { SetupImportPage } from './setup-import';
+import { TradeProfilePage } from './trade-profile';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -13,48 +19,58 @@ interface NumberPreview {
 }
 
 @Component({
-  imports: [RegistryLookup, FormsModule, MatButtonModule, RouterLink],
+  imports: [PriorActivity, SetupHelp,SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   template: `
     <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
-      @if (api.session()?.form === 'obrt' && api.session()?.isAdmin && !firstSetup() && details()?.oib) {
-        <a mat-stroked-button routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
-      }
     </div>
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {
-      @if (taxpayer.form==='obrt' && api.session()?.isAdmin && !api.session()?.isDemo) {
-        <a mat-stroked-button routerLink="/setup-import">{{ locale.t(firstSetup() ? 'setupAI' : 'bankManage') }}</a>
-      }
-      @if (firstSetup() && taxpayer.form === 'obrt' && api.session()?.isAdmin) {
-        <section class="panel">
-          @if (saved()) {
-            <p>{{ taxpayer.name }} · {{ taxpayer.oib }}</p>
-            <a mat-flat-button routerLink="/taxes/profile">{{ locale.t('setupSecond') }}</a>
-          } @else {
-            <h2>{{ locale.t('setupFirst') }}</h2>
-            <p>{{ locale.t('setupBusiness') }} {{ locale.t('setupResume') }}</p>
-          }
-        </section>
+      @if (manual(); as draft) {
+        <app-setup-import [manual]="draft" (applied)="manualSaved()" (back)="returnToOwner($event)" />
+      } @else {
+      @if (guided(taxpayer) && firstSetup()) {
+        <div class="actions">
+          <a mat-stroked-button routerLink="/setup-import">{{ locale.t('setupAI') }}</a>
+          <span>{{hr()?'Provjeri obrt pa nastavi na porezni profil i bankovne račune.':'Check business details, then continue to the tax profile and payment accounts.'}}</span>
+        </div>
       }
       <section class="panel">
-        <h2>{{ locale.t('taxpayer') }}</h2>
         @if (api.session()?.isDemo) { <p class="notice">{{ locale.t('demoProfile') }}</p> }
+        <app-setup-sections [steps]="steps(taxpayer)" [selected]="section()" (selectedChange)="open($event)" [(collapsed)]="collapsed">
+        @if (guided(taxpayer)) {
+          @if (opened.has('history') && !firstSetup()){
+            <div [hidden]="section()!=='history'">
+              <app-prior-activity (billing)="open('billing')" />
+              <p>{{locale.t(numberEdited()?'previewEdited':'previewSaved')}} · {{number()?.next??'—'}}</p>
+            </div>
+          }
+          @if (opened.has('tax') && !firstSetup()) {
+            <app-trade-profile [embedded]="true" (showHistory)="open('history')" [hidden]="section()!=='tax'" (updated)="periodCount=$event" />
+          }
+          <div [hidden]="section()!=='banks'">
+            <a mat-stroked-button routerLink="/setup-import">{{ hr()?'Uvoz bankovnih podataka (JSON)':'Import bank details (JSON)' }}</a>
+            @if (opened.has('banks') && !firstSetup()) {
+              <app-setup-import [embedded]="true" (applied)="refreshBanks(taxpayer)" />
+            }
+          </div>
+        }
+        <div [hidden]="section()!=='business' && section()!=='billing'">
         <small>{{ locale.t('requiredStar') }}</small>
         <form #profile="ngForm" (input)="saved.set(false)" (change)="saved.set(false)" (ngSubmit)="save(taxpayer)">
-          <fieldset class="form-grid profile-fields" [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
+          <fieldset [hidden]="section()!=='business'" class="form-grid profile-fields"  [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
             <label>{{ locale.t('legalForm') }}
-              <select name="form" [ngModel]="taxpayer.form" (ngModelChange)="selectForm(taxpayer, $event)">
+              <select name="form" [disabled]="!firstSetup() && guided(taxpayer)" [ngModel]="taxpayer.form" (ngModelChange)="selectForm(taxpayer, $event)">
                 <option value="obrt">{{ locale.t('obrt') }}</option><option value="jdoo">{{ locale.t('jdoo') }}</option>
               </select>
             </label>
-            <label>{{ locale.t(taxpayer.form === 'obrt' ? 'ownerOib' : 'oib') }}
+            <div><label>{{ locale.t(taxpayer.form === 'obrt' ? 'ownerOib' : 'oib') }}
               <input name="oib" required maxlength="11" inputmode="numeric" pattern="[0-9]{11}"
                 [ngModel]="taxpayer.oib" (ngModelChange)="changeOib(taxpayer,$event)">
               @if (taxpayer.form === 'obrt' && taxpayer.oib.length === 11 && !validOwner(taxpayer.oib)) {
                 <small class="error" role="alert">{{ locale.t('ownerInvalid') }}</small>
               }
-            </label>
+            </label><app-setup-help field="oib" /></div>
             @if (owner.status(); as status) {
               <section class="wide" aria-live="polite">
                 <p>{{ locale.t(status) }}</p>
@@ -84,22 +100,24 @@ interface NumberPreview {
               <app-registry-lookup class="wide" [owner]="true" [oib]="taxpayer.oib" [currentName]="taxpayer.name"
                 [currentAddress]="taxpayer.address" (applyEntry)="owner.reset();taxpayer.name=$event.name;taxpayer.address=$event.address" />
             }
-            <label>{{ locale.t('supplierVatIdentifier') }}
+            <div><label>{{ locale.t('supplierVatIdentifier') }}
               <input name="vatIdentifier" maxlength="32" [(ngModel)]="taxpayer.vatIdentifier">
               <small>{{ locale.t('supplierVatHelp') }}</small>
-            </label>
+            </label><app-setup-help field="vatId" /></div>
             <label class="wide">{{ locale.t('address') }}<textarea name="address" required maxlength="250" [(ngModel)]="taxpayer.address"></textarea></label>
-            <label>{{ locale.t('vatStatus') }}
+            <div><label>{{ locale.t('vatStatus') }}
               <select name="vat" [(ngModel)]="taxpayer.vatStatus">
                 <option value="unknown">{{ locale.t('unknown') }}</option>
                 <option value="outsideRegister">{{ locale.t('outsideRegister') }}</option>
                 <option value="registered">{{ locale.t('registered') }}</option>
               </select>
-            </label>
+            </label><app-setup-help field="vat" /></div>
             <label>{{ locale.t('email') }}<input type="email" name="email" required email maxlength="150" [(ngModel)]="taxpayer.email"></label>
+          </fieldset>
+          <fieldset [hidden]="section()!=='billing'" class="form-grid profile-fields" [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
             <h3 class="wide">{{ locale.t('invoiceDefaults') }}</h3>
-            <label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series" (ngModelChange)="preview(taxpayer)"></label>
-            <label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber" (ngModelChange)="preview(taxpayer)"></label>
+            <div><label>{{ locale.t('series') }}<input name="series" required maxlength="12" pattern="[A-Za-z0-9]+" [(ngModel)]="taxpayer.series" (ngModelChange)="preview(taxpayer)"></label><app-setup-help field="series" /></div>
+            <div><label>{{ locale.t('firstNumber') }}<input type="number" name="firstNumber" required min="1" max="999999" step="1" [(ngModel)]="taxpayer.firstNumber" (ngModelChange)="preview(taxpayer)"></label><app-setup-help field="firstNumber" /></div>
             @if (taxpayer.form === 'obrt' && api.session()?.isAdmin) {
               <div class="wide">
                 <div aria-live="polite">
@@ -114,17 +132,20 @@ interface NumberPreview {
                 <a routerLink="/imports">{{ locale.t('previewImport') }}</a>
               </div>
             }
-            <label>{{ locale.t('currency') }}
+            <div><label>{{ locale.t('currency') }}
               <select name="currency" [(ngModel)]="taxpayer.currency">
                 @for (currency of currencies; track currency) { <option [value]="currency">{{ currency }}</option> }
               </select>
-            </label>
+            </label><app-setup-help field="currency" /></div>
             <label>{{ locale.t('invoiceLanguage') }}
               <select name="language" [(ngModel)]="taxpayer.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
             </label>
-            <label>{{ locale.t('paymentTerms') }}
+            <div><label>{{ locale.t('paymentTerms') }}
               <input type="number" name="terms" required min="0" max="365" step="1" [(ngModel)]="taxpayer.paymentTermsDays">
-            </label>
+            </label><app-setup-help field="terms" /></div>
+          </fieldset>
+          @if (!guided(taxpayer)) {
+          <fieldset [hidden]="section()!=='business'" class="form-grid profile-fields" [disabled]="api.session()?.isDemo || !api.session()?.isAdmin">
             <h3 class="wide">{{ locale.t('payTo') }}</h3>
             <label>{{ locale.t('iban') }}
               <input name="iban" [required]="taxpayer.form === 'jdoo' || !!taxpayer.bic" maxlength="42" [(ngModel)]="taxpayer.iban">
@@ -167,20 +188,28 @@ interface NumberPreview {
               <label>{{ locale.t('shareCapital') }}<input name="shareCapital" required inputmode="decimal" [(ngModel)]="company.shareCapital"></label>
               <label>{{ locale.t('paidCapital') }}<input name="paidCapital" required inputmode="decimal" [(ngModel)]="company.paidCapital"></label>
             }
-            @if (api.session()?.isAdmin && !api.session()?.isDemo) {
-              <div class="actions wide"><button mat-flat-button type="submit" [disabled]="profile.invalid || invalidOwner(taxpayer) || state.busy()">{{ locale.t('save') }}</button></div>
-            }
           </fieldset>
+          }
+          @if (api.session()?.isAdmin && !api.session()?.isDemo) {
+              @if (guided(taxpayer) && !firstSetup()){
+                <p class="muted">{{hr()?'Spremanje obuhvaća podatke obrta i postavke izdavanja.':'Save updates both business details and invoice defaults.'}}</p>
+              }
+              @if (profile.invalid && profile.dirty) {
+                <p class="muted">{{hr()?'Provjeri obvezna polja obrta i izdavanja.':'Check required business and invoicing fields.'}}</p>
+              }
+              <div class="actions wide" style="margin-top:1rem"><button mat-flat-button type="submit" [disabled]="profile.invalid || invalidOwner(taxpayer) || state.busy() || continuation.busy() || syncing()">{{ locale.t(firstSetup() && guided(taxpayer)?'next':'save') }}</button></div>
+            }
         </form>
+        <div [hidden]="section()!=='billing'">
         @if (number(); as n) {
-          @if (!api.session()?.isDemo && !numberEdited() && !state.busy() && !n.previous) {
+          @if (!firstSetup() && !api.session()?.isDemo && !numberEdited() && !state.busy() && !n.previous) {
             <form (ngSubmit)="continueSeries(n)">
               <h2>{{ locale.t('continueTitle') }}</h2>
               <p>{{ locale.t('continueGuide') }}</p>
-              <label>{{ locale.t('continueLast') }} · {{ n.year }} · {{ n.series }}
+              <div><label>{{ locale.t('continueLast') }} · {{ n.year }} · {{ n.series }}
                 <input name="previous" required maxlength="48" placeholder="23-1-1" [ngModel]="previous"
                   (ngModelChange)="changePrevious($event)" [disabled]="continuation.busy()">
-              </label>
+              </label><app-setup-help field="previous" /></div>
               @if (expected) {
                 <p aria-live="polite"><strong>{{ previous }} → {{ expected }}</strong></p>
                 <label><input type="checkbox" name="confirmSequence" [(ngModel)]="confirmed">
@@ -192,14 +221,79 @@ interface NumberPreview {
           }
           @if (applied()) { <p role="status">{{ locale.t('saved') }} · {{ n.previous }} → {{ n.next }}</p> }
         }
+        </div>
+        </div>
+        </app-setup-sections>
       </section>
+      }
     } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
   `,
-  styles: ['label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem} .profile-fields { border: 0; padding: 0; margin: 0; min-width: 0; }'],
+  styles: ['[hidden]{display:none!important} .form-grid{margin-bottom:1rem} label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem} .profile-fields { border: 0; padding: 0; margin: 0; min-width: 0; }'],
 })
 export class SettingsPage {
   readonly api = inject(Api);
   readonly locale = inject(Locale);
+  readonly manual=signal<Taxpayer|null>(null);
+  manualSaved(){
+    void this.state.run(async()=>{
+      const profile=await this.api.get<Taxpayer>('/taxpayer');
+      this.manual.set(null);
+      this.firstSetup.set(false);
+      this.details.set(profile);
+      if(profile.gbpBank)this.gbpBank={...profile.gbpBank};
+      this.remember(profile);
+
+      this.saved.set(true);
+      this.open('history');
+      await this.profileSummary();
+    });
+  }
+  returnToOwner(draft:Taxpayer){
+    this.details.set(draft);
+    this.manual.set(null);
+    this.open('business');
+  }
+  readonly section=signal<Section>('business');
+  readonly collapsed=signal(false);
+  readonly syncing=signal(false);
+  readonly opened=new Set<Section>();
+  periodCount=0;
+  banks:string[]=[];
+  hr(){return this.locale.language()==='hr';}
+  guided(t:Taxpayer){return t.form==='obrt' && !!this.api.session()?.isAdmin && !this.api.session()?.isDemo;}
+  open(section:Section){this.section.set(section);this.opened.add(section);this.collapsed.set(false);}
+  steps(t:Taxpayer):Step[] {
+    const guided=this.guided(t);
+    const locked=this.firstSetup();
+    const missing=[t.name,t.email,t.address,t.oib].filter(x=>!x.trim()).length
+      +Number(!!t.oib && !!guided && !validOwner(t.oib));
+    const steps:Step[]=[{key:'business',summary:t.name||this.locale.t('legalForm'),missing}];
+    if(guided && !locked) steps.push({key:'tax',summary:
+      (this.hr()?'Razdoblja':'Periods')+' · '+this.periodCount,missing:!locked&&!this.periodCount?1:0});
+    steps.push({key:'billing',summary:t.series+' · '+t.currency,
+      missing:Number(!t.series)+Number(!t.firstNumber)+Number(t.paymentTermsDays==null)});
+    if(guided && !locked) steps.push({key:'banks',summary:this.banks.join(' · ') || (this.hr()?'Dodaj račun':'Add account')});
+    if(guided && !locked) steps.push({key:'history',summary:this.hr()?'Uvoz ili nastavak brojeva':'Import or continue numbering'});
+    return steps;
+  }
+  async refreshBanks(t:Taxpayer){
+    this.syncing.set(true);
+    try {
+      const current=await this.api.get<Taxpayer>('/taxpayer');
+      t.iban=current.iban; t.bic=current.bic; t.gbpBank=current.gbpBank;
+      this.gbpBank=current.gbpBank??{beneficiary:'',sortCode:null,accountNumber:null,iban:null,bic:null,correspondentBic:null};
+      await this.bankSummary();
+      this.syncing.set(false);
+    } catch {this.state.error.set('setupChanged');}
+  }
+  private async profileSummary(){
+    this.periodCount=(await this.api.get<{timeline:{periods:unknown[]}}[]>('/tax/profile'))[0]?.timeline.periods.length??0;
+    await this.bankSummary();
+  }
+  private async bankSummary(){
+    const choices=await this.api.get<{label:string;primary:boolean}[]>('/payment-accounts');
+    this.banks=choices.map(c=>c.label+(c.primary?' ★':''));
+  }
   readonly currencies = INVOICE_CURRENCIES;
   readonly state = new RequestState();
   readonly details = signal<Taxpayer | null>(null);
@@ -269,6 +363,7 @@ export class SettingsPage {
   }
 
   constructor() {
+    const requested=inject(ActivatedRoute).snapshot.queryParamMap.get('section');
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
     void this.state.run(async () => {
       const current = await this.api.get<Taxpayer | null>('/taxpayer');
@@ -279,6 +374,10 @@ export class SettingsPage {
         series: 'INV', firstNumber: 1, currency: 'EUR', language: 'hr', paymentTermsDays: 30, form: 'obrt', company: null,
       });
       this.remember(current);
+      if (current && this.guided(current)){
+        if(requested==='billing'||requested==='banks'||requested==='tax'||requested==='history') this.open(requested);
+        await this.profileSummary();
+      }
     });
   }
 
@@ -299,6 +398,7 @@ export class SettingsPage {
   }
 
   selectForm(taxpayer: Taxpayer, form: TaxpayerForm): void {
+    if(form!==taxpayer.form && !this.firstSetup() && this.guided(taxpayer)) return;
     taxpayer.form = form;
     this.lookup(taxpayer);
     this.preview(taxpayer);
@@ -309,12 +409,24 @@ export class SettingsPage {
   }
 
   save(details: Taxpayer): Promise<void> {
-    if (this.invalidOwner(details)) return Promise.resolve();
+    if (this.invalidOwner(details) || this.syncing() || this.continuation.busy()) return Promise.resolve();
+    if (this.firstSetup() && this.guided(details)){
+      this.manual.set(details);
+      return Promise.resolve();
+    }
     return this.state.run(async () => {
       this.saved.set(false);
+      if(this.guided(details)){
+        const current=await this.api.get<Taxpayer>('/taxpayer');
+        if(current.iban!==details.iban || current.bic!==details.bic ||
+           JSON.stringify(current.gbpBank)!==JSON.stringify(details.gbpBank)){
+          this.state.error.set('setupChanged');
+          return;
+        }
+      }
       const company = details.company;
       const updated = await this.api.put<Taxpayer>('/taxpayer', {
-        ...details, gbpBank: this.gbpBank,
+        ...details, gbpBank: this.guided(details) ? details.gbpBank : this.gbpBank,
         company: company && { ...company, shareCapital: decimalInput(company.shareCapital), paidCapital: decimalInput(company.paidCapital) },
       });
       if (updated.gbpBank) this.gbpBank = { ...updated.gbpBank };
@@ -323,6 +435,7 @@ export class SettingsPage {
       this.remember(updated);
       await this.api.refreshSession();
       this.saved.set(true);
+      this.firstSetup.set(false);
     });
   }
 }

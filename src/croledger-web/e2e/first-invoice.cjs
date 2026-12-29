@@ -50,6 +50,7 @@ module.exports = async function firstInvoice(page, get) {
   assert.equal(Number(coverage.check.opening), 5000);
   const expected = sameYear ? '23-1-1' : year + '-DEV-000001';
   await page.goto('/settings');
+  await page.locator('[data-step=billing]').click();
   await page.getByText(sameYear ? '22-1-1 → ' + expected : expected, { exact: true }).waitFor();
   await page.goto('/');
   await button('Create non-EU demo draft').click();

@@ -28,6 +28,9 @@ import { PaymentTable } from './payment-table';
       </section>
     }
     @if (api.session()?.isAdmin && api.session()?.form === 'obrt') {
+      @if(!api.session()?.isDemo && data() && step()!==1){
+        <a mat-stroked-button routerLink="/settings" [queryParams]="{section:'history'}">{{locale.language()==='hr'?'Ranije poslovanje':'Prior activity'}}</a>
+      }
       <a mat-stroked-button routerLink="/taxes/calendar"
         [queryParams]="{year:api.session()?.today?.slice(0,4), month:api.session()?.today?.slice(5,7)}">
         {{ locale.t('monthlyReview') }}

@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Shared bilingual setup sections, field guidance and an optional review of prior invoices, open items and bank statements (#127, #128, #129). Existing trades can manage payment accounts in Settings. No migration or automatic posting.
+
 - [Croatian–English accounting glossary](docs/glossary.md) and English editions of the sole trader guides. Croatian editions remain available from the language links (#130).
 
 - Guided HR/EN trade setup with a copyable ChatGPT template, field review links, tax history and multiple bank accounts. Choose a payment account per customer or invoice and a future due date. Existing JSON records remain readable. No database migration (#125).

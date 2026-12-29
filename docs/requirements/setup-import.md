@@ -2,6 +2,14 @@
 
 [Schema](../../src/CroLedger.Application/Imports/setup-1.0.schema.json) · [Initial example](../../src/CroLedger.Application/Imports/setup-1.0.example.json) · [Bank update](../../src/CroLedger.Application/Imports/setup-1.0.banks.json) · [Issue #113](https://github.com/mmihokovic/CroLedger/issues/113)
 
+## Setup sections and prior activity
+
+- A new sole trader can start manually by identifying the owner, or paste a CroLedgerSetup document. Manual entry opens the same editable draft and review as JSON. Check the proposed period, regime, relief and insurance against your records. Confirm at least one route for the invoice currency. GBP-only setup does not require EUR details.
+- Move between business, tax, invoicing and payment sections without losing in-page edits. Expand field help with Enter or Space. Follow error links, review changes and confirm. Do not refresh or leave the page before saving. In Settings, save business and invoice defaults together. Review and confirm tax revisions, bank changes and numbering separately.
+- After setup, open **Prior activity** from Dashboard or Settings. Start new, defer, continue an unused series or review any combination of past invoices, unpaid items and bank statements. Deferral makes no assertion about historical balances. The checklist stays in memory during navigation. Reopen after reload to select the scope again. Saved imports and postings use their normal persistent records.
+- Use the statement archive label and currency. Requested dates identify gaps in recorded coverage. Counts for unmatched, pending and disputed rows cover the account archive, may overlap and are independent of the selected dates. Enter the actual dates of each file when importing. Never use a requested range as evidence of coverage. Check original documents and duplicates before confirmation.
+- Use [CLIF](clif.md) for historical invoices and balances. Check earlier settlements and outstanding amounts at transfer. Review [bank entries](bank-review.md) separately, distinguish own transfers from customer payments, and verify KPR and year-end reconciliation. A statement preview, a history choice and a proposed invoice number make no accounting entries. No bank transactions or prior invoices belong in setup JSON.
+
 ## Prepare and confirm
 
 The initial dashboard offers manual entry and **Set up with AI (JSON)**. Only a signed-in local administrator can apply this import. The app supplies a prompt and downloads. It does not send documents or call an AI model. Share only necessary, redacted documents with a provider you trust. Never include sign-in codes or passwords. The sample values are fictitious.

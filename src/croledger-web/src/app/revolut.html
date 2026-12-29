@@ -366,3 +366,8 @@
   } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
   @else if (!credits().length) { <p class="muted">{{ locale.t('revolutEmpty') }}</p> }
 </section>
+<div class="actions">
+  <a routerLink="/settings" [queryParams]="{section:'history'}">{{locale.language()==='hr'?'Ranije poslovanje':'Prior activity'}}</a>
+  <a routerLink="/receipts">{{locale.t('receipts')}}</a>
+  <a routerLink="/taxes/close">{{locale.language()==='hr'?'Usklađenje':'Reconciliation'}}</a>
+</div>

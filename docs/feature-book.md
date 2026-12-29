@@ -1,5 +1,7 @@
 # CroLedger feature book
 
+**UAT-018–020.** Use the same sections for manual setup, JSON review and subsequent editing. Test a GBP-only trade, missing values, multiple items, narrow screens and keyboard navigation. Review field guidance and prior activity separately. Navigation must preserve edits without recording payments or advancing numbering.
+
 <a id="knjiga-značajki-croledgera"></a>
 
 **English** · [Hrvatski](feature-book.hr.md)
@@ -9,6 +11,8 @@
 Use these workflows to understand what a feature does and how to check it. Examples use synthetic records. Follow the linked acceptance checks for scope and external limitations.
 
 <a id="uat-001--prva-prijava"></a>
+
+[Setup and prior activity](requirements/setup-import.md#setup-sections-and-prior-activity) explains the four paths, statement coverage and separate confirmation steps.
 
 ## UAT-001 · First sign-in
 
