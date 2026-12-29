@@ -34,7 +34,7 @@ Open the [bank account editor](requirements/setup-import.md) in Settings. Add or
 
 ## UAT-003 · Registry lookup
 
-Check the [registry workflow](requirements/registry-lookup.md) for setup, customers and supplier documents. Compare the proposal before applying it. Changing the OIB clears the proposal. Test manual entry, duplicates and multiple trades per owner. **UAT-005** validates the [owner OIB](requirements/registry-lookup.md) and searches local extracts during setup. Direct online owner search remains unconnected.
+Check the [registry workflow](requirements/registry-lookup.md) for setup, customers and supplier documents. Compare the proposal before applying it. Changing the OIB clears the proposal. Test manual entry, duplicates and multiple trades per owner. **UAT-005** validates the [owner OIB](requirements/registry-lookup.md) and searches local extracts and single-owner trade certificates during setup. Direct online owner search remains unconnected.
 
 <a id="uat-004--pregled-numeracije"></a>
 

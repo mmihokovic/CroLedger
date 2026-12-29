@@ -85,6 +85,7 @@ interface NumberPreview {
                   }
                 }
                 @if (owner.selected(); as e) {
+                  @if (e.certificate) { <p>{{ locale.t('ownerCertificate') }}</p> }
                   <strong>MBO {{ e.number }} · {{ e.name }} · {{ owner.address(e) }}</strong>
                   @if (e.status) { <p>{{ locale.t('status') }} · {{ e.status }}</p> }
                   @if (e.activity) { <p>{{ locale.t('regActivity') }} · {{ e.activity }}</p> }
@@ -97,8 +98,8 @@ interface NumberPreview {
             }
             <label>{{ locale.t('name') }}<input name="name" required maxlength="150" [(ngModel)]="taxpayer.name"></label>
             @if (taxpayer.form === 'obrt' && !api.session()?.isDemo && api.session()?.isAdmin) {
-              <app-registry-lookup class="wide" [owner]="true" [oib]="taxpayer.oib" [currentName]="taxpayer.name"
-                [currentAddress]="taxpayer.address" (applyEntry)="owner.reset();taxpayer.name=$event.name;taxpayer.address=$event.address" />
+              <app-registry-lookup class="wide" [owner]="true" [initialOwner]="firstSetup()" [oib]="taxpayer.oib" [currentName]="taxpayer.name"
+                [currentAddress]="taxpayer.address" (applyEntry)="owner.applyReviewed(taxpayer,$event)" />
             }
             <div><label>{{ locale.t('supplierVatIdentifier') }}
               <input name="vatIdentifier" maxlength="32" [(ngModel)]="taxpayer.vatIdentifier">

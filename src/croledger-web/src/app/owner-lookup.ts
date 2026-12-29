@@ -1,6 +1,6 @@
 import { DestroyRef, inject, signal } from '@angular/core';
 import { Api, Taxpayer } from './api';
-import { Entry } from './registry-lookup';
+import type { Entry } from './registry-lookup';
 
 export function validOwner(value:string) {
   if (!/^[0-9]{11}$/.test(value) || value === '00000000000') return false;
@@ -35,6 +35,14 @@ export class OwnerLookup {
       if (profile.address === this.filled.address) profile.address = '';
     }
     this.filled = undefined;
+  }
+
+  applyReviewed(profile:Taxpayer, value:{name:string; address:string}) {
+    const preserveAddress = profile.address === value.address && this.filled?.address !== value.address;
+    this.reset();
+    this.filled = {name:value.name, address:preserveAddress ? '' : value.address};
+    profile.name = value.name;
+    profile.address = value.address;
   }
 
   start(profile:Taxpayer) {

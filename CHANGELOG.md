@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- First setup accepts a [single-owner trade certificate](docs/requirements/registry-lookup.md) for private local lookup or upload with review. Live owner lookup remains unverified (#109).
+
 - Shared bilingual setup sections, field guidance and an optional review of prior invoices, open items and bank statements (#127, #128, #129). Existing trades can manage payment accounts in Settings. No migration or automatic posting.
 
 - [Croatian–English accounting glossary](docs/glossary.md) and English editions of the sole trader guides. Croatian editions remain available from the language links (#130).

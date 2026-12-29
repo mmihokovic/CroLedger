@@ -26,6 +26,52 @@ public sealed class RegistryTests
         Pretežita djelatnost (NKD 2025) 62.10
         Poslovođa (OIB: 11000000004)
         """;
+    internal const string Certificate = """
+        OBRTNICA
+        11000000004
+        Vlasnik obrta
+        Primjer Vlasnik
+        Privatna ulica 9
+        OIB vlasnika 00000000010
+        Matični broj obrta 12345678
+        Tvrtka
+        Studio, obrt za usluge,
+        vl. Primjer Vlasnik, Zagreb, Radna 1
+        Datum upisa u Obrtni registar
+        10.02.2025.
+        Datum početka obavljanja obrta
+        17.02.2025.
+        Djelatnosti prema NKD 2025:
+        62.10 - Programiranje
+        62.20 - Savjetovanje
+        Djelatnosti prema NKD 2007:
+        62.01
+        """;
+
+    [Fact]
+    public void CertificateUsesLabelledOwnerAndBusinessSeatOnly()
+    {
+        var entry = Assert.IsType<RegistryEntry>(RegistryExtract.OwnerDocument(Certificate, Oib));
+        Assert.True(entry.Certificate);
+        Assert.Equal("12345678", entry.Number);
+        Assert.Equal("Studio, obrt za usluge, vl. Primjer Vlasnik, Zagreb, Radna 1", entry.Name);
+        Assert.Equal("Radna 1", entry.Street);
+        Assert.Equal("Zagreb", entry.Place);
+        Assert.Empty(entry.Postal);
+        Assert.Empty(entry.Status);
+        Assert.Equal("17.02.2025.", entry.Started);
+        Assert.Equal("62.10 - Programiranje 62.20 - Savjetovanje", entry.Activity);
+        Assert.Null(RegistryExtract.OwnerDocument(Certificate, "11000000004"));
+        Assert.Throws<RuleViolation>(() => RegistryExtract.Trade(Certificate, Oib));
+        var unclear = RegistryExtract.OwnerDocument(Certificate.Replace("vl.", "owner"), Oib);
+        Assert.Empty(unclear!.Street);
+        Assert.Empty(unclear.Place);
+        foreach (var invalid in new[] { Certificate + "\nOIB vlasnika 11000000004",
+            Certificate + "\nMatični broj obrta 12345679", Certificate.Replace("OIB vlasnika", "OIB"),
+            Certificate.Replace("17.02.2025.", "31.02.2025."), Certificate + "\n" + Extract })
+            Assert.Throws<RuleViolation>(() => RegistryExtract.OwnerDocument(invalid, Oib));
+    }
+
     private const string Company = """
         {"oib":10,"mbs":1234567,"tvrtka":{"ime":"Synthetic d.o.o."},"sjediste":{"ulica":"Test","kucni_broj":3,
         "kucni_podbroj":"A","postanski_broj":10000,"naziv_naselja":"Zagreb"},"datum_osnivanja":"2025-01-01T10:00:00"}

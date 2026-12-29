@@ -10,7 +10,7 @@
 
 U **Postavkama** otvori **Uredi bankovne račune** za dodavanje i deaktiviranje. Odaberi zadani račun po valuti i po potrebi drugi račun za kupca. Na nacrtu provjeri primatelja, banku i datum dospijeća. [Upute](requirements/setup-import.md).
 
-**UAT-005** [OIB vlasnika obrta](requirements/registry-lookup.hr.md) automatski provjerava lokalne izvatke pri prvom postavljanju. Izravna pretraga državnog registra još nije povezana.
+**UAT-005** [OIB vlasnika obrta](requirements/registry-lookup.hr.md) automatski provjerava lokalne izvatke i obrtnice jednog vlasnika pri prvom postavljanju. Izravna pretraga državnog registra još nije povezana.
 
 U Postavkama za pojedino polje otvori **Kako ispuniti?**. Prelazak između cjelina čuva unos do napuštanja stranice. Podatke obrta i postavke izdavanja spremi zajedno. Porezna razdoblja, promjene bankovnih uputa i nastavak numeracije potvrđuju se zasebno.
 

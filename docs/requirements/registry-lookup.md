@@ -4,11 +4,19 @@
 
 ## UAT-005 · First setup (#109)
 
-Enter the owner's 11-digit OIB. After checksum validation CroLedger searches local extracts. A single match fills empty name and address fields. Select the MBO for multiple trades. Compare status, activity and start date if present. These details are for review. Save the profile and confirm tax and bank details separately.
+Enter the owner's 11-digit OIB. After checksum validation CroLedger searches local documents. A single match fills empty name and address fields. Select the MBO for multiple trades. Compare status, activity and start date if present. These details are for review. Save the profile and confirm tax and bank details separately.
 
-An administrator can place up to six current extracts (one per trade, text PDF or UTF-8 TXT, 1 MB combined) in the private `trade-register` subdirectory of `CroLedger:StatePath`. Limit access to the administrator and CroLedger. Remove copies after setup. Only an authenticated administrator can search these before the first profile save. Uploading via the form does not create that directory.
+**Using an obrtnica (trade certificate).** For initial setup choose **Look up by OIB**, upload a text PDF or paste the text and select **Get details**. Check the preview and select **Apply to form**. CroLedger accepts the single-owner layout with an explicit owner OIB, MBO, registered business name and start date. The serial number and private residence are never substitutes for the owner OIB or business seat. Verify the proposed street and town from the business name suffix. Enter the postal code separately. When present between the NKD 2025 and 2007 headings, the 2025 activities are displayed for review. A certificate cannot establish current registration status. Use a current extract if the layout is unsupported or details have changed.
 
-[Open data](https://data.gov.hr/ckan/dataset/obrtni-registar) points to an HTML search. A permitted direct owner OIB interface remains unconfirmed. Without local extracts use the following procedure.
+An administrator can place up to six current extracts or certificates (one per trade, text PDF or UTF-8 TXT, 1 MB combined) in the private `trade-register` subdirectory of `CroLedger:StatePath`. Limit access to the administrator and CroLedger. Remove copies after setup. Only an authenticated administrator can search these before the first profile save. Uploading via the form does not create that directory.
+
+[Open data](https://data.gov.hr/ckan/dataset/obrtni-registar) points to an HTML search. A permitted direct owner OIB interface remains unconfirmed. Use the manual lookup below if needed.
+
+### Public search check on 29 December 2026
+
+The [ministry portal](https://portor.gov.hr/index.php/pretrazivanje-obrta/) offers a search and free extracts. Following its [search link](https://pretrazivac-obrta.gov.hr/pretraga.htm) in a browser returned an HTTP 200 rejection page with no form. No identifier was submitted. This cannot establish whether the normal search supports owner OIB, which fields it submits or how a detail response links to an MBO. The catalogue licence alone does not establish an automated query interface.
+
+Before adding a network client, obtain the operator's automation and reuse terms, endpoint and authentication requirements, supported owner identifier, limits, retention rules and examples of zero, one and several matches. Verify the MBO-to-detail mapping. Never treat a rejection page as zero matches. Do not send an owner's OIB to the Court Register as a fallback.
 
 ## Sole traders
 

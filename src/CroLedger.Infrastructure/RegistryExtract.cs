@@ -8,7 +8,7 @@ using UglyToad.PdfPig;
 namespace CroLedger.Infrastructure;
 
 public sealed record RegistryEntry(string Number, string Name, string Street, string Postal, string Place,
-    string Status, string Activity, string Started);
+    string Status, string Activity, string Started, bool Certificate = false);
 
 public sealed partial class BusinessDirectory
 {
@@ -58,6 +58,58 @@ public static class RegistryExtract
         {
             throw Invalid();
         }
+    }
+
+    // Only the first-setup owner route accepts an obrtnica. Its serial number can
+    // also contain eleven digits, so only the explicitly labelled owner ID counts.
+    public static RegistryEntry? OwnerDocument(string text, string oib)
+    {
+        if (text.Length is 0 or > 120000 || !Validation.ValidOib(oib) || oib == "00000000000") throw Invalid();
+        var lines = text.Normalize().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        if (!lines.Any(l => l.Equals("OBRTNICA", comparison))) return Trade(text, oib);
+
+        int Unique(string label)
+        {
+            var index = Array.FindIndex(lines, l => l.StartsWith(label, comparison));
+            if (index < 0 || lines.Skip(index + 1).Any(l => l.StartsWith(label, comparison))) throw Invalid();
+            return index;
+        }
+
+        string Value(int index, string label) => lines[index][label.Length..].TrimStart(' ', ':', '\t');
+        var title = Unique("OBRTNICA");
+        var owner = Unique("Vlasnik obrta");
+        var id = Unique("OIB vlasnika");
+        var mbo = Unique("Matični broj obrta");
+        var name = Unique("Tvrtka");
+        var registered = Unique("Datum upisa u Obrtni registar");
+        var started = Unique("Datum početka obavljanja obrta");
+        if (!(title < owner && owner < id && id < mbo && mbo < name && name + 1 < registered &&
+              registered < started && started + 1 < lines.Length) ||
+            !lines[name].Equals("Tvrtka", comparison) || !lines[started].Equals("Datum početka obavljanja obrta", comparison) ||
+            lines.Any(l => l.Contains("izvadak iz obrtnog registra", comparison))) throw Invalid();
+
+        var identifier = Value(id, "OIB vlasnika");
+        var number = Value(mbo, "Matični broj obrta");
+        var business = string.Join(" ", lines[(name + 1)..registered]);
+        var date = lines[started + 1];
+        if (!Validation.ValidOib(identifier) || identifier == "00000000000" ||
+            number.Length != 8 || !number.All(char.IsAsciiDigit) || business.Length is 0 or > 150 ||
+            !DateOnly.TryParseExact(date, "d.M.yyyy.", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _)) throw Invalid();
+        if (identifier != oib) return null;
+
+        // Only split an unambiguous owner, town and street suffix. Never use the
+        // owner's private address, infer a postal code or assert a current status.
+        var parts = business.Split(',', StringSplitOptions.TrimEntries);
+        var seat = parts.Length >= 4 && parts[^3].StartsWith("vl. ", comparison) &&
+            parts[^2].Length > 0 && parts[^1].Length > 0;
+        var activity = Array.FindIndex(lines, started + 2, l => l.Equals("Djelatnosti prema NKD 2025:", comparison));
+        var end = activity < 0 ? -1 : Array.FindIndex(lines, activity + 1,
+            l => l.Equals("Djelatnosti prema NKD 2007:", comparison));
+        var activities = end > activity + 1 ? string.Join(" ", lines[(activity + 1)..end]) : "";
+        return new(number, business, seat ? parts[^1] : "", "", seat ? parts[^2] : "", "",
+            activities.Length <= 1500 ? activities : "", date, Certificate: true);
     }
 
     public static RegistryEntry? Trade(string text, string oib)

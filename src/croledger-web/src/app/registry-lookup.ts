@@ -3,12 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, ApiError } from './api';
 import { Locale } from './locale';
+import { validOwner } from './owner-lookup';
 
 export interface Entry {
   number:string; name:string; street:string; postal:string; place:string;
-  status:string; activity:string; started:string;
+  status:string; activity:string; started:string; certificate?:boolean;
 }
-interface Preview { entries:Entry[]; duplicate:boolean }
+interface Preview { entries:Entry[]; duplicate?:boolean }
 
 @Component({
   selector:'app-registry-lookup',
@@ -21,6 +22,7 @@ export class RegistryLookup implements OnChanges {
   private readonly api = inject(Api);
   readonly oib = input.required<string|null>();
   readonly owner = input(false);
+  readonly initialOwner = input(false);
   readonly excluding = input<string|null>(null);
   readonly currentName = input.required<string>();
   readonly currentAddress = input<string|null>(null);
@@ -62,7 +64,7 @@ export class RegistryLookup implements OnChanges {
     this.clear();
     const revision = this.revision;
     const oib = this.oib()?.trim();
-    if (!oib || !/^[0-9]{11}$/.test(oib)) { this.error.set('oib'); return; }
+    if (!oib || (this.initialOwner() ? !validOwner(oib) : !/^[0-9]{11}$/.test(oib))) { this.error.set('oib'); return; }
     this.busy.set(true);
     try {
       const request = { oib, register:this.register, excluding:this.excluding() };
@@ -73,7 +75,9 @@ export class RegistryLookup implements OnChanges {
         data = this.files.length ? {files:await Promise.all(this.files.map(f => this.encode(f)))} : {text:this.text};
       }
       if (this.revision !== revision) return;
-      const response = await this.api.post<Preview>('/registry/preview',{...request,...data});
+      const response = this.initialOwner()
+        ? await this.api.post<Preview>('/registry/owner',{oib,...data})
+        : await this.api.post<Preview>('/registry/preview',{...request,...data});
       if (this.revision !== revision) return;
       this.result.set(response);
       if (response.entries.length === 1) this.selected.set(response.entries[0]);

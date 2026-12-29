@@ -4,9 +4,11 @@
 
 ## UAT-005 · Prvo postavljanje obrta (#109)
 
-U polje **OIB vlasnika obrta** unesite 11 znamenki. Nakon provjere kontrolne znamenke CroLedger automatski traži vlasnika u lokalnim izvacima. Jedan pogodak popunjava prazna polja naziva i adrese. Za više obrta odaberite MBO. Provjerite prikazano stanje, djelatnost i datum početka ako ih izvadak sadrži. Ti podaci služe za pregled. Spremanje profila i potvrda poreznih i bankovnih podataka ostaju zasebni.
+U polje **OIB vlasnika obrta** unesite 11 znamenki. Nakon provjere kontrolne znamenke CroLedger automatski traži vlasnika u lokalnim dokumentima. Jedan pogodak popunjava prazna polja naziva i adrese. Za više obrta odaberite MBO. Provjerite prikazano stanje, djelatnost i datum početka ako ih izvadak sadrži. Ti podaci služe za pregled. Spremanje profila i potvrda poreznih i bankovnih podataka ostaju zasebni.
 
-Administrator može unaprijed staviti do šest izvadaka (PDF s tekstom ili UTF-8 TXT, zajedno do 1 MB) u privatnu podmapu `trade-register` unutar `CroLedger:StatePath` na poslužitelju. Jedan aktualni izvadak po obrtu. Pristup ograničite na administratora i CroLedger. Nakon postavljanja uklonite kopije. Pretraga je dostupna samo prijavljenom administratoru prije prvog spremanja profila. Učitavanje kroz obrazac ne stvara tu mapu.
+**Postavljanje iz obrtnice.** Pri prvom postavljanju otvorite **Dohvat po OIB-u**, učitajte PDF s tekstom ili zalijepite tekst pa odaberite **Dohvati podatke**. Provjerite prikaz i odaberite **Primijeni na obrazac**. Podržana je obrtnica jednog vlasnika s posebno označenim OIB-om vlasnika, MBO-om, tvrtkom i datumom početka rada. Provjerite ulicu i mjesto prepoznate iz tvrtke pa dopišite poštanski broj. Ako su djelatnosti navedene između naslova NKD 2025. i 2007., za pregled se prikazuju one iz 2025. Za provjeru trenutačnog statusa upotrijebite aktualni izvadak. Porezni profil i račun za uplatu potvrđuju se zasebno.
+
+Administrator može unaprijed staviti do šest izvadaka ili obrtnica (PDF s tekstom ili UTF-8 TXT, zajedno do 1 MB) u privatnu podmapu `trade-register` unutar `CroLedger:StatePath` na poslužitelju. Jedan aktualni dokument po obrtu. Pristup ograničite na administratora i CroLedger. Nakon postavljanja uklonite kopije. Pretraga je dostupna samo prijavljenom administratoru prije prvog spremanja profila. Učitavanje kroz obrazac ne stvara tu mapu.
 
 [Otvoreni podaci](https://data.gov.hr/ckan/dataset/obrtni-registar) upućuju na HTML pretraživač. Izravan dohvat po OIB-u ostaje otvoren do potvrde dopuštenog sučelja. Bez lokalnih izvadaka upotrijebite postupak u nastavku.
 

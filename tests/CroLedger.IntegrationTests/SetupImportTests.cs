@@ -50,6 +50,15 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal(0,none.GetProperty("entries").GetArrayLength());
             await File.WriteAllTextAsync(Path.Combine(folder,"two.txt"),RegistryTests.Extract.Replace("12345678","12345679"),ct);
             Assert.Equal(2,(await PostForJson(http,owner,request,ct)).GetProperty("entries").GetArrayLength());
+            var upload = new { request.oib, text = RegistryTests.Certificate };
+            var certificate = await PostForJson(http, owner, upload, ct);
+            Assert.True(Assert.Single(certificate.GetProperty("entries").EnumerateArray()).GetProperty("certificate").GetBoolean());
+            using var ambiguous = await Post(http, owner, new { request.oib, upload.text, files = new[] { "AA==" } }, ct);
+            Assert.Equal(HttpStatusCode.BadRequest, ambiguous.StatusCode);
+            await File.WriteAllTextAsync(Path.Combine(folder, "one.txt"), RegistryTests.Certificate, ct);
+            var local = await PostForJson(http, owner, request, ct);
+            Assert.True(local.GetProperty("entries")[0].GetProperty("certificate").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, (await http.GetFromJsonAsync<JsonElement>("/api/taxpayer", ct)).ValueKind);
             var json = Encoding.UTF8.GetString(await http.GetByteArrayAsync(path+"/example",ct));
             Task<JsonElement> Preview(string content) => PostForJson(http,path+"/preview",new { json=content },ct);
             Task<JsonElement> Apply(string content,JsonElement result) => PostForJson(http,path+"/apply",

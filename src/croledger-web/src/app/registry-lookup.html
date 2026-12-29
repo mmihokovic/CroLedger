@@ -10,12 +10,12 @@
       </label>
     }
     @if (register === 'trade') {
-      <p>{{ locale.t('regHint') }} <a href="https://portor.gov.hr/index.php/pretrazivanje-obrta/" target="_blank" rel="noopener noreferrer">{{ locale.t('regTrade') }}</a></p>
-      <label>{{ locale.t('regFile') }}
+      <p>{{ locale.t(initialOwner() ? 'ownerDocumentHint' : 'regHint') }} <a href="https://portor.gov.hr/index.php/pretrazivanje-obrta/" target="_blank" rel="noopener noreferrer">{{ locale.t('regTrade') }}</a></p>
+      <label>{{ locale.t(initialOwner() ? 'ownerDocumentFile' : 'regFile') }}
         <input type="file" accept=".pdf,application/pdf" multiple #picker (change)="choose(picker.files);picker.value=''">
       </label>
       @for (f of files; track $index) { <small>{{ f.name }} </small> }
-      <label>{{ locale.t('regPaste') }}
+      <label>{{ locale.t(initialOwner() ? 'ownerDocumentPaste' : 'regPaste') }}
         <textarea maxlength="120000" [ngModelOptions]="standalone" [ngModel]="text" (ngModelChange)="clear();files=[];text=$event"></textarea>
       </label>
     } @else {
@@ -28,13 +28,13 @@
       @if (!preview.entries.length) { <p role="status">{{ locale.t('regMissing') }}</p> }
       @if (preview.entries.length > 1) {
         <p>{{ locale.t('regChoose') }}</p>
-        @for (e of preview.entries; track e.number) {
+        @for (e of preview.entries; track $index) {
           <button type="button" mat-button (click)="selected.set(e)">{{ e.number }} · {{ e.name }} · {{ e.place }} · {{ e.status }}</button>
         }
       }
       @if (selected(); as e) {
         <section class="panel">
-          <strong>{{ locale.t(register === 'court' ? 'regCourt' : 'regTrade') }} · {{ register === 'court' ? 'MBS' : 'MBO' }} {{ e.number }}</strong>
+          <strong>{{ locale.t(e.certificate ? 'ownerCertificate' : register === 'court' ? 'regCourt' : 'regTrade') }} · {{ register === 'court' ? 'MBS' : 'MBO' }} {{ e.number }}</strong>
           @if (e.status) { <p>{{ locale.t('status') }} · {{ e.status }}</p> }
           @if (e.started) { <p>{{ locale.t('regDate') }} · {{ e.started }}</p> }
           @if (e.activity) { <p>{{ locale.t('regActivity') }} · {{ e.activity }}</p> }

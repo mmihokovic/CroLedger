@@ -27,7 +27,27 @@ async function run(){
     await page.locator('[aria-labelledby=setup-title]').getByText(/1\/2/).click();
     const owner=page.getByLabel('OIB vlasnika obrta');
     await owner.fill('00000000010');
-    await expect(page.getByText(/Lokalni izvaci nisu/)).toBeVisible();
+    await expect(page.getByText(/Lokalni dokumenti nisu/)).toBeVisible();
+    const upload=page.locator('app-registry-lookup');
+    await upload.locator('summary').click();
+    await upload.locator('textarea').fill(`OBRTNICA
+Vlasnik obrta
+Test Vlasnik
+OIB vlasnika 00000000010
+Matični broj obrta 12345678
+Tvrtka
+Primjer, obrt za usluge, vl. Test Vlasnik, Zagreb, Testna 1
+Datum upisa u Obrtni registar
+01.01.2025.
+Datum početka obavljanja obrta
+03.01.2025.`);
+    await upload.getByText('Dohvati podatke').click();
+    await expect(upload.getByText(/Obrtnica · MBO 12345678/)).toBeVisible();
+    await expect(page.locator('[name=name]')).toHaveValue('');
+    await upload.getByText('Primijeni na obrazac').click();
+    await expect(page.locator('[name=name]')).toHaveValue(/^Primjer,/);
+    await expect(page.locator('[name=address]')).toHaveValue('Testna 1, Zagreb');
+    assert.equal(await get('taxpayer'),null);
     const folder=join(state,'trade-register');
     const {mkdirSync,writeFileSync}=require('node:fs');
     mkdirSync(folder);
