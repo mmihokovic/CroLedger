@@ -4,6 +4,10 @@
 
 ## UAT-005 · First setup (#109)
 
+**Try the offline prototype.** In first setup expand **Look up by OIB** and follow the simulation link. Choose **Two trades**, compare both results, select the active trade and choose **Use in sample form**. Fill in the missing postal code. **Simulated requests** shows the steps without personal identifiers. Changing the OIB clears the draft. Only the six example identifiers work. Nothing is sent to the register or saved to the taxpayer profile.
+
+For an independent preview, run `npm run build:registry-preview` from `src/croledger-web` after installing the locked dependencies. Open `dist/registry-preview/CroLedger-UAT-005.html` in a browser. The file embeds all assets and needs no server, sign-in or database.
+
 Enter the owner's 11-digit OIB. After checksum validation CroLedger searches local documents. A single match fills empty name and address fields. Select the MBO for multiple trades. Compare status, activity and start date if present. These details are for review. Save the profile and confirm tax and bank details separately.
 
 **Using an obrtnica (trade certificate).** For initial setup choose **Look up by OIB**, upload a text PDF or paste the text and select **Get details**. Check the preview and select **Apply to form**. CroLedger accepts the single-owner layout with an explicit owner OIB, MBO, registered business name and start date. The serial number and private residence are never substitutes for the owner OIB or business seat. Verify the proposed street and town from the business name suffix. Enter the postal code separately. When present between the NKD 2025 and 2007 headings, the 2025 activities are displayed for review. A certificate cannot establish current registration status. Use a current extract if the layout is unsupported or details have changed.
@@ -14,7 +18,13 @@ An administrator can place up to six current extracts or certificates (one per t
 
 ### Public search check on 29 December 2026
 
-The [ministry portal](https://portor.gov.hr/index.php/pretrazivanje-obrta/) offers a search and free extracts. Following its [search link](https://pretrazivac-obrta.gov.hr/pretraga.htm) in a browser returned an HTTP 200 rejection page with no form. No identifier was submitted. This cannot establish whether the normal search supports owner OIB, which fields it submits or how a detail response links to an MBO. The catalogue licence alone does not establish an automated query interface.
+The [ministry portal](https://portor.gov.hr/index.php/pretrazivanje-obrta/) offers a search and free extracts. Following its [search link](https://pretrazivac-obrta.gov.hr/pretraga.htm) in a browser returned an HTTP 200 rejection page with no form. No identifier was submitted. A subsequent user-provided browser trace showed a successful advanced owner search. This observation does not establish permission for automated access.
+
+The offline adapter models the following observed steps with simplified synthetic responses.
+
+1. The advanced form on `/pretraga.htm` submits `vlasnikOib` to `/pretraga`. The resulting HTML provides a hidden `searchParam`.
+2. The results request to `/pretraga?izvrsiDohvat` returns JSON. In each `aaData` row, zero-based position 0 holds the internal detail ID. Positions 3–5 hold the MBO, trade name and status. An incomplete page cannot establish a unique match.
+3. The detail page at `/detalji.htm?id=…` uses that internal ID. Verify the owner OIB in the owner section and match the MBO, name and status to the selected row. Use only the registered seat and the NKD 2025 activities, including any primary marker. Never infer a postal code. Deregistered trades are read-only.
 
 Before adding a network client, obtain the operator's automation and reuse terms, endpoint and authentication requirements, supported owner identifier, limits, retention rules and examples of zero, one and several matches. Verify the MBO-to-detail mapping. Never treat a rejection page as zero matches. Do not send an owner's OIB to the Court Register as a fallback.
 

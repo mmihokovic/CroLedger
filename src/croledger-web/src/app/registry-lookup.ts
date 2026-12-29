@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, ApiError } from './api';
 import { Locale } from './locale';
-import { validOwner } from './owner-lookup';
+import { validOwner } from './owner-oib';
 
 export interface Entry {
   number:string; name:string; street:string; postal:string; place:string;

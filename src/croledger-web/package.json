@@ -10,6 +10,7 @@
   "scripts": {
     "start": "ng serve --host 127.0.0.1 --port 4200",
     "build": "ng build",
+    "build:registry-preview": "ng build --configuration production,registry-preview --base-href ./ && node tools/package-registry-preview.cjs",
     "lint": "tsc --noEmit -p tsconfig.app.json && eslint src --max-warnings 0",
     "test": "ng test --watch=false",
     "e2e": "playwright test"

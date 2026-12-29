@@ -1,6 +1,9 @@
 <details (toggle)="!panel.open && clear(true)" #panel>
   <summary>{{ locale.t('regTitle') }}</summary>
   @if (panel.open) {
+    @if (initialOwner()) {
+      <p><a href="/registry-preview" target="_blank" rel="noopener noreferrer">{{ locale.t('registryPreview') }}</a></p>
+    }
     @if (!owner()) {
       <label>{{ locale.t('legalForm') }}
         <select [ngModelOptions]="standalone" [ngModel]="register" (ngModelChange)="register=$event;clear(true)">

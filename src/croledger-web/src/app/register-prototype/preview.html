@@ -1,0 +1,97 @@
+<div class="top">
+  <span>CroLedger · {{tr('Probno postavljanje','Setup preview')}}</span>
+  <div>
+    @for (lang of ['hr','en']; track lang) {
+      <button [attr.lang]="lang" [attr.aria-pressed]="locale.language()===lang"
+        (click)="locale.language.set(lang==='hr'?'hr':'en')">{{lang.toUpperCase()}}</button>
+    }
+  </div>
+</div>
+<h1>{{tr('Dohvat obrta po OIB-u','Trade lookup by owner OIB')}}</h1>
+<p class="intro">{{tr('Simulacija s izmišljenim podacima. Nema veze s registrom ni spremanja u profil.',
+  'Simulation with fictional data. No registry connection or saved profile changes.')}}</p>
+<div class="layout">
+  <section>
+    <h2>{{tr('1. Pronađi obrt','1. Find a trade')}}</h2>
+    <label>{{tr('OIB vlasnika obrta','Trade owner OIB')}}
+      <input inputmode="numeric" maxlength="11" autocomplete="off" placeholder="00000000010" [ngModel]="oib"
+        (ngModelChange)="change($event)" aria-describedby="hint">
+    </label>
+    <small id="hint">{{tr('Koristi samo primjere u nastavku.','Use only the examples below.')}}</small>
+    <div class="samples">
+      @for (example of scenarios; track example[0]) {
+        <button [attr.aria-pressed]="oib===example[0]" (click)="change(example[0])">{{tr(example[1],example[2])}}</button>
+      }
+    </div>
+    <div aria-live="polite">
+      @switch (state()) {
+        @case ('invalid') { <p class="warning">{{tr('Provjeri znamenke OIB-a.','Check the OIB digits.')}}</p> }
+        @case ('unknown') { <p>{{tr('Odaberi jedan od probnih OIB-a.','Choose a sample identifier.')}}</p> }
+        @case ('searching') { <p>{{tr('Pretražujem…','Searching…')}}</p> }
+        @case ('empty') { <p>{{tr('Nema obrta za taj OIB.','No trades for this OIB.')}}</p> }
+        @case ('loading') { <p>{{tr('Provjeravam detalje…','Checking details…')}}</p> }
+        @case ('failed') {
+          <p class="warning">{{tr('Ne mogu pouzdano potvrditi podatke. U postavljanju možeš učitati izvadak ili ih unijeti ručno.',
+            'The data could not be verified. In setup you can upload an extract or enter details manually.')}}</p>
+          <button (click)="change(oib,true)">{{tr('Pokušaj ponovno','Retry')}}</button>
+        }
+      }
+    </div>
+    @if (rows().length) {
+      <h3>{{tr('Rezultati','Results')}} · {{rows().length}}</h3>
+      @for (row of rows(); track row.mbo) {
+        <button class="match" [disabled]="state()==='loading'" [attr.aria-pressed]="selected()?.mbo===row.mbo"
+          (click)="choose(row)">
+          <strong>{{row.name}}</strong>
+          <span>MBO {{row.mbo}} · {{row.status==='U radu'?tr('U radu','Active'):tr('Odjava','Deregistered')}}</span>
+        </button>
+      }
+    }
+    @if (oib) { <button class="reset" (click)="change('')">{{tr('Počni ispočetka','Reset')}}</button> }
+  </section>
+  <section aria-live="polite">
+    <h2>{{state()==='draft'?tr('3. Probni obrazac','3. Sample form'):tr('2. Pregled podataka','2. Review details')}}</h2>
+    @if (selected(); as entry) {
+      @if (state()==='draft') {
+        <p class="note">{{tr('Podaci su samo u ovom prikazu. Dopuni poštanski broj.','These details exist only in this preview. Add the postal code.')}}</p>
+        <label>{{tr('Naziv obrta','Trade name')}}<input [(ngModel)]="draft.name"></label>
+        <label>{{tr('Ulica','Street')}}<input [(ngModel)]="draft.street"></label>
+        <div class="pair">
+          <label>{{tr('Naselje','Town')}}<input [(ngModel)]="draft.town"></label>
+          <label>{{tr('Poštanski broj','Postal code')}}<input inputmode="numeric" maxlength="5" [(ngModel)]="draft.postal"></label>
+        </div>
+      } @else {
+        <h3>{{entry.name}}</h3>
+        <p>{{entry.street}}, {{entry.town}}<br>{{entry.municipality}} · {{entry.county}}</p>
+      }
+      <dl>
+        <dt>MBO</dt><dd>{{entry.mbo}}</dd>
+        <dt>{{tr('Početak rada','Start date')}}</dt><dd>{{entry.start?locale.date(entry.start):'—'}}</dd>
+        @if (entry.end) {
+          <dt>{{tr('Prestanak','End date')}}</dt><dd>{{locale.date(entry.end)}}</dd>
+        }
+      </dl>
+      <h3>{{tr('Djelatnosti','Activities')}} · NKD 2025</h3>
+      <ul>
+        @for (item of entry.activities; track item.code) {
+          <li><b>{{item.code}}</b> {{item.name}}
+            @if (item.primary) { <strong class="badge">{{tr('Pretežita','Primary')}}</strong> }
+          </li>
+        }
+      </ul>
+      @if (entry.end || entry.status!=='U radu') {
+        <p class="warning">{{tr('Odjavljeni obrt možeš samo pregledati.','Deregistered trades are read-only.')}}</p>
+      } @else if (state()==='review') {
+        <button class="apply" (click)="apply()">{{tr('Primijeni na probni obrazac','Use in sample form')}}</button>
+      }
+    } @else {
+      <p class="placeholder">{{rows().length ? tr('Odaberi obrt za pregled.','Select a trade to review.')
+        :tr('Za početak odaberi primjer „Dva obrta”.','Start with the “Two trades” example.')}}</p>
+    }
+  </section>
+</div>
+@if (steps().length) {
+  <details><summary>{{tr('Simulirani pozivi','Simulated requests')}}</summary>
+    @for (step of steps(); track $index) { <code>{{step}}</code> }
+  </details>
+}

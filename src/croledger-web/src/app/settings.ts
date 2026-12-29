@@ -12,7 +12,8 @@ import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Ta
 import { Locale } from './locale';
 import { RegistryLookup } from './registry-lookup';
 
-import { OwnerLookup, validOwner } from './owner-lookup';
+import { OwnerLookup } from './owner-lookup';
+import { validOwner } from './owner-oib';
 
 interface NumberPreview {
   year: number; series: string; previous: string | null; next: string | null; taken: boolean;
