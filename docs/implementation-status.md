@@ -177,6 +177,8 @@ Verified locally on 17 December 2026 using isolated synthetic data. [O03](obrti.
 
 ## Trade profiles and 2027 estimates
 
+[29 December source check](requirements/tax.md#2027-verification) · [O02](https://github.com/mmihokovic/CroLedger/issues/12). The synthetic [API tests](../tests/CroLedger.IntegrationTests/FlatRateTaxReportTests.cs) check that a 2027 preview cannot be saved as a report, a missing source cannot confirm the 2026 deadline or justify the fallback contribution basis, and a proposal creates no assessed period. The official checks remain open.
+
 Verified 17 December 2026 on synthetic data. [O01 and O02](obrti.md#o01-sole-trader-tax-profile) · [Tax sources and limitations](requirements/tax.md#trade-profiles-and-the-2027-calculation)
 
 - The dated profile is available in Settings and Taxes. The new migration adds a revision table without rewriting old documents. The local profile requires explicit confirmation. An unconfigured demo retains the synthetic flat-rate flow. The income and profit profiles do not implement their separate books.
