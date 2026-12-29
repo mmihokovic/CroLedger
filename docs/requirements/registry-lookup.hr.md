@@ -4,6 +4,19 @@
 
 ## UAT-005 · Prvo postavljanje obrta (#109)
 
+### Prijenos iz preglednika
+
+Za prvo postavljanje na `https://localhost:8089/settings` dostupan je [dodatak za Chrome i Edge](../../src/croledger-web/trade-register). Dodatak je pokusni. Testovi koriste probne stranice, a prijenos sa stvarnog portala još treba provjeriti.
+
+1. U pregledniku otvori `chrome://extensions` ili `edge://extensions`. Uključi razvojni način rada i odaberi **Učitaj raspakirano** (Load unpacked). Odaberi mapu `src/croledger-web/trade-register` iz lokalne kopije projekta. Osvježi CroLedger u istom pregledniku prije unosa podataka. Nakon postavljanja možeš isključiti ili ukloniti dodatak.
+2. Kao administrator upiši OIB vlasnika i klikni **Otvori registar s mojim OIB-om**. Time OIB postaje dostupan [službenom pretraživaču](https://pretrazivac-obrta.gov.hr/pretraga.htm). Provjeri podatke, pokreni pretragu i otvori željeni obrt. Ostavi otvorene kartice pretrage i postavljanja.
+3. Na detaljima obrta u roku od pet minuta odaberi **Prenesi u CroLedger na pregled**. Provjeri MBO, naziv, sjedište, status, datume i djelatnosti NKD 2025. Podaci se ne mogu primijeniti ako OIB vlasnika nije isti, nedostaju ključna polja ili obrt nije u radu.
+4. **Primijeni na obrazac** zamjenjuje naziv i adresu. Dopuni poštanski broj. Prije spremanja provjeri podatke prema izvatku. Porezni profil, status PDV-a i bankovne račune potvrđuješ zasebno.
+
+Dodatak u privremenoj pohrani preglednika čuva samo podatke za povezivanje kartica. Promjena OIB-a poništava prijenos. Ako portal odbije pristup, promijeni prikaz ili otvori detalje bez poveznice s karticom pretrage, učitaj izvadak. Izravna automatska pretraga s poslužitelja ostaje otvorena.
+
+### Lokalni dokumenti i simulacija
+
 **Isprobajte simulaciju.** Pri prvom postavljanju otvorite **Dohvat po OIB-u** i odaberite poveznicu za simulaciju. Odaberite **Dva obrta**, usporedite rezultate i odaberite obrt sa stanjem **U radu**. Kliknite **Primijeni na probni obrazac** pa dopišite poštanski broj. Odjavljeni obrt možete samo pregledati. Pod **Simulirani pozivi** možete pratiti korake do detalja. Promjena OIB-a briše probni unos. Dostupno je šest izmišljenih primjera. Simulacija ne kontaktira registar i ne sprema podatke u profil.
 
 U polje **OIB vlasnika obrta** unesite 11 znamenki. Nakon provjere kontrolne znamenke CroLedger automatski traži vlasnika u lokalnim dokumentima. Jedan pogodak popunjava prazna polja naziva i adrese. Za više obrta odaberite MBO. Provjerite prikazano stanje, djelatnost i datum početka ako ih izvadak sadrži. Ti podaci služe za pregled. Spremanje profila i potvrda poreznih i bankovnih podataka ostaju zasebni.

@@ -6,7 +6,7 @@
 
 **#125** Guided setup supports earlier tax periods, repeatable activity and unit fields, account preferences and a specific due date. The user controls all communication with ChatGPT. No automatic uploads or live bank verification.
 
-**#109** First setup checks the owner OIB and accepts [local extracts and single-owner trade certificates](requirements/registry-lookup.md) through document review and automatic matching in the private folder. The [offline prototype](../src/croledger-web/e2e/registry-prototype.cjs) tests six synthetic scenarios in an isolated HTML file and a simulated signed-in session. Direct registry access remains unverified. No schema change.
+**#109** First setup checks the owner OIB and accepts [local extracts and single-owner trade certificates](requirements/registry-lookup.md) through document review and automatic matching in the private folder. The [offline prototype](../src/croledger-web/e2e/registry-prototype.cjs) tests six synthetic scenarios in an isolated HTML file and a simulated signed-in session. The optional [browser extension](requirements/registry-lookup.md#browser-transfer) fills the owner filter on request and returns user-selected details for review. The Chromium test intercepts the search and detail pages. Live portal compatibility and automatic server access remain unverified. No schema change.
 
 **#113** [Local setup import](requirements/setup-import.md) was exercised on an isolated HTTPS installation. Paste, cancel, file input, missing email, correction, explicit confirmation and a bank-only update passed. Existing production data was not used. No database migration.
 

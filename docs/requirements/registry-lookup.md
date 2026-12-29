@@ -4,6 +4,19 @@
 
 ## UAT-005 · First setup (#109)
 
+### Browser transfer
+
+The optional [Chrome or Edge extension](../../src/croledger-web/trade-register) connects initial administrator setup at `https://localhost:8089/settings` with the [official search page](https://pretrazivac-obrta.gov.hr/pretraga.htm). Use a browser profile where you trust the local installation. The extension is experimental. Automated tests use intercepted pages, and the live portal workflow still needs a manual check.
+
+1. Open `chrome://extensions` or `edge://extensions`, enable developer mode and use **Load unpacked** to select `src/croledger-web/trade-register` from the checked-out project. Reload CroLedger in that browser before entering data. Disable or remove the extension after setup.
+2. Enter a valid trade owner OIB and choose **Open register with my OIB**. This discloses the identifier to the portal by filling its advanced form. Check the filter and submit the search yourself. Open the required trade in the results. Keep the search and setup tabs open.
+3. On the detail page choose **Review in CroLedger** within five minutes. This transfers the owner OIB, registered name, MBO, status, seat, dates and activity rows to the originating setup tab for review. Check the MBO and NKD 2025 activities. A mismatched owner, missing required data or an inactive trade prevents application.
+4. **Apply to form** replaces the name and address. Add the postal code. Tax, VAT, bank settings and saving remain separate. Verify the record against an official extract before relying on it.
+
+The extension only pairs the exact HTTPS setup origin with the search tab and its detail view. It stores tab and document routing information in browser session storage. It never submits a search or accesses browser cookies. Changing the owner cancels the transfer. If the page is rejected, the details open without an associated search tab, or the portal changes, return to setup and use an extract. Server-side automatic search remains unconnected.
+
+### Local documents and simulation
+
 **Try the offline prototype.** In first setup expand **Look up by OIB** and follow the simulation link. Choose **Two trades**, compare both results, select the active trade and choose **Use in sample form**. Fill in the missing postal code. **Simulated requests** shows the steps without personal identifiers. Changing the OIB clears the draft. Only the six example identifiers work. Nothing is sent to the register or saved to the taxpayer profile.
 
 For an independent preview, run `npm run build:registry-preview` from `src/croledger-web` after installing the locked dependencies. Open `dist/registry-preview/CroLedger-UAT-005.html` in a browser. The file embeds all assets and needs no server, sign-in or database.

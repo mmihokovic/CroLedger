@@ -70,6 +70,7 @@ jobs:
           npx --no-install playwright install --with-deps chromium
           node e2e/setup.cjs
           node e2e/registry-prototype.cjs
+          node e2e/trade-register.cjs
           cd ../..
           export CroLedger__Mode=Demo CroLedger__StatePath="$RUNNER_TEMP/demo"
           export ASPNETCORE_URLS=http://127.0.0.1:18258

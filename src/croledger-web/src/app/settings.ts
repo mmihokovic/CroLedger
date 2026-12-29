@@ -12,6 +12,7 @@ import { Api, decimalInput, GbpBankDetails, INVOICE_CURRENCIES, RequestState, Ta
 import { Locale } from './locale';
 import { RegistryLookup } from './registry-lookup';
 
+import { OwnerRegister } from './owner-register';
 import { OwnerLookup } from './owner-lookup';
 import { validOwner } from './owner-oib';
 
@@ -20,7 +21,7 @@ interface NumberPreview {
 }
 
 @Component({
-  imports: [PriorActivity, SetupHelp,SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
+  imports: [OwnerRegister,PriorActivity, SetupHelp,SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   template: `
     <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
     </div>
@@ -72,6 +73,11 @@ interface NumberPreview {
                 <small class="error" role="alert">{{ locale.t('ownerInvalid') }}</small>
               }
             </label><app-setup-help field="oib" /></div>
+            @if (firstSetup() && taxpayer.form==='obrt' && validOwner(taxpayer.oib) &&
+                !api.session()?.isDemo && api.session()?.isAdmin && owner.status()!=='ownerLoading') {
+              <app-owner-register class="wide" [oib]="taxpayer.oib"
+                (reviewed)="owner.applyReviewed(taxpayer,$event)" />
+            }
             @if (owner.status(); as status) {
               <section class="wide" aria-live="polite">
                 <p>{{ locale.t(status) }}</p>
