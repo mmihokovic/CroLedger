@@ -19,7 +19,7 @@ public sealed class RegistryLookup(HttpClient client, IConfiguration config, Ins
     {
         if (oib is null || !Validation.ValidOib(oib) || oib == "00000000000") throw new RuleViolation("oib");
         if (mode.IsDemo) throw new RuleViolation("ownerUnavailable", 503);
-        var state = config["CroLedger:StatePath"] ?? config["CroCrap:StatePath"] ?? ".local/state";
+        var state = config["CroLedger:StatePath"] ?? ".local/state";
         var folder = new DirectoryInfo(Path.Combine(state, "trade-register"));
         try
         {

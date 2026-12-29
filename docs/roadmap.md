@@ -1,5 +1,7 @@
 # CroLedger implementation roadmap
 
+[UAT-008](https://github.com/mmihokovic/CroLedger/issues/112) separates configuration upgrades from the decision on shared Git history. Rehearse on an offline copy and require separate owner approval before any shared rewrite.
+
 [UAT-018–020](requirements/setup-import.md#setup-sections-and-prior-activity) cover shared setup, inline help and prior activity. Repeat owner acceptance on separate fresh installations for manual and JSON entry. Confirm numbering separately from historical transfer.
 
 [Guided setup #125](requirements/setup-import.md) covers UAT-011 through UAT-017. Repeat user acceptance testing on an empty Local profile with both manual and assisted entry.
