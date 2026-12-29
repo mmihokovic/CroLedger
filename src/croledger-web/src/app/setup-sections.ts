@@ -19,7 +19,7 @@ export function sectionName(key:Section, hr:boolean) {
     <nav [attr.aria-label]="hr()?'Cjeline postavljanja':'Setup sections'">
       @for (step of steps(); track step.key; let i=$index) {
         <button type="button" [attr.data-step]="step.key" [disabled]="step.locked"
-          [attr.aria-current]="selected()===step.key?'step':null" (click)="select(step.key)">
+          [attr.aria-expanded]="selected()===step.key && !collapsed()" [attr.aria-current]="selected()===step.key?'step':null" (click)="select(step.key)">
           <strong>{{i+1}} · {{name(step.key,hr())}}</strong>
           <small>{{ step.summary }}</small>
           @if (step.missing) {

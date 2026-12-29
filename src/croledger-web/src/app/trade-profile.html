@@ -126,7 +126,13 @@
       @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
       <div class="actions">
         <button type="submit" mat-flat-button [disabled]="form.invalid || !reviewed || state.busy()">{{ locale.t('save') }}</button>
-        @if (saved()) { <span role="status">{{ locale.t('saved') }}</span><a routerLink="/dashboard">{{ locale.t('dashboard') }}</a><a routerLink="/taxes">{{ locale.t('taxes') }}</a> }
+        @if (saved()) {
+          @if(embedded()){
+            <button type="button" mat-stroked-button (click)="showHistory.emit()">{{locale.language()==='hr'?'Raniji računi ili transakcije?':'Previous invoices or transactions?'}}</button>
+          } @else {
+            <a mat-stroked-button routerLink="/settings" [queryParams]="{section:'history'}">{{locale.language()==='hr'?'Raniji računi ili transakcije?':'Previous invoices or transactions?'}}</a>
+          }
+          <span role="status">{{ locale.t('saved') }}</span><a routerLink="/dashboard">{{ locale.t('dashboard') }}</a><a routerLink="/taxes">{{ locale.t('taxes') }}</a> }
       </div>
     </fieldset>
   </form>

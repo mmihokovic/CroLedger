@@ -1,6 +1,6 @@
 import { SetupHelp } from './setup-help';
 import { Entries } from './entries';
-import { Component, inject, signal, output } from '@angular/core';
+import { Component, inject, signal, output, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
@@ -47,6 +47,8 @@ export class TradeProfilePage {
   readonly saved = signal(false);
   readonly regimes = regimes;
   readonly updated=output<number>();
+  readonly embedded=input(false);
+  readonly showHistory=output<void>();
   selected=0;
   private request = crypto.randomUUID();
   periods: TradePeriod[] = [];

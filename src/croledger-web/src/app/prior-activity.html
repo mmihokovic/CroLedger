@@ -1,0 +1,71 @@
+<h2>{{hr()?'Imaš li ranije izdane račune ili bankovne transakcije?':'Do you have previous invoices or bank transactions?'}}</h2>
+<p class="muted">{{hr()?'Pregled ništa ne knjiži i ne mijenja numeraciju. Uvoz možeš nastaviti iz Pregleda i Postavki.':'Review does not post entries or change numbering. Resume from Dashboard or Settings.'}}</p>
+<div class="choices">
+  @for (key of choices; track key) {
+    <button type="button" [attr.data-plan]="key" [disabled]="state.busy()" [attr.aria-pressed]="plan.choice===key"
+      (click)="plan.choice=key;reset()">{{label(key)}}</button>
+  }
+</div>
+@switch(plan.choice){
+  @case ('new'){
+    <p>{{hr()?'Prije prvog nacrta provjeri porezni profil, banku i predloženi broj. Ranije podatke i dalje možeš uvesti.':'Check your tax profile, bank and proposed number before the first draft. You can still import later.'}}</p>
+    <a routerLink="/invoices/new">{{locale.t('newInvoice')}}</a>
+  }
+  @case ('later'){
+    <p role="status">{{hr()?'Povijest ostaje neprovjerena. Vrati se na Ranije poslovanje kad pripremiš podatke.':'History remains unverified. Return to Prior activity when your records are ready.'}}</p>
+  }
+  @case ('numbers'){
+    <p>{{locale.t('continueGuide')}}</p>
+    <button type="button" mat-stroked-button (click)="billing.emit()">{{locale.t('invoiceDefaults')}}</button>
+  }
+  @case ('import'){
+    <fieldset [disabled]="state.busy()" style="border:0;min-width:0;padding:0">
+      <legend>{{hr()?'Što želiš prenijeti?':'Which records do you want to bring over?'}}</legend>
+      <label class="check"><input type="checkbox" name="pastInvoices" [(ngModel)]="plan.invoices" (ngModelChange)="reset()">{{hr()?'Izdani računi':'Past sales invoices'}}</label>
+      <label class="check"><input type="checkbox" name="pastUnpaid" [(ngModel)]="plan.unpaid" (ngModelChange)="reset()">{{hr()?'Otvorene stavke i djelomične naplate':'Open items and part payments'}}</label>
+      <label class="check"><input type="checkbox" name="pastStatements" [(ngModel)]="plan.statements" (ngModelChange)="reset()">{{hr()?'Bankovne transakcije':'Bank transactions'}}</label>
+      @if (plan.statements) {
+        <p>{{hr()?'Za svaki račun koristi stalnu oznaku iz arhive, npr. MAIN. Unesi razdoblje koje želiš provjeriti.':'Use the stable archive label for each account, e.g. MAIN. Enter the period to check.'}}</p>
+        <div class="form-grid">
+          <label>{{locale.t('statementAccount')}}<input name="planAccount" maxlength="86" [(ngModel)]="plan.account" (ngModelChange)="reset()"></label>
+          <label>{{locale.t('currency')}}<select name="planCurrency" [(ngModel)]="plan.currency" (ngModelChange)="reset()"><option>GBP</option><option>EUR</option><option>USD</option></select></label>
+          <label>{{locale.t('tradeFrom')}}<input name="planFrom" type="date" [(ngModel)]="plan.from" (ngModelChange)="reset()"></label>
+          <label>{{locale.t('tradeTo')}}<input name="planTo" type="date" [(ngModel)]="plan.to" (ngModelChange)="reset()"></label>
+        </div>
+        @if(plan.from>plan.to){<p class="error">{{hr()?'Provjeri redoslijed datuma.':'Check the date order.'}}</p>}
+      }
+      <button type="button" mat-flat-button [disabled]="!valid()" (click)="review()">{{hr()?'Provjeri postojeće podatke':'Review existing records'}}</button>
+    </fieldset>
+    @if(state.error(); as error){<p role="alert" class="error">{{locale.error(error)}}</p>}
+    @if(reviewed()){
+      @if(plan.invoices || plan.unpaid){
+        <h3>{{locale.t('clifHistory')}}</h3>
+        <p>{{hr()?'CLIF 1.0 · UTF-8 JSON do 1 MB. Pregledaj duplikate prije potvrde. Prijenos u evidencije potvrđuje se zasebno.':'CLIF 1.0 · UTF-8 JSON up to 1 MB. Review duplicates before confirmation. Transfer to records requires a separate confirmation.'}}</p>
+        @for(item of batches().slice(0,3);track item.id){
+          <p><a [routerLink]="['/imports',item.id,'transfer']">{{item.savedAt.slice(0,10)}} · {{locale.t('hiTransfer')}}</a>
+          · {{locale.t('clifNew')}} {{item.added}} · {{locale.t('clifDup')}} {{item.duplicates}}</p>
+        } @empty {<p>{{locale.t('clifHistoryEmpty')}}</p>}
+        @if(plan.unpaid){
+          <p>{{hr()?'Pri prijenosu provjeri već naplaćeni dio svake fakture. Prenesi samo otvoreni ostatak.':'Check amounts collected before transfer. Carry forward only the open balance.'}}</p>
+          <h3>{{locale.t('outstanding')}}</h3>
+          @for(b of balances();track b.currency){<p>{{locale.money(b.outstanding,b.currency)}}</p>} @empty {<p>{{locale.t('noOutstanding')}}</p>}
+        }
+        <a routerLink="/imports">{{locale.t('clifTitle')}}</a>
+      }
+      @if(report();as r){
+        <h3>{{r.account}} · {{r.currency}} · {{plan.from}} – {{plan.to}}</h3>
+        @for(gap of gaps(r);track gap){
+          <p class="notice">{{hr()?'Nedostaje potvrda pokrivenosti':'Missing statement coverage'}} · {{gap}}</p>
+        } @empty {<p>{{hr()?'Datumi pokriveni. Saldo provjeri zasebno.':'Dates covered. Check balances separately.'}}</p>}
+        <p>{{hr()?'Cijela arhiva računa':'Entire account archive'}} · {{locale.t('coverageUnlinked')}} {{r.unlinked}} · {{locale.t('coveragePending')}} {{r.pending}} · {{locale.t('disputed')}} {{r.disputed}}</p>
+        @for(problem of r.check.issues;track $index){<p>{{locale.error(problem.code)}} {{problem.from}} {{problem.to}}</p>}
+        <p>{{hr()?'Revolut Business · hrvatski PDF s tekstom ili engleski CSV s ID-jevima. Provjeri datume svakog izvoda i duplikate u pregledu. Vlastite prijenose odvoji od naplata kupaca.':'Revolut Business · Croatian text PDF or English CSV with IDs. Check each statement’s dates and duplicates in preview. Separate own transfers from customer payments.'}}</p>
+        <a routerLink="/receipts/revolut">{{locale.t('revolutTitle')}}</a>
+      }
+    }
+  }
+}
+<div class="actions">
+  <a routerLink="/receipts">{{hr()?'KPR i ručni unos primitaka':'KPR and manual receipts'}}</a>
+  <a routerLink="/taxes/close">{{hr()?'Usklađenje i zatvaranje':'Reconcile and close'}}</a>
+</div>

@@ -124,3 +124,10 @@
     </div>
   }
 </section>
+@if(trade){
+<div class="actions">
+  <a routerLink="/settings" [queryParams]="{section:'history'}">{{locale.language()==='hr'?'Ranije poslovanje':'Prior activity'}}</a>
+  <a routerLink="/receipts">{{locale.t('receipts')}}</a>
+  <a routerLink="/taxes/close">{{locale.language()==='hr'?'Usklađenje':'Reconciliation'}}</a>
+</div>
+}

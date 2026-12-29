@@ -10,6 +10,10 @@ U **Postavkama** otvori **Uredi bankovne račune** za dodavanje i deaktiviranje.
 
 **UAT-005** [OIB vlasnika obrta](requirements/registry-lookup.hr.md) automatski provjerava lokalne izvatke pri prvom postavljanju. Izravna pretraga državnog registra još nije povezana.
 
+U Postavkama za pojedino polje otvori **Kako ispuniti?**. Prelazak između cjelina čuva unos do napuštanja stranice. Podatke obrta i postavke izdavanja spremi zajedno. Porezna razdoblja, promjene bankovnih uputa i nastavak numeracije potvrđuju se zasebno.
+
+Nakon postavljanja otvori **Ranije poslovanje** iz Pregleda ili Postavki. Odaberi početak rada, uvoz, samo nastavak numeracije ili kasniju odluku. Za uvoz možeš neovisno označiti račune, otvorene stavke i bankovne transakcije. Unesi oznaku iz arhive, valutu i traženo razdoblje. Praznine se odnose na datume, a broj nepovezanih i spornih stavki na cijelu arhivu računa u toj valuti. Uvozi izvode prema stvarnim datumima na dokumentu. Nakon osvježavanja ponovno odaberi opseg. Potvrđeni uvozi ostaju u evidenciji.
+
 **UAT-009** Na početnom zaslonu odaberi **Postavi uz AI (JSON)** ili ručni unos. [CroLedgerSetup 1.0](requirements/setup-import.md) preuzima obrt, razdoblje i bankovne upute. Naknadne promjene računa dostupne su u postavkama. Povijesne račune uvozi zasebno putem CLIF-a.
 
 **UAT-010** Pri uvozu Excel računa kroz CLIF prikaži [popuste](examples/clif-discount.json) na stavci i računu. Zadrži izvornu cijenu. Nerazjašnjene razlike pregledaj prije spremanja.

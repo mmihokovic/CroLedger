@@ -1,3 +1,4 @@
+import { PriorPlan } from './prior-activity';
 import { LimitsPanel } from './limits';
 import { afterNextRender, Component, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -118,6 +119,12 @@ export class RevolutPage {
   filter = '';
 
   constructor() {
+    const plan=inject(PriorPlan).current();
+    if(plan.choice==='import'&&plan.statements&&plan.account.trim()){
+      this.account=this.coverageAccount=plan.account.trim();
+      this.coverageCurrency=plan.currency;
+      // Use the actual statement dates, never the requested coverage range.
+    }
     void this.state.run(async () => { await this.fetch(this.year); await this.history(1); });
   }
 

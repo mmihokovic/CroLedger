@@ -1,4 +1,4 @@
-@if (!embedded()) {
+@if (!embedded() && !manual()) {
 <div class="page-head">
   <h1>{{ hr() ? 'Postavi uz AI (JSON)' : 'Set up with AI (JSON)' }}</h1>
   <a routerLink="/settings">{{ locale.t('settings') }}</a>
@@ -10,15 +10,21 @@
   @if (result(); as view) {
     @if (view.applied) {
       <p class="success" role="status">{{ locale.t('saved') }}</p>
-      @if (embedded()) {
+      @if (manual()) { <button type="button" mat-button (click)="applied.emit()">{{locale.t('next')}}</button> } @else if (embedded()) {
         <button type="button" mat-button (click)="manage()">{{ locale.t('bankManage') }}</button>
       } @else {
+      @if (view.data.scope==='full'){
+        <p>{{hr()?'Postoje li raniji računi ili bankovne transakcije?':'Any previous invoices or bank transactions?'}}</p>
+        <div class="actions">
+          <a mat-flat-button routerLink="/settings" [queryParams]="{section:'history'}">{{hr()?'Ranije poslovanje':'Prior activity'}}</a>
+        </div>
+      }
       <a routerLink="/dashboard">{{ locale.t('dashboard') }}</a> ·
-      <a routerLink="/settings">{{ locale.t('settings') }}</a> ·
+      @if (!manual()) { <a routerLink="/settings">{{ locale.t('settings') }}</a> · }
       <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
       }
     } @else {
-      <h2>{{ embedded()?locale.t('bankManage'):hr() ? 'Pregled prije spremanja' : 'Review before saving' }}</h2>
+      <h2>{{ manual()?(hr()?'Postavljanje obrta':'Trade setup'):embedded()?locale.t('bankManage'):hr() ? 'Pregled prije spremanja' : 'Review before saving' }}</h2>
       @if (view.current) {
         <p class="notice">{{ hr() ? 'Potvrda zamjenjuje upute za navedene valute. Izostavljene valute ostaju iste.' : 'Confirmation replaces instructions for the currencies in the file. Other currencies are retained.' }}</p>
         <details><summary>{{ hr() ? 'Postojeće postavke i izvori' : 'Current settings and sources' }}</summary>
@@ -27,7 +33,7 @@
       }
       @if (view.errors.length) {
         <section class="notice" role="status">
-          <strong>{{ hr()?'JSON je učitan. Broj stavki za provjeru':'JSON loaded. Items to review' }} · {{ view.errors.length }}</strong>
+          <strong>{{ manual()?(hr()?'Za provjeru':'Items to review'):hr()?'JSON je učitan. Broj stavki za provjeru':'JSON loaded. Items to review' }} · {{ view.errors.length }}</strong>
           <ul>
             @for (e of view.errors; track $index) {
               <li><button type="button" class="jump" (click)="jump(e.path)">{{ label(e.path) }}</button> · {{ locale.error(e.code) }}</li>
@@ -35,7 +41,7 @@
           </ul>
         </section>
       } @else if (dirty()) {
-        <p role="status">{{ hr()?'Ponovno provjeri izmjene prije spremanja.':'Check your changes before saving.' }}</p>
+        <p role="status">{{ hr()?'Dopuni cjeline i provjeri izmjene prije spremanja.':'Complete the sections and check changes before saving.' }}</p>
       }
       <p class="hint">{{ locale.t('requiredStar') }}</p>
       <label class="check"><input type="checkbox" [ngModel]="details()" (ngModelChange)="details.set($event)">
@@ -52,7 +58,7 @@
         <fieldset [hidden]="selected()!==group.section || !expanded(group.path,group.section)" [id]="'setup-'+group.path+'-'+$index" [disabled]="state.busy()">
           <legend>{{ group.path==='business' && banks()?locale.t('ownerOib'):sectionName(group.section,hr()) }}</legend>
           @if (group.path.startsWith('accounts')) {
-            <strong>{{ group.values['bankName'] || group.values['bic'] }} · {{ group.values['currency'] }} · •••• {{ (group.values['accountNumber'] || group.values['iban'] || '').slice(-4) }}</strong>
+            <strong>{{summary(group.values)}}</strong>
             <p class="hint">{{ hr()?'Odaberi jedan zadani račun po valuti. Drugi možeš odabrati za pojedinog kupca ili račun.':'Choose one default per currency. Override it per customer or invoice.' }}</p>
           }
           @if (group.path==='tax') {
@@ -97,11 +103,18 @@
           }
         </fieldset>
       }
+      @if (selected()==='tax' ? view.data.tax : null; as period){
+        <button type="button" mat-stroked-button (click)="addPeriod()"
+          [disabled]="state.busy() || !period['to'] || (period['to']??'')>='9999-12-31' || period['ongoing']==='yes' || (view.data.history?.length??0)>=199">{{locale.t('tradeAdd')}}</button>
+        <p class="hint">{{hr()?'Za novo razdoblje prvo unesi kraj prethodnog. Provjeri prenesene podatke.':'Enter the end of the last period before adding another. Review any copied details.'}}</p>
+      }
       <button [hidden]="selected()!=='banks'" id="setup-accounts"  mat-stroked-button type="button" [disabled]="state.busy()" (click)="addBank()">{{ hr()?'Dodaj račun':'Add account' }}</button>
       </app-setup-sections>
       <div class="actions">
         <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="preview()">{{ hr()?'Provjeri izmjene':'Check changes' }}</button>
-        @if (!embedded()) {
+        @if(manual();as owner){
+          <button type="button" mat-button [disabled]="state.busy()" (click)="back.emit(owner)">{{hr()?'Odbaci nacrt i vrati se na početak':'Discard draft and return to start'}}</button>
+        } @else if (!embedded()) {
         <button mat-button type="button" [disabled]="state.busy()" (click)="backToJson()">{{ hr()?'Uredi JSON':'Edit JSON' }}</button>
         <button mat-button type="button" [disabled]="state.busy()" (click)="clear()">{{ locale.t('cancel') }}</button>
         } @else {

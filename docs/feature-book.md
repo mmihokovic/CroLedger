@@ -12,6 +12,8 @@ Use these workflows to understand what a feature does and how to check it. Examp
 
 <a id="uat-001--prva-prijava"></a>
 
+[Setup and prior activity](requirements/setup-import.md#setup-sections-and-prior-activity) explains the four paths, statement coverage and separate confirmation steps.
+
 ## UAT-001 · First sign-in
 
 Explain the one-time setup code and administrator password separately. A 13-character password should show one character missing. With a code, 14 characters enable submission. Keep the existing policy.

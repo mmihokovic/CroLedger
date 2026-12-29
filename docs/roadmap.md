@@ -1,5 +1,7 @@
 # CroLedger implementation roadmap
 
+[UAT-018–020](requirements/setup-import.md#setup-sections-and-prior-activity) cover shared setup, inline help and prior activity. Repeat owner acceptance on separate fresh installations for manual and JSON entry. Confirm numbering separately from historical transfer.
+
 [Guided setup #125](requirements/setup-import.md) covers UAT-011 through UAT-017. Repeat user acceptance testing on an empty Local profile with both manual and assisted entry.
 
 [UAT-005](requirements/registry-lookup.md) supports local extracts. Keep #109 open for confirmation of an authorized live owner lookup interface and end-to-end verification.

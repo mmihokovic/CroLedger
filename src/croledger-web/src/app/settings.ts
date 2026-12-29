@@ -1,3 +1,4 @@
+import { PriorActivity } from './prior-activity';
 import { SetupHelp } from './setup-help';
 import { ActivatedRoute } from '@angular/router';
 import { SetupSections, Section, Step } from './setup-sections';
@@ -18,25 +19,34 @@ interface NumberPreview {
 }
 
 @Component({
-  imports: [SetupHelp,SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
+  imports: [PriorActivity, SetupHelp,SetupSections,SetupImportPage,TradeProfilePage,RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   template: `
     <div class="page-head"><h1>{{ locale.t('settings') }}</h1>
     </div>
     @if (state.error(); as code) { <p class="error" role="alert">{{ locale.error(code) }}</p> }
     @if (saved()) { <p role="status" class="success">{{ locale.t('saved') }}</p> }
     @if (details(); as taxpayer) {
+      @if (manual(); as draft) {
+        <app-setup-import [manual]="draft" (applied)="manualSaved()" (back)="returnToOwner($event)" />
+      } @else {
       @if (guided(taxpayer) && firstSetup()) {
         <div class="actions">
           <a mat-stroked-button routerLink="/setup-import">{{ locale.t('setupAI') }}</a>
-          <span>{{hr()?'Spremi podatke obrta za nastavak na porezni profil.':'Save business details to continue to the tax profile.'}}</span>
+          <span>{{hr()?'Provjeri obrt pa nastavi na porezni profil i bankovne račune.':'Check business details, then continue to the tax profile and payment accounts.'}}</span>
         </div>
       }
       <section class="panel">
         @if (api.session()?.isDemo) { <p class="notice">{{ locale.t('demoProfile') }}</p> }
         <app-setup-sections [steps]="steps(taxpayer)" [selected]="section()" (selectedChange)="open($event)" [(collapsed)]="collapsed">
         @if (guided(taxpayer)) {
+          @if (opened.has('history') && !firstSetup()){
+            <div [hidden]="section()!=='history'">
+              <app-prior-activity (billing)="open('billing')" />
+              <p>{{locale.t(numberEdited()?'previewEdited':'previewSaved')}} · {{number()?.next??'—'}}</p>
+            </div>
+          }
           @if (opened.has('tax') && !firstSetup()) {
-            <app-trade-profile [hidden]="section()!=='tax'" (updated)="periodCount=$event" />
+            <app-trade-profile [embedded]="true" (showHistory)="open('history')" [hidden]="section()!=='tax'" (updated)="periodCount=$event" />
           }
           <div [hidden]="section()!=='banks'">
             <a mat-stroked-button routerLink="/setup-import">{{ hr()?'Uvoz bankovnih podataka (JSON)':'Import bank details (JSON)' }}</a>
@@ -181,10 +191,13 @@ interface NumberPreview {
           </fieldset>
           }
           @if (api.session()?.isAdmin && !api.session()?.isDemo) {
+              @if (guided(taxpayer) && !firstSetup()){
+                <p class="muted">{{hr()?'Spremanje obuhvaća podatke obrta i postavke izdavanja.':'Save updates both business details and invoice defaults.'}}</p>
+              }
               @if (profile.invalid && profile.dirty) {
                 <p class="muted">{{hr()?'Provjeri obvezna polja obrta i izdavanja.':'Check required business and invoicing fields.'}}</p>
               }
-              <div class="actions wide" style="margin-top:1rem"><button mat-flat-button type="submit" [disabled]="profile.invalid || invalidOwner(taxpayer) || state.busy() || continuation.busy() || syncing()">{{ locale.t('save') }}</button></div>
+              <div class="actions wide" style="margin-top:1rem"><button mat-flat-button type="submit" [disabled]="profile.invalid || invalidOwner(taxpayer) || state.busy() || continuation.busy() || syncing()">{{ locale.t(firstSetup() && guided(taxpayer)?'next':'save') }}</button></div>
             }
         </form>
         <div [hidden]="section()!=='billing'">
@@ -212,6 +225,7 @@ interface NumberPreview {
         </div>
         </app-setup-sections>
       </section>
+      }
     } @else if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
   `,
   styles: ['[hidden]{display:none!important} .form-grid{margin-bottom:1rem} label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem} .profile-fields { border: 0; padding: 0; margin: 0; min-width: 0; }'],
@@ -219,6 +233,25 @@ interface NumberPreview {
 export class SettingsPage {
   readonly api = inject(Api);
   readonly locale = inject(Locale);
+  readonly manual=signal<Taxpayer|null>(null);
+  manualSaved(){
+    void this.state.run(async()=>{
+      const profile=await this.api.get<Taxpayer>('/taxpayer');
+      this.manual.set(null);
+      this.firstSetup.set(false);
+      this.details.set(profile);
+      this.remember(profile);
+
+      this.saved.set(true);
+      this.open('history');
+      await this.profileSummary();
+    });
+  }
+  returnToOwner(draft:Taxpayer){
+    this.details.set(draft);
+    this.manual.set(null);
+    this.open('business');
+  }
   readonly section=signal<Section>('business');
   readonly collapsed=signal(false);
   readonly syncing=signal(false);
@@ -234,11 +267,12 @@ export class SettingsPage {
     const missing=[t.name,t.email,t.address,t.oib].filter(x=>!x.trim()).length
       +Number(!!t.oib && !!guided && !validOwner(t.oib));
     const steps:Step[]=[{key:'business',summary:t.name||this.locale.t('legalForm'),missing}];
-    if(guided) steps.push({key:'tax',locked,summary:locked?this.locale.t('setupResume'):
+    if(guided && !locked) steps.push({key:'tax',summary:
       (this.hr()?'Razdoblja':'Periods')+' · '+this.periodCount,missing:!locked&&!this.periodCount?1:0});
     steps.push({key:'billing',summary:t.series+' · '+t.currency,
       missing:Number(!t.series)+Number(!t.firstNumber)+Number(t.paymentTermsDays==null)});
-    if(guided) steps.push({key:'banks',locked,summary:this.banks.join(' · ') || (this.hr()?'Dodaj račun':'Add account')});
+    if(guided && !locked) steps.push({key:'banks',summary:this.banks.join(' · ') || (this.hr()?'Dodaj račun':'Add account')});
+    if(guided && !locked) steps.push({key:'history',summary:this.hr()?'Uvoz ili nastavak brojeva':'Import or continue numbering'});
     return steps;
   }
   async refreshBanks(t:Taxpayer){
@@ -250,6 +284,10 @@ export class SettingsPage {
       await this.bankSummary();
       this.syncing.set(false);
     } catch {this.state.error.set('setupChanged');}
+  }
+  private async profileSummary(){
+    this.periodCount=(await this.api.get<{timeline:{periods:unknown[]}}[]>('/tax/profile'))[0]?.timeline.periods.length??0;
+    await this.bankSummary();
   }
   private async bankSummary(){
     const choices=await this.api.get<{label:string;primary:boolean}[]>('/payment-accounts');
@@ -336,9 +374,8 @@ export class SettingsPage {
       });
       this.remember(current);
       if (current && this.guided(current)){
-        if(requested==='billing'||requested==='banks'||requested==='tax') this.open(requested);
-        this.periodCount=(await this.api.get<{timeline:{periods:unknown[]}}[]>('/tax/profile'))[0]?.timeline.periods.length??0;
-        await this.bankSummary();
+        if(requested==='billing'||requested==='banks'||requested==='tax'||requested==='history') this.open(requested);
+        await this.profileSummary();
       }
     });
   }
@@ -371,7 +408,11 @@ export class SettingsPage {
   }
 
   save(details: Taxpayer): Promise<void> {
-    if (this.invalidOwner(details)) return Promise.resolve();
+    if (this.invalidOwner(details) || this.syncing() || this.continuation.busy()) return Promise.resolve();
+    if (this.firstSetup() && this.guided(details)){
+      this.manual.set(details);
+      return Promise.resolve();
+    }
     return this.state.run(async () => {
       this.saved.set(false);
       const company = details.company;
@@ -385,10 +426,7 @@ export class SettingsPage {
       this.remember(updated);
       await this.api.refreshSession();
       this.saved.set(true);
-      if(this.firstSetup() && this.guided(updated)){
-        this.firstSetup.set(false);
-        this.open('tax');
-      }
+      this.firstSetup.set(false);
     });
   }
 }
