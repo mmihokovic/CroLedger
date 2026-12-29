@@ -643,17 +643,38 @@ public sealed partial class FlatRateTaxReportTests
             var preview = await PostForJson(http, tax + "/preview", facts, ct);
             Assert.False(preview.GetProperty("canSave").GetBoolean());
             Assert.Equal(3240m, Amount(preview.GetProperty("amounts"), "taxEur"));
+            var filer = new
+            {
+                firstName = "Iva", lastName = "Primjer", town = "Zagreb", street = "Primjerna ulica",
+                houseNumber = "1", activityName = "Testiranje", activityCode = "6201", activityAddress = "Primjerna ulica 1"
+            };
+            using var save = await Post(http, tax + "/reports", new { id = Guid.NewGuid(), facts, filer }, ct);
+            await CheckProblem(save, HttpStatusCode.Conflict, "tradeEstimateOnly", ct);
+            var afterSave = await http.GetFromJsonAsync<JsonElement>(tax, ct);
+            Assert.Empty(afterSave.GetProperty("reports").EnumerateArray());
+
             var plan = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
             Assert.Equal(1083m, Amount(plan, "fullMonthBasisEur"));
             var expected = plan.GetProperty("expected");
             Assert.Equal(3, expected.GetArrayLength());
             Assert.Equal(541.5m, Amount(expected[1], "basisEur"));
             Assert.Equal(JsonValueKind.Null, expected[2].GetProperty("month").ValueKind);
-            var noForm = new { source = "notRetrieved", receiptsEur = (string?)null, evidence = "Synthetic assessment" };
-            await PostForJson(http, path, Profile(2, [p, SyntheticPeriod("2027-01-01", "2027-12-31")], noForm), ct);
+
+            object[] fullYear = [p, SyntheticPeriod("2027-01-01", "2027-12-31")];
+            await PostForJson(http, path, Profile(2, fullYear, prior with { receiptsEur = "50000.00" }), ct);
             plan = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
+            Assert.Equal("external", plan.GetProperty("basis").GetProperty("source").GetString());
+            Assert.Equal(974.70m, Amount(plan, "fullMonthBasisEur"));
+            Assert.Empty(plan.GetProperty("periods").EnumerateArray());
+
+            var noForm = new { source = "notRetrieved", receiptsEur = (string?)null, evidence = "Synthetic assessment" };
+            using var unsupported = await Post(http, path, Profile(3, fullYear, noForm with { evidence = " " }), ct);
+            await CheckProblem(unsupported, HttpStatusCode.BadRequest, "tradePriorInvalid", ct);
+            await PostForJson(http, path, Profile(3, fullYear, noForm), ct);
+            plan = await http.GetFromJsonAsync<JsonElement>("/api/tax/contributions/2027", ct);
+            Assert.Equal("notRetrieved", plan.GetProperty("basis").GetProperty("source").GetString());
             Assert.Equal(866.4m, Amount(plan, "fullMonthBasisEur"));
-            Assert.Equal(3, (await http.GetFromJsonAsync<JsonElement>(path, ct)).GetArrayLength());
+            Assert.Equal(4, (await http.GetFromJsonAsync<JsonElement>(path, ct)).GetArrayLength());
         }
         finally
         {
@@ -761,6 +782,12 @@ public sealed partial class FlatRateTaxReportTests
             Assert.Equal("2028-01-31", CalendarRow(nextYear, "posdFiling").GetProperty("dueOn").GetString());
 
             var deadline = new { id = Guid.NewGuid(), expectedVersion = 0, dueOn = "2027-01-15", evidence = "Synthetic first notice" };
+            using var missingEvidence = await Post(http, path + "/posd-deadline", deadline with { evidence = " " }, ct);
+            await CheckProblem(missingEvidence, HttpStatusCode.BadRequest, "calendarDeadlineEvidence", ct);
+            var unchanged = await http.GetFromJsonAsync<JsonElement>(path, ct);
+            Assert.Empty(unchanged.GetProperty("confirmedDeadlines").EnumerateArray());
+            Assert.Equal("toConfirm", CalendarRow(unchanged, "posdFiling").GetProperty("status").GetString());
+
             var retries = await Task.WhenAll(PostForJson(http, path + "/posd-deadline", deadline, ct),
                 PostForJson(http, path + "/posd-deadline", deadline, ct));
             Assert.Equal(retries[0].GetProperty("id").GetGuid(), retries[1].GetProperty("id").GetGuid());

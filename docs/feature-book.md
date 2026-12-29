@@ -164,7 +164,7 @@ Use the [domestic checklist](obrti.md#o04-domestic-invoices-and-fiscalisation) f
 
 ## Tax and contributions for 2027
 
-Check [O02](obrti.md#o02-flat-rate-tax-and-contributions-for-2027) against the applicable [dated rules](requirements/tax.md#changes-published-on-9-december-2026). Test band edges and keep 2026 calculations reproducible. Confirm assessment and contribution bases separately from estimates.
+Check [O02](obrti.md#o02-flat-rate-tax-and-contributions-for-2027) against the applicable [dated rules](requirements/tax.md#changes-published-on-9-december-2026). Test band edges and keep 2026 calculations reproducible. Confirm assessment and contribution bases separately from estimates. [Source check and pending evidence](requirements/tax.md#2027-verification)
 
 **O02.1.** From the dashboard select year, month, bank reference and currency. Date coverage cannot prove a balance. Compare the assessment and payments against PKK for each obligation.
 
