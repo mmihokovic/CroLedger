@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- First setup includes a bilingual [Trade Register simulation](docs/requirements/registry-lookup.md) with six offline scenarios and an editable sample form. It uses fictional data and leaves the taxpayer profile unchanged (#109).
+
 - First setup accepts a [single-owner trade certificate](docs/requirements/registry-lookup.md) for private local lookup or upload with review. Live owner lookup remains unverified (#109).
 
 - Shared bilingual setup sections, field guidance and an optional review of prior invoices, open items and bank statements (#127, #128, #129). Existing trades can manage payment accounts in Settings. No migration or automatic posting.

@@ -1,0 +1,38 @@
+:host { display:block; max-width:65rem; margin:0 auto; padding:clamp(.65rem,2vw,2rem); overflow-wrap:anywhere; }
+.top,.samples { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.top { justify-content:space-between; color:var(--accent); font-weight:650; }
+.top button { margin-left:.25rem; padding:.25rem .55rem; }
+h1 { margin:1.5rem 0 .4rem; font-size:clamp(1.6rem,4vw,2.1rem); }
+.intro,small,.placeholder {color:var(--muted);}
+.intro {margin:0 0 1.5rem;}
+.layout,.pair {display:grid; grid-template-columns:minmax(0,4fr) minmax(0,5fr); gap:1rem;}
+section,details {padding:clamp(1rem,2.5vw,1.6rem); background:white; border:1px solid var(--line); border-radius:1rem;}
+details {margin-top:1rem;}
+summary {cursor:pointer; font-weight:600;}
+code {display:block; margin-top:.4rem;}
+h2 {font-size:1.18rem; margin:0 0 1.25rem;}
+h3 {font-size:1rem; margin:1.2rem 0 .55rem;}
+label {display:block; font-size:.94rem; font-weight:600; margin-bottom:.55rem;}
+input {width:100%; min-width:0; margin-top:.25rem; padding:.6rem; font-weight:400;}
+button {background:white; color:var(--navy); font-size:.9rem; border:1px solid #aebed0; border-radius:.6rem; padding:.5rem .7rem;}
+button:hover,button[aria-pressed=true] {border-color:var(--accent); color:var(--accent); background:var(--accent-bg);}
+.samples {margin:1rem 0;}
+.match {display:grid; width:100%; gap:.3rem; text-align:left; margin:.6rem 0; padding:.9rem;}
+.match[aria-pressed=true] {box-shadow:inset 3px 0 var(--accent);}
+.match span {font-size:.84rem;}
+.reset {border:none; text-decoration:underline; padding-left:0; margin-top:.5rem;}
+.apply,.apply:hover,.top button[aria-pressed=true] {background:var(--accent); color:white; border-color:var(--accent);}
+.apply {padding:.72rem 1rem; font-size:.98rem; font-weight:600;}
+.apply:hover {background:#004d44;}
+dl {display:grid; grid-template-columns:auto 1fr; gap:.45rem 1rem;}
+dt {color:var(--muted);}
+dd {margin:0; font-weight:600;}
+ul {list-style:none;padding:0;}
+li {border-top:1px solid var(--line);padding:.6rem 0;}
+li b {margin-right:.45rem; font-variant-numeric:tabular-nums;}
+.badge,.note {background:var(--accent-bg);color:var(--accent);border-radius:.5rem;}
+.badge {padding:.2rem .4rem; font-size:.81rem; font-weight:600;}
+.note,.warning {padding:.75rem;}
+.warning {background:#fff4df;color:#753e00;border-radius:.5rem;}
+.placeholder {padding:2rem 1rem;text-align:center;border:1px dashed #bccdd9;border-radius:.7rem;}
+@media (max-width:48rem) { .layout {grid-template-columns: minmax(0,1fr);} }

@@ -27,6 +27,7 @@ const routes: Routes = [
   { path: 'imports/:id/transfer', loadComponent: () => import('./app/transfer').then(m => m.TransferPage) },
   { path: 'imports', loadComponent: () => import('./app/imports').then(m => m.ImportsPage) },
   { path: 'setup-import', loadComponent: () => import('./app/setup-import').then(m => m.SetupImportPage) },
+  { path: 'registry-preview', loadComponent: () => import('./app/register-prototype/preview').then(m => m.RegisterPreview) },
   { path: 'settings', loadComponent: () => import('./app/settings').then(m => m.SettingsPage) },
   {
     path: 'company', loadComponent: () => import('./app/company-shell').then(m => m.CompanyShell), children: [

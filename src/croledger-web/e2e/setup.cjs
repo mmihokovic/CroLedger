@@ -142,6 +142,7 @@ async function run() {
     const registry = page.locator('app-registry-lookup');
     await registry.locator('summary').click();
     await expect(registry.locator('select')).toHaveCount(0);
+    await expect(registry.locator('a[href="/registry-preview"]')).toHaveAttribute('target','_blank');
     await registry.locator('textarea').fill('Synthetic fixture');
     await registry.getByText('Dohvati podatke').click();
     await expect(registry.getByText(/Obrtnica · MBO 12345678/)).toBeVisible();

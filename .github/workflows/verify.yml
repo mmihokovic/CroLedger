@@ -63,11 +63,13 @@ jobs:
           npm ci
           npm run lint
           npm run build
+          npm run build:registry-preview
       - name: Browser regression on a disposable demo
         run: |
           cd src/croledger-web
           npx --no-install playwright install --with-deps chromium
           node e2e/setup.cjs
+          node e2e/registry-prototype.cjs
           cd ../..
           export CroLedger__Mode=Demo CroLedger__StatePath="$RUNNER_TEMP/demo"
           export ASPNETCORE_URLS=http://127.0.0.1:18258

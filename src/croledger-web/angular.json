@@ -38,6 +38,11 @@
                 }
               ]
             },
+            "registry-preview": {
+              "outputPath": "dist/registry-preview",
+              "browser": "src/registry-preview.ts",
+              "tsConfig": "tsconfig.preview.json"
+            },
             "development": {
               "optimization": false,
               "sourceMap": true

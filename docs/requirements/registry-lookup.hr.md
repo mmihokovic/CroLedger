@@ -4,6 +4,8 @@
 
 ## UAT-005 · Prvo postavljanje obrta (#109)
 
+**Isprobajte simulaciju.** Pri prvom postavljanju otvorite **Dohvat po OIB-u** i odaberite poveznicu za simulaciju. Odaberite **Dva obrta**, usporedite rezultate i odaberite obrt sa stanjem **U radu**. Kliknite **Primijeni na probni obrazac** pa dopišite poštanski broj. Odjavljeni obrt možete samo pregledati. Pod **Simulirani pozivi** možete pratiti korake do detalja. Promjena OIB-a briše probni unos. Dostupno je šest izmišljenih primjera. Simulacija ne kontaktira registar i ne sprema podatke u profil.
+
 U polje **OIB vlasnika obrta** unesite 11 znamenki. Nakon provjere kontrolne znamenke CroLedger automatski traži vlasnika u lokalnim dokumentima. Jedan pogodak popunjava prazna polja naziva i adrese. Za više obrta odaberite MBO. Provjerite prikazano stanje, djelatnost i datum početka ako ih izvadak sadrži. Ti podaci služe za pregled. Spremanje profila i potvrda poreznih i bankovnih podataka ostaju zasebni.
 
 **Postavljanje iz obrtnice.** Pri prvom postavljanju otvorite **Dohvat po OIB-u**, učitajte PDF s tekstom ili zalijepite tekst pa odaberite **Dohvati podatke**. Provjerite prikaz i odaberite **Primijeni na obrazac**. Podržana je obrtnica jednog vlasnika s posebno označenim OIB-om vlasnika, MBO-om, tvrtkom i datumom početka rada. Provjerite ulicu i mjesto prepoznate iz tvrtke pa dopišite poštanski broj. Ako su djelatnosti navedene između naslova NKD 2025. i 2007., za pregled se prikazuju one iz 2025. Za provjeru trenutačnog statusa upotrijebite aktualni izvadak. Porezni profil i račun za uplatu potvrđuju se zasebno.
