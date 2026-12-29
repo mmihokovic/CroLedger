@@ -15,7 +15,7 @@ internal static class BusinessEndpoints
             BusinessDirectory directory, CancellationToken ct) =>
         {
             if (await directory.GetTaxpayer(ct) is not null) return Results.Conflict();
-            return Results.Ok(new { entries = await registry.Owner(input.Oib, ct) });
+            return Results.Ok(new { entries = await registry.Owner(input, ct) });
         }).RequireAuthorization(SessionEndpoints.AdministratorPolicy).RequireRateLimiting("registry");
         api.MapPost("/registry/preview", async (RegistryRequest input, RegistryLookup registry,
             BusinessDirectory directory, CancellationToken ct) =>

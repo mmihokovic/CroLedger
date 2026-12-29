@@ -39,6 +39,11 @@ async function run() {
         ],pending:1,unlinked:2,disputed:1,check:{issues:[]}} });
       }
       if(path==='/api/imports/history')return route.fulfill({json:[{id:'sample',savedAt:'2026-03-16',added:2,duplicates:1}]});
+      if (path === '/api/registry/owner' && request.postDataJSON().text) {
+        assert.deepEqual(request.postDataJSON(), {oib:'00000000010',text:'Synthetic fixture'});
+        return route.fulfill({ json:{entries:[{name:'Test obrt',number:'12345678',street:'Test 1',
+          postal:'10000',place:'Zagreb',status:'',activity:'62.10',started:'01.01.2026.',certificate:true}]} });
+      }
       if (path === '/api/registry/owner') {
         assert.equal(request.method(),'POST');
         assert.equal(url.search,'');
@@ -113,13 +118,13 @@ async function run() {
     await owner.fill('00000000010');
     await expect.poll(() => searches).toBe(1);
     await owner.fill('11000000004');
-    await expect(page.getByText(/U lokalnim izvacima/)).toBeVisible();
+    await expect(page.getByText(/U lokalnim dokumentima/)).toBeVisible();
     await pending.fulfill({json:{entries:[one]}});
     await page.waitForTimeout(150);
     await expect(field('name')).toHaveValue('');
     const retry = page.getByText('Pokušaj ponovno',{exact:true});
     await retry.click();
-    await expect(page.getByText(/Lokalni izvaci nisu/)).toBeVisible();
+    await expect(page.getByText(/Lokalni dokumenti nisu/)).toBeVisible();
     await retry.click();
     await expect(field('name')).toHaveValue('Auto');
     await expect(field('address')).toHaveValue('Street, 10000 Zagreb');
@@ -139,7 +144,7 @@ async function run() {
     await expect(registry.locator('select')).toHaveCount(0);
     await registry.locator('textarea').fill('Synthetic fixture');
     await registry.getByText('Dohvati podatke').click();
-    await expect(registry.getByText(/MBO 12345678/)).toBeVisible();
+    await expect(registry.getByText(/Obrtnica · MBO 12345678/)).toBeVisible();
     await expect(field('name')).toHaveValue('Test');
     await registry.getByText('Primijeni na obrazac').click();
     await expect(field('name')).toHaveValue('Test obrt');

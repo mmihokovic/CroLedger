@@ -7,7 +7,7 @@ using CroLedger.Infrastructure;
 
 namespace CroLedger.Api;
 
-public sealed record OwnerRequest(string? Oib);
+public sealed record OwnerRequest(string? Oib, byte[][]? Files = null, string? Text = null);
 public sealed record RegistryRequest(string Oib, string Register, Guid? Excluding = null,
     byte[][]? Files = null, string? Text = null);
 public sealed record RegistryPreview(RegistryEntry[] Entries, bool Duplicate);
@@ -15,10 +15,14 @@ public sealed record RegistryPreview(RegistryEntry[] Entries, bool Duplicate);
 public sealed class RegistryLookup(HttpClient client, IConfiguration config, InstallationMode mode)
 {
     // A private, bounded snapshot only. Never send an owner's OIB to the company register.
-    public async Task<RegistryEntry[]> Owner(string? oib, CancellationToken ct)
+    public async Task<RegistryEntry[]> Owner(OwnerRequest request, CancellationToken ct)
     {
+        var oib = request.Oib;
         if (oib is null || !Validation.ValidOib(oib) || oib == "00000000000") throw new RuleViolation("oib");
         if (mode.IsDemo) throw new RuleViolation("ownerUnavailable", 503);
+        if (request.Files is not null || request.Text is not null)
+            return Documents(request.Files, request.Text, ct).Select(t => RegistryExtract.OwnerDocument(t, oib))
+                .OfType<RegistryEntry>().Distinct().OrderBy(e => e.Number).ToArray();
         var state = config["CroLedger:StatePath"] ?? ".local/state";
         var folder = new DirectoryInfo(Path.Combine(state, "trade-register"));
         try
@@ -35,7 +39,7 @@ public sealed class RegistryLookup(HttpClient client, IConfiguration config, Ins
                 var bytes = await File.ReadAllBytesAsync(file.FullName, ct);
                 var text = file.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase)
                     ? RegistryExtract.Text(bytes, ct) : new UTF8Encoding(false, true).GetString(bytes);
-                if (RegistryExtract.Trade(text, oib) is { } entry) entries.Add(entry);
+                if (RegistryExtract.OwnerDocument(text, oib) is { } entry) entries.Add(entry);
             }
             return entries.Distinct().OrderBy(e => e.Number).ToArray();
         }
@@ -45,16 +49,22 @@ public sealed class RegistryLookup(HttpClient client, IConfiguration config, Ins
         }
     }
 
+    private static string[] Documents(byte[][]? input, string? text, CancellationToken ct)
+    {
+        var files = input ?? [];
+        if (files.Length > 6 || files.Any(f => f == null) || files.Sum(f => f.Length) > 1_000_000 ||
+            files.Length > 0 && text != null) throw new RuleViolation("registerExtractInvalid");
+        string[] texts = text != null ? [text] : files.Select(f => RegistryExtract.Text(f, ct)).ToArray();
+        if (texts.Length == 0) throw new RuleViolation("registerExtractInvalid");
+        return texts;
+    }
+
     public async Task<RegistryEntry[]> Find(RegistryRequest request, CancellationToken ct)
     {
         if (!Validation.ValidOib(request.Oib) || request.Oib == "00000000000") throw new RuleViolation("oib");
         if (request.Register == "trade")
         {
-            var files = request.Files ?? [];
-            if (files.Length > 6 || files.Any(f => f == null) || files.Sum(f => f.Length) > 1_000_000 ||
-                files.Length > 0 && request.Text != null) throw new RuleViolation("registerExtractInvalid");
-            string[] texts = request.Text != null ? [request.Text] : files.Select(f => RegistryExtract.Text(f, ct)).ToArray();
-            if (texts.Length == 0) throw new RuleViolation("registerExtractInvalid");
+            var texts = Documents(request.Files, request.Text, ct);
             return texts.Select(t => RegistryExtract.Trade(t, request.Oib)).OfType<RegistryEntry>()
                 .DistinctBy(r => r.Number).ToArray();
         }
