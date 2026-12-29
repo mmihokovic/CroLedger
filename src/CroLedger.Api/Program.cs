@@ -27,17 +27,15 @@ if (args is ["--healthcheck"])
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
-var mode = (builder.Configuration["CroLedger:Mode"] ?? builder.Configuration["CroCrap:Mode"] ?? "Demo") switch
+var mode = builder.Configuration["CroLedger:Mode"] switch
 {
     "Demo" => new InstallationMode(true),
     "CompanyDemo" => new InstallationMode(true, TaxpayerForm.Jdoo),
     "Local" => new InstallationMode(false),
     _ => throw new InvalidOperationException("Set CroLedger:Mode to Demo, CompanyDemo or Local.")
 };
-var statePath = Path.GetFullPath(builder.Configuration["CroLedger:StatePath"] ??
-    builder.Configuration["CroCrap:StatePath"] ?? ".local/state");
+var statePath = Path.GetFullPath(builder.Configuration["CroLedger:StatePath"] ?? ".local/state");
 var connection = builder.Configuration.GetConnectionString("CroLedger")
-    ?? builder.Configuration.GetConnectionString("CroCrap")
     ?? throw new InvalidOperationException("ConnectionStrings:CroLedger is required.");
 var mcp = ReadOnlyMcp.Load(builder.Configuration, mode);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 2 * 1024 * 1024);

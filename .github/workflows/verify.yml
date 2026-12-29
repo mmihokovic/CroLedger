@@ -41,6 +41,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Test configuration upgrades
+        run: node --test tools/migrate-env.test.cjs
       - name: Test financial review policy
         run: node --test .github/review/policy.test.cjs
       - name: Restore and build

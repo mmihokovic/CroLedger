@@ -431,7 +431,7 @@ const errorMessages: Record<string, Message> = {
 export class Locale {
   private readonly document = inject(DOCUMENT);
   readonly language = signal<Language>(
-    (localStorage.getItem('croledger-language') ?? localStorage.getItem('crocrap-language')) === 'en' ? 'en' : 'hr',
+    localStorage.getItem('croledger-language') === 'en' ? 'en' : 'hr',
   );
 
   constructor() {

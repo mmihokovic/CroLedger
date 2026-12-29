@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**UAT-008.** [Nadogradite instalaciju](../README.hr.md#sigurnosne-kopije-i-nadogradnje) uz istu bazu i mapu stanja. Provjerite prijavu, postojeće zapise i odabir jezika.
+
 **UAT-018–020.** Ručni unos, pregled JSON-a i Postavke dijele iste cjeline. Provjerite obrt sa samo GBP računom, pogreške, više stavki, uski zaslon i tipkovnicu. Zasebno pregledajte objašnjenja i ranije poslovanje. Promjena cjeline čuva unos bez knjiženja i pomicanja brojača.
 
 [English](feature-book.md) · **Hrvatski**

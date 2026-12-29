@@ -209,6 +209,7 @@ async function run() {
     await expect(field('pastStatements')).toBeChecked();
     await page.locator('.language-switch [lang=en]').click();
     await expect(panel).toContainText('Missing statement coverage');
+    assert.equal(await page.evaluate(() => localStorage.getItem('croledger-language')), 'en');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator('.language-switch [lang=hr]').click();
     await page.goto(dashboard);
@@ -221,6 +222,8 @@ async function run() {
     await expect(row).toContainText('30,00');
     complete=true;
     await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hr');
+    assert.equal(await page.evaluate(() => localStorage.getItem('croledger-language')), 'hr');
     await check.click();
     await expect(page.getByText(/Datumi pokriveni/)).toBeVisible();
     await expect(row).toContainText('0,00');

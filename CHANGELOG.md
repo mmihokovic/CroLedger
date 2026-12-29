@@ -75,6 +75,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Changed
 
+- [Migrate earlier environment keys](README.md#backups-and-upgrades) before upgrading. Direct API startup requires an explicit mode. Compose still defaults to Demo. Select the language again if needed (#112).
+
 - **UAT-001.** First-run setup explains the one-time code and shows how many characters are missing from the administrator password. Authentication rules are unchanged.
 - **PO-SD 2026.** New individual reports without relief show the 2027 monthly advance for bands VI and VII (EUR 150 and 270). Annual liability, settlement and archived XMLs are unchanged. Recalculate unfiled drafts and check the amount with an accountant before export. No migration.
 

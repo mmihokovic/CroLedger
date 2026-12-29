@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#112** The API, EF tools, Compose and language selection use CroLedger keys. [Upgrade instructions](../README.md#backups-and-upgrades) cover the offline environment converter, data checks and rollback. No database migration or document rewrite.
+
 **#127–129** Shared setup sections, bilingual field guidance and prior activity. On fresh local HTTPS installations with disposable PostgreSQL, the browser checks in `e2e/onboarding.cjs` exercise manual GBP-only setup with two periods, a contact edit retaining the bank details and a 23-1-1 → 24-1-1 preview (`TEST_MANUAL=1`), and the default JSON path with correction, cancellation, repeatable activities, statement-only review, bank edits and customer overrides. Use a separate empty database per run. Mocked `e2e/setup.cjs` covers keyboard navigation, 390 px layout, English and Croatian guidance, deferred history, independent choices, a one-day coverage gap and explicit counter confirmation. The history planner reuses existing CLIF, statement, receipts and close workflows. No database or form changes. Live data and user acceptance remain separate.
 
 **#125** Guided setup supports earlier tax periods, repeatable activity and unit fields, account preferences and a specific due date. The user controls all communication with ChatGPT. No automatic uploads or live bank verification.
