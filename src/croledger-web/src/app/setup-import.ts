@@ -1,10 +1,11 @@
+import { Section, SetupSections, Step, sectionName } from './setup-sections';
 import { Entries } from './entries';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, input, output, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Api, RequestState } from './api';
-import { Locale } from './locale';
+import { Locale, Message } from './locale';
 
 interface Field { title:string; 'x-hr':string; enum?:(string|null)[]; format?:string }
 interface Group { 'x-requiredForSave':string[]; properties: Record<string,Field> }
@@ -19,10 +20,13 @@ interface Result {
 }
 
 @Component({
-  imports:[Entries,FormsModule,MatButtonModule,RouterLink],
+  selector:"app-setup-import",
+  imports:[SetupSections,Entries,FormsModule,MatButtonModule,RouterLink],
   templateUrl:'./setup-import.html',
   styles:[`
     :host {display:block}
+    [hidden]{display:none!important}
+    .row {display:block;width:100%;margin:.5rem 0;text-align:left;border:1px solid var(--line);border-radius:.5rem;background:#f4f8fc;padding:.8rem;cursor:pointer;overflow-wrap:anywhere}
     .actions {display:flex;flex-wrap:wrap;gap:.8rem;margin:1.25rem 0}
     textarea {width:100%; min-height:10rem; margin:.6rem 0 1.2rem}
     pre,small {white-space:pre-wrap;overflow-wrap:anywhere}
@@ -39,7 +43,42 @@ interface Result {
     @media(max-width:550px){fieldset {padding:.8rem}.actions {gap:.75rem}}
   `]
 })
-export class SetupImportPage {
+export class SetupImportPage implements OnInit {
+  readonly embedded=input(false);
+  readonly applied=output<void>();
+  readonly selected=signal<Section>('business');
+  readonly collapsed=signal(false);
+  readonly active=signal('');
+  readonly sectionName=sectionName;
+
+  open(section:Section,path='') {
+    this.selected.set(section);
+    this.collapsed.set(false);
+    this.active.set(path);
+  }
+
+  summary(row:Values){
+    return [row['bankName']||row['bic'],row['currency'],'•••• '+(row['accountNumber']||row['iban']||'').slice(-4),
+      this.choice(row['route']),row['active']==='no'?(this.hr()?'Neaktivan':'Inactive'):
+        row['primary']==='yes'?(this.hr()?'Zadani':'Default'):''].filter(Boolean).join(' · ');
+  }
+  steps():Step[] {
+    const data=this.result()!.data;
+    const counts=(key:Section)=>this.groups().filter(g=>g.section===key)
+      .reduce((n,g)=>n+g.fields.filter(f=>this.missing(f.path)||
+        (this.required(g.values,f.key,f.required)&&!g.values[f.key]?.trim())).length,0);
+    const step=(key:Section,summary:string)=>({key,summary,missing:counts(key)});
+    return [
+      ...(data.tax?[step('business',data.business['name']||'—'),
+        step('tax',this.choice(data.tax['regime'])+' · '+(1+(data.history?.length??0))),
+        step('billing',this.numberExample(data.business)+' · '+(data.business['currency']||'—'))]:[]),
+      step('banks',data.accounts.length+' · '+[...new Set(data.accounts.map(a=>a['currency']))].join(', '))
+    ];
+  }
+  expanded(path:string,section:Section){
+    const peers=this.groups().filter(g=>g.section===section&&g.path!=='business');
+    return peers.length<2 || path===(peers.some(g=>g.path===this.active())?this.active():peers[0].path);
+  }
   private readonly api = inject(Api);
   readonly locale = inject(Locale);
   readonly hr = computed(()=>this.locale.language()==='hr');
@@ -99,9 +138,12 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     if (!props || !data) return [];
     const hidden=['status','issued','opened','registration','bankAddress','beneficiaryAddress','evidence','ownerOib'];
     const billing=['series','firstNumber','currency','language','terms'];
-    const group=(path:string,title:string,values:Values,def:Group,filter=(k:string)=>!!k)=>({path,title,values,
+    const group=(path:string,title:string,values:Values,def:Group,filter=(k:string)=>!!k)=>{
+      const section:Section=path.startsWith('accounts')?'banks':path!=='business'?'tax':
+        title===this.locale.t('invoiceDefaults')?'billing':data.scope==='banks'?'banks':'business';
+      return {path,title,values,section,
       fields:Object.entries(def.properties).filter(([key])=>filter(key))
-        .map(([key,field])=>({key,field,path:path+'.'+key,advanced:hidden.includes(key),required:def['x-requiredForSave'].includes(key)}))});
+        .map(([key,field])=>({key,field,path:path+'.'+key,advanced:hidden.includes(key),required:def['x-requiredForSave'].includes(key)}))};};
     const taxTitle=this.locale.t('tradeTitle');
     return [group('business',this.hr()?'Podaci obrta':'Business details',data.business,props.business,
       k=>data.scope==='banks'?k==='oib':!billing.includes(k)),
@@ -113,19 +155,33 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
   numberExample(row:Values) {
     return [this.api.session()?.today.slice(0,4),row['series']?.toUpperCase(),row['firstNumber']?.padStart(6,'0')].join('-');
   }
+  title(key:string, field:Field){
+    const labels:Record<string,Message>={
+      name:'name', address:'address', email:'email', oib:'ownerOib', series:'series',
+      firstNumber:'firstNumber', terms:'paymentTerms', currency:'currency', language:'invoiceLanguage',
+      from:'tradeFrom', to:'tradeTo', insurance:'tradeInsuranceLabel', regime:'tradeRegime',
+      state:'tradeState', joint:'tradeJoint', activities:'tradeActivities', units:'tradeUnits',
+      residence:'tradeResidence', vat:'vatStatus', vatId:'supplierVatIdentifier', relief:'posdReliefOption'
+    };
+    return labels[key]?this.locale.t(labels[key]):this.hr()?field['x-hr']:field.title;
+  }
   label(path:string) {
     for (const group of this.groups()) {
       const field=group.fields.find(f=>f.path===path);
-      if (field) return group.title+' · '+(this.hr()?field.field['x-hr']:field.field.title);
+      if (field) return group.title+' · '+this.title(field.key,field.field);
     }
     return this.groups().find(g=>g.path===path)?.title ?? this.locale.t('payTo');
   }
   jump(path:string) {
+    const group=this.groups().find(g=>g.fields.some(f=>f.path===path)) ??
+      this.groups().find(g=>g.path===path);
+    this.open(group?.section??'banks',group?.path);
     this.details.set(true);
     setTimeout(()=>{
-      const el=document.getElementById('setup-'+path) ?? document.querySelector<HTMLElement>('[id^="setup-'+path.split('.')[0]+'"]');
+      const el=document.getElementById('setup-'+path) ??
+        document.getElementById('setup-'+group?.fields[0]?.path);
       el?.scrollIntoView({block:'center'});
-      el?.querySelector<HTMLElement>('input,select,button')?.focus();
+      (el instanceof HTMLButtonElement ? el : el?.querySelector<HTMLElement>('input,select,button'))?.focus();
     });
   }
   visible(row:Values,key:string) {
@@ -157,11 +213,13 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     this.edit();
   }
   manage() {
-    return this.state.run(async()=>{
+    return this.state.run(()=>this.loadBanks());
+  }
+  private async loadBanks() {
+      this.open('banks');
       this.raw=JSON.stringify(await this.api.get(this.base+'/current-banks'));
       this.result.set(await this.api.post<Result>(this.base+'/preview',{json:this.raw}));
       this.dirty.set(false); this.confirmed=false;
-    });
   }
   missing(path:string) {
     return !!this.result()?.errors.some(e=>e.path===path);
@@ -181,10 +239,11 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     this.result.set({...view,errors:[]});
     this.edit();
   }
-  constructor() {
+  ngOnInit() {
     void this.state.run(async()=>{
       this.banks.set(!!(await this.api.get('/taxpayer')));
       this.schema.set(await this.api.get<SetupSchema>(this.base+'/schema'));
+      if(this.embedded()) await this.loadBanks();
     });
   }
   async copy(area:HTMLTextAreaElement) {
@@ -211,6 +270,7 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     if (!view) return;
     view.data.accounts.push({ownerOib:view.data.business['oib'],active:'yes',beneficiary:view.data.business['name']??null});
     this.added.add(view.data.accounts.at(-1)!);
+    this.open('banks','accounts['+(view.data.accounts.length-1)+']');
     this.result.set({...view});
     this.edit();
   }
@@ -224,6 +284,7 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
       if (view) view.data.accounts.forEach((row,i)=>{
         if (this.added.has(row) && next.data.accounts[i]) this.added.add(next.data.accounts[i]);
       });
+      if (!view) this.open(next.data.scope==='banks'?'banks':'business');
       this.result.set(next);
       this.dirty.set(false);
     });
@@ -236,6 +297,7 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
       this.result.set(next);
       this.raw='';
       this.confirmed=false;
+      this.applied.emit();
       await this.api.refreshSession();
     });
   }

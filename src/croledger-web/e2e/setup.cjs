@@ -60,6 +60,7 @@ async function run() {
           postal:'10000', place:'Zagreb', status:'U radu', activity:'62.10', started:'01.01.2026.' }] } });
       }
       if (request.method() !== 'GET') writes.push(path);
+      if (path === '/api/payment-accounts') return route.fulfill({json:[]});
       if (path === '/api/session') return route.fulfill({json: session});
       if (path === '/api/company/books') return route.fulfill({json:{openedOn:'2026-01-01',accounts:[]}});
       if (path === '/api/company/items') return route.fulfill({json:[]});
@@ -92,9 +93,13 @@ async function run() {
     };
     await page.goto(dashboard);
     await guide.getByText(/1\/2/).click();
-    await expect(page.getByText('2026-INV-000001')).toBeVisible();
+    const step = key => page.locator('app-setup-sections').first().locator('[data-step='+key+']');
+    await step('billing').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('2026-INV-000001',{exact:true})).toBeVisible();
     await field('firstNumber').fill('24');
-    await expect(page.getByText('2026-INV-000024')).toBeVisible();
+    await expect(page.getByText('2026-INV-000024',{exact:true})).toBeVisible();
+    await step('business').click();
     const owner = page.getByLabel('OIB vlasnika obrta');
     await owner.fill('00000000011');
     await expect(page.getByText(/zadnju kontrolnu/)).toBeVisible();
@@ -137,7 +142,13 @@ async function run() {
     await expect(field('vat')).toHaveValue('unknown');
     assert.equal(taxpayer,null);
     await field('vat').selectOption('outsideRegister');
-    await page.locator('form button[type=submit]').first().click();
+    await step('billing').click();
+    await expect(field('firstNumber')).toHaveValue('24');
+    await step('business').click();
+    await expect(field('name')).toHaveValue('Test obrt');
+    await page.locator('form button[type=submit]:visible').first().click();
+    await expect(step('tax')).toHaveAttribute('aria-current','step');
+    await step('billing').click();
     await field('previous').fill('23-1-1');
     await expect(page.getByText('23-1-1 → 24-1-1')).toBeVisible();
     const apply = page.getByRole('button', {name: 'Nastavi bez uvoza'});
@@ -146,12 +157,14 @@ async function run() {
     await apply.click();
     await expect(field('previous')).toHaveCount(0);
     await page.reload();
+    await step("billing").click();
     await expect(page.getByText('23-1-1 → 24-1-1')).toBeVisible();
     await page.goto(dashboard);
     await guide.getByText(/2\/2/).click();
 
     await expect(page.locator('h2').first()).toContainText('Porezni profil');
     await field('insurance').selectOption('mainActivity');
+    await page.locator('details:has([name=evidence]) summary').click();
     await fill({activities: 'Software', units: 'Test', residence: 'Test', evidence: 'Synthetic'});
     const save = page.locator('form button[type=submit]');
     await expect(save).toBeDisabled();

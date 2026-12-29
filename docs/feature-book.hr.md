@@ -1,5 +1,7 @@
 # Knjiga značajki CroLedgera
 
+**UAT-018–020.** Ručni unos, pregled JSON-a i Postavke dijele iste cjeline. Provjerite obrt sa samo GBP računom, pogreške, više stavki, uski zaslon i tipkovnicu. Zasebno pregledajte objašnjenja i ranije poslovanje. Promjena cjeline čuva unos bez knjiženja i pomicanja brojača.
+
 [English](feature-book.md) · **Hrvatski**
 
 **UAT-011 – UAT-017** U početnom postavljanju kopiraj upute s praznim predloškom u ChatGPT. Odgovori na pitanja, provjeri sažetak i zalijepi završni JSON. U pregledu klikni označeno polje za dopunu. Dodatni izvori dostupni su na zahtjev. Za djelatnosti i poslovne jedinice dodaj zasebne retke. Za otvoreno porezno razdoblje odaberi **Još traje**. Kod promjene prvo upiši završni datum starog razdoblja.

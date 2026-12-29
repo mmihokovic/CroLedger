@@ -14,11 +14,16 @@
     <fieldset [disabled]="state.busy()">
       <div (input)="change()" (change)="change()">
         @for (p of periods; track p; let i = $index) {
-          <section class="panel" [ngModelGroup]="'period' + i">
+          @if(periods.length>1){
+            <button type="button" mat-button [attr.aria-expanded]="i===selected" (click)="selected=i">
+              {{p.from}} – {{p.to==='9999-12-31'?locale.t('ongoing'):p.to}} · {{locale.t(regimes[p.regime])}}
+            </button>
+          }
+          <section class="panel" [hidden]="i!==selected" [ngModelGroup]="'period' + i">
             <div class="page-head">
               <h2>{{ i + 1 }} · {{ locale.t(regimes[p.regime]) }}</h2>
               @if (periods.length > 1) {
-                <button mat-stroked-button type="button" (click)="periods.splice(i, 1); change()">{{ locale.t('tradeRemove') }}</button>
+                <button mat-stroked-button type="button" (click)="periods.splice(i, 1); selected=0; change()">{{ locale.t('tradeRemove') }}</button>
               }
             </div>
             <div class="form-grid">
@@ -73,7 +78,7 @@
               <div>{{ locale.t('tradeActivities') }} *<app-entries [name]="'activities'"  [title]="locale.t('tradeActivities')" [value]="p.activities" (changed)="p.activities=$event;change()" /></div>
               <div>{{ locale.t('tradeUnits') }} *<app-entries [name]="'units'"  [title]="locale.t('tradeUnits')" [value]="p.units" (changed)="p.units=$event;change()" /></div>
               <label>{{ locale.t('tradeResidence') }}<input name="residence" required maxlength="500" [(ngModel)]="p.residence"></label>
-              <label>{{ locale.t('sourceLabel') }}<input name="evidence" maxlength="500" [(ngModel)]="p.evidence"></label>
+              <details><summary>{{locale.t('sourceLabel')}}</summary><label>{{ locale.t('sourceLabel') }}<input name="evidence" maxlength="500" [(ngModel)]="p.evidence"></label></details>
             </div>
             <label class="check"><input type="checkbox" name="joint" [(ngModel)]="p.joint">{{ locale.t('tradeJoint') }}</label>
           </section>

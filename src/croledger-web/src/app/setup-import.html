@@ -1,18 +1,24 @@
+@if (!embedded()) {
 <div class="page-head">
   <h1>{{ hr() ? 'Postavi uz AI (JSON)' : 'Set up with AI (JSON)' }}</h1>
   <a routerLink="/settings">{{ locale.t('settings') }}</a>
 </div>
+}
 <section class="panel">
   @if (state.error(); as error) { <p class="error" role="alert">{{ locale.error(error) }}</p> }
   @if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
   @if (result(); as view) {
     @if (view.applied) {
       <p class="success" role="status">{{ locale.t('saved') }}</p>
+      @if (embedded()) {
+        <button type="button" mat-button (click)="manage()">{{ locale.t('bankManage') }}</button>
+      } @else {
       <a routerLink="/dashboard">{{ locale.t('dashboard') }}</a> ·
       <a routerLink="/settings">{{ locale.t('settings') }}</a> ·
       <a routerLink="/taxes/profile">{{ locale.t('tradeTitle') }}</a>
+      }
     } @else {
-      <h2>{{ hr() ? 'Pregled prije spremanja' : 'Review before saving' }}</h2>
+      <h2>{{ embedded()?locale.t('bankManage'):hr() ? 'Pregled prije spremanja' : 'Review before saving' }}</h2>
       @if (view.current) {
         <p class="notice">{{ hr() ? 'Potvrda zamjenjuje upute za navedene valute. Izostavljene valute ostaju iste.' : 'Confirmation replaces instructions for the currencies in the file. Other currencies are retained.' }}</p>
         <details><summary>{{ hr() ? 'Postojeće postavke i izvori' : 'Current settings and sources' }}</summary>
@@ -34,9 +40,17 @@
       <p class="hint">{{ locale.t('requiredStar') }}</p>
       <label class="check"><input type="checkbox" [ngModel]="details()" (ngModelChange)="details.set($event)">
         {{ hr()?'Prikaži dodatne podatke i izvore':'Show additional details and sources' }}</label>
+      <app-setup-sections [steps]="banks()?[]:steps()" [(selected)]="selected" [(collapsed)]="collapsed">
       @for (group of groups(); track $index) {
-        <fieldset [id]="'setup-'+group.path+'-'+$index" [disabled]="state.busy()">
-          <legend>{{ group.title }}</legend>
+        @if (group.section===selected() && ((group.path.startsWith('accounts') && view.data.accounts.length>1) || group.path.startsWith('history') || (group.path==='tax' && view.data.history?.length))) {
+          <button type="button" class="row" [attr.aria-expanded]="expanded(group.path,group.section)" (click)="active.set(group.path)">
+            {{ group.path.startsWith('accounts')?summary(group.values):group.title+' · '+group.values['from']+' – '+(group.values['to']||locale.t('ongoing')) }}
+            · {{hr()?'Uredi':'Edit'}}
+          </button>
+        }
+
+        <fieldset [hidden]="selected()!==group.section || !expanded(group.path,group.section)" [id]="'setup-'+group.path+'-'+$index" [disabled]="state.busy()">
+          <legend>{{ group.path==='business' && banks()?locale.t('ownerOib'):sectionName(group.section,hr()) }}</legend>
           @if (group.path.startsWith('accounts')) {
             <strong>{{ group.values['bankName'] || group.values['bic'] }} · {{ group.values['currency'] }} · •••• {{ (group.values['accountNumber'] || group.values['iban'] || '').slice(-4) }}</strong>
             <p class="hint">{{ hr()?'Odaberi jedan zadani račun po valuti. Drugi možeš odabrati za pojedinog kupca ili račun.':'Choose one default per currency. Override it per customer or invoice.' }}</p>
@@ -47,8 +61,8 @@
           <div class="form-grid">
             @for (f of group.fields; track f.key) {
               @let must=required(group.values,f.key,f.required);
-              @let title=hr()?f.field['x-hr']:f.field.title;
-              @if ((!f.advanced || details() || missing(f.path)) && visible(group.values,f.key) && (f.key!=='to' || group.values['ongoing']!=='yes' || group.values['to'])) {
+              @let title=this.title(f.key,f.field);
+              @if ((!f.advanced || details() || missing(f.path)) && visible(group.values,f.key) && (f.key!=='to' || group.values['ongoing']!=='yes' || group.values['to'] || missing(f.path))) {
                 <div class="field" [id]="'setup-'+f.path">
                   @if (f.key==='activities'||f.key==='units') {
                     <strong>{{ title }} *</strong>
@@ -82,11 +96,16 @@
           }
         </fieldset>
       }
+      <button [hidden]="selected()!=='banks'" id="setup-accounts"  mat-stroked-button type="button" [disabled]="state.busy()" (click)="addBank()">{{ hr()?'Dodaj račun':'Add account' }}</button>
+      </app-setup-sections>
       <div class="actions">
-        <button id="setup-accounts" mat-stroked-button type="button" [disabled]="state.busy()" (click)="addBank()">{{ hr()?'Dodaj račun':'Add account' }}</button>
         <button mat-stroked-button type="button" [disabled]="state.busy()" (click)="preview()">{{ hr()?'Provjeri izmjene':'Check changes' }}</button>
+        @if (!embedded()) {
         <button mat-button type="button" [disabled]="state.busy()" (click)="backToJson()">{{ hr()?'Uredi JSON':'Edit JSON' }}</button>
         <button mat-button type="button" [disabled]="state.busy()" (click)="clear()">{{ locale.t('cancel') }}</button>
+        } @else {
+          <button mat-button type="button" [disabled]="state.busy()" (click)="manage()">{{ locale.t('cancel') }}</button>
+        }
       </div>
       @if (view.review && !dirty()) {
         @if (view.current) {
@@ -102,7 +121,7 @@
         <button mat-flat-button type="button" (click)="save()" [disabled]="state.busy() || !confirmed">{{ locale.t('save') }}</button>
       }
     }
-  } @else if (schema()) {
+  } @else if (schema() && !embedded()) {
     @if (banks()) {
       <button type="button" mat-flat-button [disabled]="state.busy()" (click)="manage()">{{ locale.t('bankManage') }}</button>
     }

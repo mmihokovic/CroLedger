@@ -1,5 +1,7 @@
 # CroLedger feature book
 
+**UAT-018–020.** Use the same sections for manual setup, JSON review and subsequent editing. Test a GBP-only trade, missing values, multiple items, narrow screens and keyboard navigation. Review field guidance and prior activity separately. Navigation must preserve edits without recording payments or advancing numbering.
+
 <a id="knjiga-značajki-croledgera"></a>
 
 **English** · [Hrvatski](feature-book.hr.md)

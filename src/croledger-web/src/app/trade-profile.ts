@@ -1,5 +1,5 @@
 import { Entries } from './entries';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
@@ -22,11 +22,13 @@ export const regimes: Record<TradePeriod['regime'], Message> = {
 };
 
 @Component({
+  selector:'app-trade-profile',
   imports: [Entries, FormsModule, RouterLink, MatButtonModule],
   templateUrl: './trade-profile.html',
   styles: [`
     label:has([required]) {position:relative} label:has([required])::before {content:"*";color:#805000;position:absolute;left:-.55rem}
     fieldset { border: 0; min-width: 0; padding: 0; margin: 0; }
+    [hidden]{display:none!important}
     .panel { margin-bottom: 1rem; }
     summary { cursor: pointer; font-weight: 600; }
     .history { overflow-wrap: anywhere; }
@@ -43,6 +45,8 @@ export class TradeProfilePage {
   readonly ready = signal(false);
   readonly saved = signal(false);
   readonly regimes = regimes;
+  readonly updated=output<number>();
+  selected=0;
   private request = crypto.randomUUID();
   periods: TradePeriod[] = [];
   prior: Prior = { source: 'archive', receiptsEur: null, evidence: null };
@@ -85,6 +89,7 @@ export class TradeProfilePage {
     const day = new Date(last.to + 'T00:00:00Z');
     day.setUTCDate(day.getUTCDate() + 1);
     const from = day.toISOString().slice(0, 10);
+    this.selected=this.periods.length;
     this.periods.push({ ...last, from, to: '9999-12-31', evidence: '' });
   }
 
@@ -102,6 +107,7 @@ export class TradeProfilePage {
       this.periods = structuredClone(revisions[0].timeline.periods);
       this.change();
       this.saved.set(true);
+      this.updated.emit(this.periods.length);
     });
   }
 }
