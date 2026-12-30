@@ -6,7 +6,7 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
-- Optional [Trade Register browser transfer](docs/requirements/registry-lookup.md#browser-transfer) for initial Local setup on port 8089. Review a manually selected trade before applying its name and seat. No automatic portal queries or database migration (#109).
+- Replaced the browser extension with optional [direct owner lookup](docs/requirements/registry-lookup.md#direct-owner-lookup) in first Local setup. Live access remains unverified and disabled by default. Local documents and manual entry remain available. No database migration (#109).
 
 - First setup includes a bilingual [Trade Register simulation](docs/requirements/registry-lookup.md) with six offline scenarios and an editable sample form. It uses fictional data and leaves the taxpayer profile unchanged (#109).
 

@@ -7,6 +7,8 @@ using CroLedger.Application;
 using CroLedger.Domain;
 using CroLedger.Infrastructure;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -26,7 +28,10 @@ public sealed partial class FlatRateTaxReportTests
         try
         {
             var clock = new TestClock(new(2026, 12, 12, 11, 0, 0, TimeSpan.Zero));
-            await using var app = new DemoApi(postgres.GetConnectionString(), statePath, clock, "Local");
+            await using var factory = new DemoApi(postgres.GetConnectionString(), statePath, clock, "Local");
+            var portal = new TradeRegisterTests.Portal();
+            await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+                services.AddHttpClient<CroLedger.Api.TradeRegister>().ConfigurePrimaryHttpMessageHandler(() => portal)));
             using var http = app.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
             using var denied = await Post(http,path + "/preview",new { json="{}" },ct);
             Assert.Equal(HttpStatusCode.Unauthorized,denied.StatusCode);
@@ -40,6 +45,25 @@ public sealed partial class FlatRateTaxReportTests
             using var invalid = await Post(http,owner,new { oib="00000000011" },ct);
             Assert.Equal(HttpStatusCode.BadRequest,invalid.StatusCode);
             var request = new { oib="00000000010" };
+            var choice = new { request.oib, search=Guid.NewGuid(), mbo="12345678" };
+            using var disabledSearch = await Post(http,owner+"/search",request,ct);
+            using var disabledSelection = await Post(http,owner+"/select",choice,ct);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable,disabledSearch.StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable,disabledSelection.StatusCode);
+            var config = app.Services.GetRequiredService<IConfiguration>();
+            const string enabled = "CroLedger:TradeRegister:Enabled";
+            Assert.Equal(0,portal.Calls);
+            config[enabled]="true";
+            var session = await http.GetFromJsonAsync<JsonElement>("/api/session",ct);
+            Assert.True(session.GetProperty("tradeRegisterEnabled").GetBoolean());
+            var results = await PostForJson(http,owner+"/search",request,ct);
+            var active = results.GetProperty("matches")[0];
+            var selectedTrade = await PostForJson(http,owner+"/select",new { request.oib,
+                search=results.GetProperty("search").GetGuid(), mbo=active.GetProperty("mbo").GetString() },ct);
+            Assert.Equal("Example trade",selectedTrade.GetProperty("name").GetString());
+            Assert.Equal(4,portal.Calls);
+            Assert.False(selectedTrade.TryGetProperty("oib",out _));
+            config[enabled]="false";
             using var offline = await Post(http,owner,request,ct);
             Assert.Equal(HttpStatusCode.ServiceUnavailable,offline.StatusCode);
             var folder = Directory.CreateDirectory(Path.Combine(statePath,"trade-register")).FullName;
@@ -75,6 +99,10 @@ public sealed partial class FlatRateTaxReportTests
                 new { json=json.Replace("Example Studio","Altered Studio"),review,confirmed=true },ct);
             await CheckProblem(altered,HttpStatusCode.Conflict,"setupChanged",ct);
             Assert.True((await Apply(json,preview)).GetProperty("applied").GetBoolean());
+            using var savedSearch = await Post(http,owner+"/search",request,ct);
+            using var savedSelection = await Post(http,owner+"/select",choice,ct);
+            Assert.Equal(HttpStatusCode.Conflict,savedSearch.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict,savedSelection.StatusCode);
             using var existing = await Post(http,owner,request,ct);
             Assert.Equal(HttpStatusCode.Conflict,existing.StatusCode);
             await Apply(json,await Preview(json));

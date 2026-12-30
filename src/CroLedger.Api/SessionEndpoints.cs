@@ -21,13 +21,14 @@ internal static class SessionEndpoints
     {
         var route = app.MapGroup("/api/session");
         route.MapGet("", async (HttpContext http, IAntiforgery antiforgery, BusinessDirectory directory,
-            InstallationMode mode, BusinessClock clock, CancellationToken ct) =>
+            InstallationMode mode, BusinessClock clock, TradeRegister registry, CancellationToken ct) =>
         {
             var csrf = antiforgery.GetAndStoreTokens(http).RequestToken!;
             var signedIn = http.User.Identity?.IsAuthenticated == true;
             var profile = signedIn ? await directory.GetTaxpayer(ct) : null;
             return new SessionState(signedIn, await directory.IsSetupRequired(ct), mode.IsDemo, csrf, clock.Today,
-                profile?.Form ?? TaxpayerForm.Obrt, http.User.FindFirstValue(ClaimTypes.NameIdentifier) == Admin);
+                profile?.Form ?? TaxpayerForm.Obrt, http.User.FindFirstValue(ClaimTypes.NameIdentifier) == Admin,
+                signedIn && profile is null && http.User.FindFirstValue(ClaimTypes.NameIdentifier) == Admin && registry.Enabled);
         });
         route.MapPost("/setup", async (SetupRequest input, HttpContext http, SetupCode code,
             BusinessDirectory directory, CancellationToken ct) =>
@@ -91,7 +92,7 @@ internal static class SessionEndpoints
     private sealed record SetupRequest(string SetupCode, string Password);
     private sealed record LoginRequest(string Password, string? Username = null);
     private sealed record SessionState(bool SignedIn, bool SetupRequired, bool IsDemo, string Csrf, DateOnly Today,
-        TaxpayerForm Form, bool IsAdmin);
+        TaxpayerForm Form, bool IsAdmin, bool TradeRegisterEnabled);
 }
 
 internal sealed class SetupCode(string stateDirectory)
