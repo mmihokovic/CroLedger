@@ -61,6 +61,18 @@ interface NumberPreview {
         <small>{{ locale.t('requiredStar') }}</small>
         <form #profile="ngForm" (input)="saved.set(false)" (change)="saved.set(false)" (ngSubmit)="save(taxpayer)">
           <fieldset [hidden]="section()!=='business'" class="form-grid profile-fields"  [disabled]="continuation.busy() || api.session()?.isDemo || !api.session()?.isAdmin">
+            @if (firstSetup() && taxpayer.form==='obrt' && api.session()?.tradeRegisterEnabled) {
+              <label class="wide">
+                <input type="checkbox" name="onlineTrade" [ngModel]="online" (ngModelChange)="toggleRegister(taxpayer,$event)">
+                {{hr()?'Pošalji valjani OIB vlasnika Obrtnom registru za automatsku pretragu. Isključi za lokalne dokumente.':
+                  'Send the valid owner OIB to the Trade Register for automatic search. Turn off to use local documents.'}}
+              </label>
+            }
+            @if (firstSetup() && taxpayer.form==='obrt' && !api.session()?.tradeRegisterEnabled &&
+                 api.session()?.isAdmin && !api.session()?.isDemo) {
+              <small class="wide">{{hr()?'Izravni dohvat iz Obrtnog registra je isključen. OIB se provjerava samo u lokalnim dokumentima.':
+                'Direct Trade Register lookup is off. Only local documents are searched by owner OIB.'}}</small>
+            }
             <label>{{ locale.t('legalForm') }}
               <select name="form" [disabled]="!firstSetup() && guided(taxpayer)" [ngModel]="taxpayer.form" (ngModelChange)="selectForm(taxpayer, $event)">
                 <option value="obrt">{{ locale.t('obrt') }}</option><option value="jdoo">{{ locale.t('jdoo') }}</option>
@@ -74,7 +86,7 @@ interface NumberPreview {
               }
             </label><app-setup-help field="oib" /></div>
             @if (firstSetup() && taxpayer.form==='obrt' && validOwner(taxpayer.oib) &&
-                !api.session()?.isDemo && api.session()?.isAdmin && owner.status()!=='ownerLoading') {
+                online && api.session()?.tradeRegisterEnabled && !api.session()?.isDemo && api.session()?.isAdmin) {
               <app-owner-register class="wide" [oib]="taxpayer.oib"
                 (reviewed)="owner.applyReviewed(taxpayer,$event)" />
             }
@@ -401,7 +413,17 @@ export class SettingsPage {
     this.lookup(t);
   }
 
+  online=true;
+  toggleRegister(t:Taxpayer, value:boolean) {
+    this.online=value;
+    this.lookup(t);
+  }
+
   private lookup(t:Taxpayer) {
+    if (this.online && this.api.session()?.tradeRegisterEnabled) {
+      this.owner.reset(t);
+      return;
+    }
     if (this.firstSetup() && this.savedSeries === undefined && this.api.session()?.isAdmin) this.owner.start(t);
   }
 

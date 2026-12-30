@@ -1,7 +1,12 @@
-import { Component, HostListener, inject, input, OnChanges, OnDestroy, output, signal } from '@angular/core';
+import { Component, inject, input, OnChanges, OnDestroy, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Locale } from './locale';
-import { reviewTrade, TradeReview } from './trade-review';
+import type { TradeReview } from './trade-review';
+import { Api, ApiError } from './api';
+import { validOwner } from './owner-oib';
+
+type Match=Pick<TradeReview,'mbo'|'name'|'status'>;
+interface Results { search:string|null; matches:Match[] }
 
 @Component({
   selector:'app-owner-register',
@@ -10,19 +15,37 @@ import { reviewTrade, TradeReview } from './trade-review';
   template:`
     <section>
       <strong>{{tr('Obrtni registar','Trade Register')}}</strong>
-      @if (available()) {
-        <p>{{tr('Otvori službeni obrazac s OIB-om vlasnika. Potvrdi pretragu, otvori obrt i odaberi „Prenesi u CroLedger na pregled”.',
-          'Open the official form with the owner OIB. Submit the search, open a trade and choose “Review in CroLedger”.')}}</p>
-        <button mat-stroked-button type="button" [attr.data-register-id]="ticket" (click)="start($event)">
-          {{tr('Otvori registar s mojim OIB-om','Open register with my OIB')}}
-        </button>
-        <div aria-live="polite">
-          @if (phase()==='waiting') {
-            <p>{{tr('Čekam odabir u registru. Poveznica vrijedi pet minuta.','Waiting for your selection. The link expires in five minutes.')}}</p>
+      <div aria-live="polite">
+        @if (phase()==='waiting') {
+          <p>{{tr('Pretražujem Obrtni registar…','Searching the Trade Register…')}}</p>
+        }
+        @if (phase()==='empty') {
+          <p>{{tr('Za taj OIB nema rezultata u registru.','No register matches for this OIB.')}}</p>
+        }
+        @if (phase()==='failed') {
+          <p role="alert">{{tr('Registar nije dostupan ili podatke nije moguće potvrditi. Učitaj izvadak ili nastavi ručno.',
+            'The register is unavailable or the details could not be verified. Upload an extract or continue manually.')}}</p>
+        }
+        @if (phase()==='limited') {
+          <p role="alert">{{tr('Previše upita. Pričekaj prije ponavljanja.','Too many requests. Wait before retrying.')}}</p>
+        }
+        @if (phase()==='expired') {
+          <p role="alert">{{tr('Pretraga je istekla. Pokreni je ponovno.','Search expired. Please search again.')}}</p>
+        }
+        @if (['empty','expired','limited','failed'].includes(phase())) {
+          <button type="button" mat-button (click)="start()">{{locale.t('ownerRetry')}}</button>
+        }
+        @if (matches().length) {
+          <p>{{tr('Odaberi obrt za pregled.','Choose a trade to review.')}}</p>
+          @for (item of matches(); track item.mbo) {
+            <button type="button" mat-stroked-button [disabled]="phase()==='loading'" (click)="choose(item)">
+              {{item.name}} · MBO {{item.mbo}} · {{item.status}}
+            </button>
           }
-          @if (phase()==='failed') {
-            <p role="alert">{{tr('Nije moguće potvrditi podatke. Pokušaj ponovno ili učitaj izvadak.','Cannot verify details. Retry or upload an extract.')}}</p>
-          }
+        }
+        @if (phase()==='loading') {
+          <p>{{tr('Provjeravam podatke obrta…','Checking trade details…')}}</p>
+        }
           @if (record(); as entry) {
             <h3>{{entry.name}}</h3>
             <p>MBO {{entry.mbo}} · {{entry.status}} · {{locale.date(entry.start)}} @if(entry.end){ – {{locale.date(entry.end)}} }</p>
@@ -39,61 +62,71 @@ import { reviewTrade, TradeReview } from './trade-review';
               <button type="button" mat-flat-button (click)="apply()">{{locale.t('regUse')}}</button>
             }
           }
-        </div>
-      } @else {
-        <p>{{tr('Za prijenos iz službenog pretraživača na localhost:8089 potreban je dodatak CroLedger za Chrome ili Edge. Možeš i učitati izvadak ispod.',
-          'Register transfer on localhost:8089 requires the CroLedger extension for Chrome or Edge. You can also upload an extract below.')}}</p>
-      }
+      </div>
     </section>
   `
 })
 export class OwnerRegister implements OnChanges, OnDestroy {
   readonly locale=inject(Locale);
+  private readonly api=inject(Api);
   readonly oib=input.required<string>();
   readonly reviewed=output<{name:string;address:string}>();
-  readonly phase=signal<'idle'|'waiting'|'failed'>('idle');
+  readonly phase=signal<'idle'|'waiting'|'loading'|'empty'|'failed'|'limited'|'expired'>('idle');
   readonly record=signal<TradeReview|null>(null);
-  ticket='';
-  private until=0;
+  readonly matches=signal<Match[]>([]);
+  private search:string|null=null;
+  private revision=0;
   private timer?: ReturnType<typeof setTimeout>;
-  available() { return document.documentElement.dataset['croledgerTrade']==='1'; }
   tr(hr:string,en:string) {return this.locale.language()==='hr'?hr:en;}
 
-  ngOnChanges() { this.reset(); }
-  ngOnDestroy() { clearTimeout(this.timer); }
+  ngOnChanges() { this.start(); }
+  ngOnDestroy() { this.reset(); }
 
   private reset() {
+    this.revision++;
     clearTimeout(this.timer);
-    this.ticket='';
+    this.search=null;
+    this.matches.set([]);
     this.record.set(null);
     this.phase.set('idle');
   }
 
-  start(event:MouseEvent) {
+  private failed(error:unknown) {
     this.reset();
-    this.ticket=crypto.randomUUID();
-    (event.currentTarget as HTMLButtonElement).dataset['registerId']=this.ticket;
-    this.until=Date.now()+300000;
-    this.timer=setTimeout(() => {
-      this.ticket='';
-      this.phase.set('failed');
-    },300000);
-    this.phase.set('waiting');
+    this.phase.set(error instanceof ApiError && error.status===429 ? 'limited' :
+      error instanceof ApiError && error.code==='tradeSearchExpired' ? 'expired' : 'failed');
   }
 
-  @HostListener('window:message',['$event'])
-  receive(event:MessageEvent) {
-    if (event.source!==window || event.origin!==location.origin || !this.ticket ||
-        event.data?.type!=='croledger-trade' || event.data.id!==this.ticket) return;
-    if (event.data.status==='ready' || event.data.status==='reviewing') return;
-    clearTimeout(this.timer);
-    this.ticket='';
+  start() {
+    this.reset();
+    const oib=this.oib();
+    if (!validOwner(oib)) return;
+    this.phase.set('waiting');
+    const version=this.revision;
+    this.timer=setTimeout(async()=>{
+      try {
+        const result=await this.api.post<Results>('/registry/owner/search',{oib});
+        if (version!==this.revision) return;
+        this.search=result.search;
+        this.matches.set(result.matches);
+        this.phase.set(result.matches.length?'idle':'empty');
+      } catch(error) { if (version===this.revision) this.failed(error); }
+    },350);
+  }
+
+  async choose(item:Match) {
+    if (!this.search || !this.matches().includes(item) || this.phase()==='loading') return;
+    const version=this.revision;
+    this.record.set(null);
+    this.phase.set('loading');
     try {
-      if(event.data.status!=='result' || Date.now()>this.until) throw new Error();
-      const {owner,seat,activities}=event.data.data;
-      this.record.set(reviewTrade(this.oib(),owner,seat,activities));
+      const result=await this.api.post<TradeReview>('/registry/owner/select',{
+        oib:this.oib(),search:this.search,mbo:item.mbo});
+      if (version!==this.revision) return;
+      if (result.mbo!==item.mbo || result.name!==item.name || result.status!==item.status) throw new Error();
+      this.record.set(result);
       this.phase.set('idle');
-    } catch { this.phase.set('failed'); }
+    } catch(error) { if (version===this.revision) this.failed(error); }
   }
 
   apply() {

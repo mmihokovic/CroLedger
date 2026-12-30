@@ -111,6 +111,7 @@ async function run() {
     await expect(page.getByText('2026-INV-000024',{exact:true})).toBeVisible();
     await step('business').click();
     const owner = page.getByLabel('OIB vlasnika obrta');
+    await expect(page.getByText(/Izravni dohvat iz Obrtnog registra je isključen/)).toBeVisible();
     await owner.fill('00000000011');
     await expect(page.getByText(/zadnju kontrolnu/)).toBeVisible();
     await page.waitForTimeout(500);

@@ -15,6 +15,7 @@ export type Treatment = 'turnover' | 'excluded';
 export type TaxpayerForm = 'obrt' | 'jdoo';
 
 export interface Session {
+  tradeRegisterEnabled?: boolean;
   signedIn: boolean;
   setupRequired: boolean;
   isDemo: boolean;

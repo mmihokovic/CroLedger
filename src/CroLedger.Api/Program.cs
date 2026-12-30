@@ -49,6 +49,15 @@ builder.Services.AddScoped<BusinessDirectory>();
 builder.Services.AddScoped<InvoicingService>();
 builder.Services.AddScoped<ReceiptService>();
 builder.Services.AddScoped<RevolutStatements>();
+builder.Services.AddSingleton<TradeSearchCache>();
+builder.Services.AddHttpClient<TradeRegister>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.MaxResponseContentBufferSize = 1_000_000;
+}).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+{
+    AllowAutoRedirect = false, UseCookies = false
+});
 builder.Services.AddHttpClient<RegistryLookup>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(8);
