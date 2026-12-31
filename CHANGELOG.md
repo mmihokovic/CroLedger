@@ -97,6 +97,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Fixed
 
+- Setup and Settings now use **No end date** for the latest active tax period. Earlier periods show their insurance basis and a suggested last day that requires confirmation. Draft corrections leave saved history intact. No migration (#142).
+
 - A later VAT registration no longer reopens an earlier RPO decision based on receipts. A change to the original trigger still prompts a correction review.
 - Current and historical case details now link directly to the relevant domestic UBL and F1 records.
 

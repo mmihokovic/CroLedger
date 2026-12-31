@@ -86,6 +86,21 @@ export class TradeProfilePage {
     if (p.regime==='flatRate' && !p.vatStatus) p.vatStatus='outsideRegister';
   }
 
+  insuranceLabel(value:string) {
+    return this.locale.t(value==='mainActivity'?'insuranceMain':value==='otherActivity'?'insuranceOther':
+      value==='none'?'tradeNone':'unknown');
+  }
+
+  periodSummary(p:TradePeriod) {
+    const end=p.to==='9999-12-31'?this.locale.t('ongoing'):p.to||this.locale.t('endMissing');
+    return (p.from||'—')+' – '+end+' · '+this.locale.t(regimes[p.regime])+' · '+this.insuranceLabel(p.insurance);
+  }
+
+  changeState(p:TradePeriod,state:string) {
+    p.state=state;
+    if(state==='closed' && p.to==='9999-12-31')p.to='';
+  }
+
   add(): void {
     this.change();
     const last = this.periods.at(-1)!;
@@ -93,7 +108,7 @@ export class TradeProfilePage {
     day.setUTCDate(day.getUTCDate() + 1);
     const from = day.toISOString().slice(0, 10);
     this.selected=this.periods.length;
-    this.periods.push({ ...last, from, to: '9999-12-31', evidence: '' });
+    this.periods.push({ ...last, from, to: last.state==='closed'?'':'9999-12-31', evidence: '' });
   }
 
   save(): Promise<void> {

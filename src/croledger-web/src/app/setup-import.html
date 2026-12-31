@@ -50,7 +50,7 @@
       @for (group of groups(); track $index) {
         @if (group.section===selected() && ((group.path.startsWith('accounts') && view.data.accounts.length>1) || group.path.startsWith('history') || (group.path==='tax' && view.data.history?.length))) {
           <button type="button" class="row" [attr.aria-expanded]="expanded(group.path,group.section)" (click)="active.set(group.path)">
-            {{ group.path.startsWith('accounts')?summary(group.values):group.title+' · '+group.values['from']+' – '+(group.values['to']||locale.t('ongoing')) }}
+            {{ group.path.startsWith('accounts')?summary(group.values):group.title+' · '+periodSummary(group.values) }}
             · {{hr()?'Uredi':'Edit'}}
           </button>
         }
@@ -61,16 +61,36 @@
             <strong>{{summary(group.values)}}</strong>
             <p class="hint">{{ hr()?'Odaberi jedan zadani račun po valuti. Drugi možeš odabrati za pojedinog kupca ili račun.':'Choose one default per currency. Override it per customer or invoice.' }}</p>
           }
-          @if (group.path==='tax') {
-            <p class="hint">{{ hr()?'Razdoblje vrijedi dok se ne promijeni porezni status. Osnova osiguranja utječe na obračun doprinosa. PDV ID je zaseban podatak.':'The period applies until tax status changes. Insurance affects contributions. VAT ID is separate.' }}</p>
+          @if (group.section==='tax') {
+            <p class="hint">{{ hr()?'Ako se promijenila osnova osiguranja, unesi dva razdoblja čak i ako je porezni režim ostao isti.':'If your insurance basis changed, enter two periods even if the tax regime stayed the same.' }}</p>
           }
           <div class="form-grid">
             @for (f of group.fields; track f.key) {
               @let must=required(group.values,f.key,f.required);
               @let title=this.title(f.key,f.field);
-              @if ((!f.advanced || details() || missing(f.path)) && visible(group.values,f.key) && (f.key!=='to' || group.values['ongoing']!=='yes' || group.values['to'] || missing(f.path))) {
+              @if ((!f.advanced || details() || missing(f.path)) && visible(group.values,f.key)) {
                 <div class="field" [id]="'setup-'+f.path">
-                  @if (f.key==='activities'||f.key==='units') {
+                  @if (f.key==='to') {
+                    <label class="check">
+                      <input type="checkbox" [attr.data-field]="group.path+'.ongoing'" [disabled]="!canStayOpen(group.values)"
+                        [ngModel]="isOpen(group.values)" (ngModelChange)="update(group.values,'ongoing',$event?'yes':'no')">
+                      {{locale.t('ongoing')}}
+                    </label>
+                    @if (canStayOpen(group.values)) { <small>{{locale.t('ongoingHelp')}}</small> }
+                    @if (must) {
+                      <label>{{ title }} *
+                        <input required type="date" max="9999-12-30" [attr.data-field]="f.path" [ngModel]="group.values['to']"
+                          (ngModelChange)="update(group.values,'to',$event)">
+                      </label>
+                      @if (group.values['to'] && group.values['ongoing']==='yes') {
+                        <button mat-stroked-button type="button" (click)="update(group.values,'ongoing','no')">{{hr()?'Zadrži datum':'Keep end date'}}</button>
+                      }
+                      @if (suggestedEnd(group.values); as end) {
+                        <p class="hint">{{hr()?'Ako nema prekida između razdoblja, prethodno završava dan prije promjene.':'For consecutive periods, the earlier one ends the day before the change.'}}</p>
+                        <button mat-stroked-button type="button" (click)="update(group.values,'to',end)">{{hr()?'Primijeni':'Use'}} {{end}}</button>
+                      }
+                    }
+                  } @else if (f.key==='activities'||f.key==='units') {
                     <strong>{{ title }} *</strong>
                     <app-entries [name]="f.path" [title]="title" [value]="group.values[f.key]" (changed)="update(group.values,f.key,$event)" />
                   } @else {
@@ -85,7 +105,7 @@
                       }
                     </label>
                   }
-                  <app-setup-help [field]="f.key" />
+                  @if (f.key!=='to'||must) { <app-setup-help [field]="f.key" /> }
                   @for (issue of view.errors; track $index) {
                     @if (issue.path===f.path) { <small class="error">{{ locale.error(issue.code) }}</small> }
                   }
@@ -100,6 +120,9 @@
           }
           @if (group.path.startsWith('accounts') && (!view.current || added.has(group.values))) {
             <button type="button" mat-button (click)="removeBank(group.values)">{{ locale.t('tradeRemove') }}</button>
+          }
+          @if (group.section==='tax' && !view.current && view.data.history?.length) {
+            <button type="button" mat-button (click)="removePeriod(group.values)">{{ hr()?'Ukloni razdoblje iz nacrta':'Remove period from draft' }}</button>
           }
         </fieldset>
       }

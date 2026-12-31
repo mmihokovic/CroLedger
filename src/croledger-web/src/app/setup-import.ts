@@ -53,7 +53,7 @@ export class SetupImportPage implements OnInit {
       format:'CroLedgerSetup',version:'1.0',scope:'full' as const,
       business:{oib:t.oib,name:t.name,address:t.address,email:t.email,language:t.language,currency:t.currency,
         series:t.series,firstNumber:String(t.firstNumber),terms:String(t.paymentTermsDays)},
-      tax:{from:this.api.session()!.today.slice(0,4)+'-01-01',ongoing:'yes',regime:'flatRate',state:'active',
+      tax:{from:this.api.session()!.today.slice(0,4)+'-01-01',to:null,ongoing:'yes',regime:'flatRate',state:'active',
         joint:'no',relief:'none',vat:t.vatStatus==='unknown'?'outsideRegister':t.vatStatus,vatId:t.vatIdentifier},
       accounts:[{ownerOib:t.oib,beneficiary:t.name,active:'yes',primary:'yes',currency:t.currency==='USD'?null:t.currency,
         route:t.currency==='EUR'?'sepa':null}]
@@ -160,7 +160,7 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
       const section:Section=path.startsWith('accounts')?'banks':path!=='business'?'tax':
         title===this.locale.t('invoiceDefaults')?'billing':data.scope==='banks'?'banks':'business';
       return {path,title,values,section,
-      fields:Object.entries(def.properties).filter(([key])=>filter(key))
+      fields:Object.entries(def.properties).filter(([key])=>key!=='ongoing' && filter(key))
         .map(([key,field])=>({key,field,path:path+'.'+key,advanced:hidden.includes(key),required:def['x-requiredForSave'].includes(key)}))};};
     const taxTitle=this.locale.t('tradeTitle');
     return [group('business',this.hr()?'Podaci obrta':'Business details',data.business,props.business,
@@ -200,7 +200,7 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
       const el=document.getElementById('setup-'+path) ??
         document.getElementById('setup-'+group?.fields[0]?.path);
       el?.scrollIntoView({block:'center'});
-      (el instanceof HTMLButtonElement ? el : el?.querySelector<HTMLElement>('input:not([hidden] input),select,button'))?.focus();
+      (el instanceof HTMLButtonElement ? el : el?.querySelector<HTMLElement>('input:enabled:not([hidden] input),select,button'))?.focus();
     });
   }
   visible(row:Values,key:string) {
@@ -209,8 +209,29 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     if (key==='iban'||key==='bic'||key==='correspondentBic') return this.required(row,'iban',false);
     return true;
   }
+  canStayOpen(row:Values) {
+    return this.result()?.data.tax===row && row['state']!=='closed';
+  }
+  isOpen(row:Values) {
+    return this.canStayOpen(row) && row['ongoing']==='yes' && !row['to'];
+  }
+  periodSummary(row:Values) {
+    const end=this.isOpen(row)?this.locale.t('ongoing'):row['to']||this.locale.t('endMissing');
+    return (row['from']||'—')+' – '+end+' · '+this.choice(row['regime'])+' · '+this.choice(row['insurance']);
+  }
+  suggestedEnd(row:Values) {
+    const data=this.result()!.data;
+    const index=data.history?.indexOf(row)??-1;
+    const start=row['from'];
+    if(index<0 || !start || row['to'])return null;
+    const next=(data.history?.[index+1]??data.tax)?.['from'];
+    if(!next || next<=start || !/^\d{4}-\d{2}-\d{2}$/.test(next))return null;
+    const time=Date.parse(next+'T00:00:00Z');
+    if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==next)return null;
+    return new Date(time-86400000).toISOString().slice(0,10);
+  }
   required(row:Values,key:string,always:boolean) {
-    if (key==='to') return row['ongoing']!=='yes';
+    if (key==='to') return !this.isOpen(row);
     if (key==='iban'||key==='bic') return ['swift','both','sepa','international'].includes(row['route']??'');
     if (key==='accountNumber'||key==='sortCode') return ['local','both'].includes(row['route']??'');
     return always;
@@ -224,6 +245,7 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     if (key==='currency' && data.accounts.includes(row) && !row['primary'])
       row['primary']=data.accounts.some(other=>other!==row&&other['currency']===value&&other['primary']==='yes')?'no':'yes';
     if (key==='ongoing' && value==='yes') row['to']=null;
+    if (key==='to') row['ongoing']='no';
     if (key==='state' && value==='closed') row['ongoing']='no';
     if (key==='regime' && value==='flatRate' && !row['vat']) row['vat']='outsideRegister';
     if (key==='primary' && value==='yes') for (const account of data.accounts)
@@ -257,6 +279,29 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
     }
     view.data.sources=sources;
     this.result.set({...view,errors:[]});
+    this.edit();
+  }
+  removePeriod(row:Values) {
+    const view=this.result()!;
+    const data=view.data;
+    const history=data.history;
+    if(view.current || !history?.length)return;
+    const latest=row===data.tax;
+    const index=latest?history.length-1:history.indexOf(row);
+    if(index<0)return;
+    const [removed]=history.splice(index,1);
+    if(latest)data.tax=removed;
+    const sources:Record<string,string>={};
+    for (const [path,value] of Object.entries(data.sources??{})) {
+      if(latest && path.startsWith('tax.'))continue;
+      const match=/^history\[(\d+)\]/.exec(path);
+      if(!match || +match[1]<index)sources[path]=value;
+      else if(+match[1]>index)sources['history['+(+match[1]-1)+']'+path.slice(match[0].length)]=value;
+      else if(latest)sources['tax'+path.slice(match[0].length)]=value;
+    }
+    data.sources=sources;
+    this.result.set({...view,errors:[],review:null});
+    this.open('tax',index<history.length?'history['+index+']':'tax');
     this.edit();
   }
   ngOnInit() {
@@ -304,7 +349,8 @@ Request confirmation for each beneficiary, bank and currency. Never infer OIB fr
         delete sources[path];
       }
     }
-    view.data.tax={...tax,from:new Date(next).toISOString().slice(0,10),to:null,ongoing:'yes',evidence:null};
+    view.data.tax={...tax,from:new Date(next).toISOString().slice(0,10),to:null,
+      ongoing:tax['state']==='closed'?'no':'yes',evidence:null};
     this.result.set({...view,errors:[]});
     this.open('tax','tax');
     this.edit();

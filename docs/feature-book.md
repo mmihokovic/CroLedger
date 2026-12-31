@@ -1,5 +1,7 @@
 # CroLedger feature book
 
+**UAT-022.** Start manual setup and check that the latest active period has **No end date** selected. Paste a draft with two open periods, confirm the suggested end only if consecutive, then verify both insurance bases and dates in Settings. Repeat with an explicit end date and a later change of regime.
+
 **UAT-030.** In [Customers → Import customers](requirements/clif.md#customer-directory), paste a CLIF list with domestic and UK customers, fill a missing address, confirm selected rows and select a customer in a new invoice. Repeat by file and from a saved proposal. Verify the directory gains each customer once and the books remain unchanged.
 
 **UAT-008.** [Upgrade an installation](../README.md#backups-and-upgrades) with the same database and state. Verify sign-in, existing records and language selection.

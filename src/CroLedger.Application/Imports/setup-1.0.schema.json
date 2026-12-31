@@ -338,8 +338,9 @@
             "string",
             "null"
           ],
-          "title": "Still applies",
-          "x-hr": "Još traje",
+          "title": "No end date",
+          "x-hr": "Vrijedi do promjene",
+          "description": "Only the latest non-closed period can use yes with to set to null. The latest active period defaults to yes when both values are missing. Use no and a real inclusive end date for earlier periods.",
           "maxLength": 500,
           "enum": [
             "yes",

@@ -67,8 +67,18 @@ public static class SetupImport
         void Period(JsonObject tax, string path, bool latest)
         {
             if (Text(tax,"regime") == "flatRate" && Text(tax,"vat") == "") tax["vat"] = "outsideRegister";
+            var end = Text(tax,"to");
+            var state = Text(tax,"state");
+            if (latest && state == "active" && end == "" && Text(tax,"ongoing") == "")
+            {
+                tax["ongoing"] = "yes";
+                tax["to"] = null;
+            }
             var open = Text(tax,"ongoing") == "yes";
-            if (open && (!latest || Text(tax,"to") != "" || Text(tax,"state") == "closed")) Error(path+".to");
+            if (open && !latest) Error(path+".to","setupEarlierPeriod");
+            else if (open && state == "closed") Error(path+".to","setupClosedPeriod");
+            else if (open && end != "") Error(path+".to","setupEndConflict");
+            if (end == "9999-12-31") Error(path+".to","setupRealDate");
             foreach (var key in new[] { "activities", "units" })
             {
                 if (tax[key] is not JsonArray list) continue;
