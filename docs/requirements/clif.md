@@ -44,6 +44,18 @@ In a trade installation open **Import history → Transfer to register**. The [O
 - Use decimal strings with a period and no separators or exponents. Money supports up to 13 integer digits and two fractional digits, quantities and unit prices up to six fractional digits, and exchange rates up to eight. Use ISO-style uppercase two-letter country and three-letter currency codes. The schema checks their shape. Dates use `YYYY-MM-DD` from 2000 to 2099. Use the calendar date in Zagreb for completed bank transactions.
 - String fields are plain data. Trim surrounding whitespace, omit control characters and never include credentials. Identifiers are case-sensitive. Normalise GUID bank IDs to the canonical hyphenated representation.
 
+## Customer directory
+
+Administrators can open **Customers → Import customers** to upload or paste a CLIF file. Download the example, replace the synthetic issuer OIB and legal form, and keep the same customer `id` across exports. Use a distinct identifier for each source record. A name on an invoice alone does not provide a customer record. The optional ChatGPT instructions are plain text. Review what you choose to share externally.
+
+The whole file must pass CLIF checks. Only the `customers` section can enter the directory from this page. To use proposals already saved by the general importer, open **Import history → Import customers** on the batch. The customer page never applies invoice, balance or receipt proposals.
+
+1. Review names, addresses, country and identifiers. Currency, language and payment terms start from the taxpayer profile. Check the proposed business identifier against the source. Set customer type, tax establishment and VAT ID only when known.
+2. Complete missing fields and select the rows to add. Similar names in the same country or matching identifiers require review. Existing contacts are never overwritten. Skip a potential duplicate and verify the existing record in Customers.
+3. Choose **Check selected customers**, review the selection and confirm. Changing the selection or editing a row requires a new check. If another user has imported the same customer, repeat the preview.
+
+The direct import keeps the source identity, fingerprint, source reference, actor and time for each imported customer. Keep your original file. The general import archive remains independent. Back up before applying the additive `ImportCustomers` migration. Reverting the migration drops the source links, so restore a matching backup before retrying an import.
+
 ## Sections and identities
 
 All sections are optional individually. The table omits the common provenance fields. See the schema for optional fields, allowed values and size limits.

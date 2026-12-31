@@ -11,9 +11,10 @@ public sealed record ImportTotal(string Section, string Currency, decimal Amount
 public sealed record ImportPreview(string Digest, JsonElement? Business, ImportLine[] Rows, List<ImportIssue> Errors,
     ImportTotal[] Totals, int Added, int Duplicates, string? Review);
 public sealed record ImportResult(Guid? BatchId, int Added, int Duplicates);
-public sealed record ImportHistory(Guid Id, string Name, string Digest, string Actor, DateTimeOffset SavedAt, int Added, int Duplicates);
+public sealed record ImportHistory(Guid Id, string Name, string Digest, string Actor, DateTimeOffset SavedAt, int Added, int Duplicates,
+    bool HasCustomers);
 
-public sealed class ImportReview(CroLedgerDb db, BusinessDirectory directory, BusinessClock clock)
+public sealed partial class ImportReview(CroLedgerDb db, BusinessDirectory directory, BusinessClock clock)
 {
     public async Task<ImportPreview> Preview(AttachmentInput file, CancellationToken ct) =>
         (await Inspect(file, ct)).Preview;
@@ -130,7 +131,8 @@ public sealed class ImportReview(CroLedgerDb db, BusinessDirectory directory, Bu
         if (page is < 1 or > 1_000_000) throw new RuleViolation("invalidRequest");
         return await db.ImportBatches.AsNoTracking().OrderByDescending(b => b.SavedAt).ThenByDescending(b => b.Id)
             .Skip((page - 1) * 20).Take(20)
-            .Select(b => new ImportHistory(b.Id, b.Name, b.Digest, b.Actor, b.SavedAt, b.Added, b.Duplicates)).ToListAsync(ct);
+            .Select(b => new ImportHistory(b.Id, b.Name, b.Digest, b.Actor, b.SavedAt, b.Added, b.Duplicates,
+                db.ImportProposals.Any(p => p.BatchId == b.Id && p.Section == "customers"))).ToListAsync(ct);
     }
 
     public async Task<byte[]> Original(Guid id, CancellationToken ct)

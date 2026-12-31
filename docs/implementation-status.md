@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#150** Administrators can import selected CLIF customers after reviewing editable details. The PostgreSQL test in `CustomerImportTests.cs` covers wrong taxpayer, repeated and concurrent requests, stale edits, source conflicts and unchanged accounting data. Migration `ImportCustomers` adds the customer source links. Existing directory records retain their identifiers.
+
 **#112** The API, EF tools, Compose and language selection use CroLedger keys. [Upgrade instructions](../README.md#backups-and-upgrades) cover the offline environment converter, data checks and rollback. No database migration or document rewrite.
 
 **#127–129** Shared setup sections, bilingual field guidance and prior activity. On fresh local HTTPS installations with disposable PostgreSQL, the browser checks in `e2e/onboarding.cjs` exercise manual GBP-only setup with two periods, a contact edit retaining the bank details and a 23-1-1 → 24-1-1 preview (`TEST_MANUAL=1`), and the default JSON path with correction, cancellation, repeatable activities, statement-only review, bank edits and customer overrides. Use a separate empty database per run. Mocked `e2e/setup.cjs` covers keyboard navigation, 390 px layout, English and Croatian guidance, deferred history, independent choices, a one-day coverage gap and explicit counter confirmation. The history planner reuses existing CLIF, statement, receipts and close workflows. No database or form changes. Live data and user acceptance remain separate.

@@ -4,14 +4,16 @@ import { MatButtonModule } from '@angular/material/button';
 import { Api, BankChoice, Customer, CustomerView, INVOICE_CURRENCIES, Page, RequestState } from './api';
 import { Locale } from './locale';
 import { RegistryLookup } from './registry-lookup';
+import { RouterLink } from '@angular/router';
 
 @Component({
-  imports: [RegistryLookup, FormsModule, MatButtonModule],
+  imports: [RegistryLookup, FormsModule, MatButtonModule, RouterLink],
   templateUrl: './customers.html',
 })
 export class CustomersPage {
   private readonly api = inject(Api);
   readonly locale = inject(Locale);
+  readonly canImport = this.api.session()?.isAdmin;
   readonly currencies = INVOICE_CURRENCIES;
   readonly state = new RequestState();
   readonly data = signal<Page<CustomerView> | null>(null);

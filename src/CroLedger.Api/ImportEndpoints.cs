@@ -8,6 +8,10 @@ internal static class ImportEndpoints
     public static void MapImports(this WebApplication app)
     {
         var route = app.MapGroup("/api/imports").RequireAuthorization(SessionEndpoints.AdministratorPolicy);
+        route.MapPost("/customers/preview", (CustomerImportInput input, ImportReview service, HttpContext http, CancellationToken ct) =>
+            service.ReviewCustomers(input, http.User.Identity!.Name!, ct));
+        route.MapPost("/customers/confirm", (CustomerImportInput input, ImportReview service, HttpContext http, CancellationToken ct) =>
+            service.ImportCustomers(input, http.User.Identity!.Name!, ct));
         route.MapGet("/invoices", (string? search, int page, ImportTransfer service, CancellationToken ct) =>
             service.Invoices(search, page, ct));
         route.MapPost("/{id:guid}/documents", (Guid id, LinkEvidence input, ImportTransfer service, HttpContext http, CancellationToken ct) =>

@@ -14,6 +14,18 @@ internal sealed class ImportBatch
     public int Duplicates { get; init; }
 }
 
+internal sealed class ImportedCustomer
+{
+    public required string Identity { get; init; }
+    public required string Fingerprint { get; init; }
+    public Guid CustomerId { get; init; }
+    public Guid? BatchId { get; init; }
+    public required string SourceFile { get; init; }
+    public string? SourceLocation { get; init; }
+    public required string Actor { get; init; }
+    public DateTimeOffset SavedAt { get; init; }
+}
+
 internal sealed class ImportProposal
 {
     public required string Identity { get; init; }
@@ -27,9 +39,17 @@ public sealed partial class CroLedgerDb
 {
     internal DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     internal DbSet<ImportProposal> ImportProposals => Set<ImportProposal>();
+    internal DbSet<ImportedCustomer> ImportedCustomers => Set<ImportedCustomer>();
 
     private static void ConfigureImports(ModelBuilder builder)
     {
+        builder.Entity<ImportedCustomer>(entity =>
+        {
+            entity.ToTable("customer_imports");
+            entity.HasKey(c => c.Identity);
+            entity.HasOne<CustomerRecord>().WithOne().HasForeignKey<ImportedCustomer>(c => c.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ImportBatch>().WithMany().HasForeignKey(c => c.BatchId).OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<ImportBatch>(entity =>
         {
             entity.ToTable("import_batches");

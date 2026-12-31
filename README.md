@@ -25,6 +25,8 @@ Use fictitious data only. Run `docker compose down` to stop the demo while keepi
 
 ## From invoice to tax return
 
+**Customers → Import customers** accepts a CLIF 1.0 file or pasted JSON. Check the [customer import guide](docs/requirements/clif.md#customer-directory), fill in missing addresses and confirm the selected rows. You can also resume saved customer proposals from Import history.
+
 CroLedger supports cross-border B2B services under the general place-of-supply rule in EUR, GBP and USD. Foreign-currency invoices show the recorded EUR equivalent.
 
 | Task | Where to start |

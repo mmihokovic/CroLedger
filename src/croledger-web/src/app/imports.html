@@ -113,6 +113,9 @@
         <small>{{ entry.savedAt }} · {{ entry.actor }}</small>
         <small>SHA-256 · {{ entry.digest }}</small>
       </div>
+      @if (entry.hasCustomers) {
+        <a mat-stroked-button routerLink="/customers/import" [queryParams]="{batch:entry.id}">{{ locale.t('customerImport') }}</a>
+      }
       @if (trade) { <a mat-stroked-button [routerLink]="['/imports',entry.id,'transfer']">{{ locale.t('hiTransfer') }}</a> }
       <a [href]="'/api/imports/' + entry.id + '/original'">{{ locale.t('clifOriginal') }}</a>
     </div>
