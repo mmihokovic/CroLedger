@@ -1,5 +1,7 @@
 # CroLedger implementation status
 
+**#142** Manual and JSON setup share an open-ended period control with Settings. Earlier periods must end before the next start. Setup distinguishes missing dates from an open period and preserves separate insurance records under the same regime. See the [period rules](requirements/setup-import.md#contract-and-limits) and `SetupImportTests.cs`. No database change.
+
 **#150** Administrators can import selected CLIF customers after reviewing editable details. The PostgreSQL test in `CustomerImportTests.cs` covers wrong taxpayer, repeated and concurrent requests, stale edits, source conflicts and unchanged accounting data. Migration `ImportCustomers` adds the customer source links. Existing directory records retain their identifiers.
 
 **#112** The API, EF tools, Compose and language selection use CroLedger keys. [Upgrade instructions](../README.md#backups-and-upgrades) cover the offline environment converter, data checks and rollback. No database migration or document rewrite.

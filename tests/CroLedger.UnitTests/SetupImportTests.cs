@@ -11,6 +11,70 @@ public sealed class SetupImportTests
     private static string Example => Encoding.UTF8.GetString(SetupImport.Example);
 
     [Fact]
+    public void LatestActivePeriodDefaultsToOpenOnlyWhenBothChoicesAreAbsent()
+    {
+        var doc = JsonNode.Parse(Example)!;
+        var tax = doc["tax"]!;
+        SetupCheck Check() => SetupImport.Check(doc.ToJsonString(), null);
+        Assert.Equal(new DateOnly(2026,12,31), Check().Tax!.Periods.Single().To);
+        tax.AsObject().Remove("to");
+        var current = Check();
+        Assert.Equal(DateOnly.MaxValue, current.Tax!.Periods.Single().To);
+        Assert.Equal("yes", current.Data["tax"]!["ongoing"]!.ToString());
+        Assert.Null(current.Data["tax"]!["to"]);
+        tax["ongoing"] = "no";
+        Assert.Contains(Check().Errors, e => e.Path == "tax.to" && e.Code == "clifRequired");
+        tax["to"] = "9999-12-31";
+        Assert.Contains(Check().Errors, e => e.Code == "setupRealDate");
+        tax["to"] = "2026-07-01";
+        tax["ongoing"] = "yes";
+        Assert.Contains(Check().Errors, e => e.Code == "setupEndConflict");
+        Assert.Equal("2026-07-01", Check().Data["tax"]!["to"]!.ToString());
+        tax["to"] = null;
+        tax["state"] = "closed";
+        tax["insurance"] = "none";
+        Assert.Contains(Check().Errors, e => e.Code == "setupClosedPeriod");
+        tax["ongoing"] = null;
+        Assert.Contains(Check().Errors, e => e.Path == "tax.to" && e.Code == "clifRequired");
+    }
+
+    [Fact]
+    public void EarlierOpenPeriodExplainsInsuranceChangeWithoutRewritingHistory()
+    {
+        var doc = JsonNode.Parse(Example)!;
+        var latest = doc["tax"]!;
+        latest["from"] = "2026-07-01";
+        latest["ongoing"] = "yes";
+        latest["to"] = null;
+        var earlier = latest.DeepClone();
+        earlier["from"] = "2025-01-01";
+        earlier["insurance"] = "otherActivity";
+        doc["history"] = new JsonArray(earlier);
+        SetupCheck Check() => SetupImport.Check(doc.ToJsonString(), null);
+        var invalid = Check();
+        var issue = Assert.Single(invalid.Errors);
+        Assert.Equal("history[0].to", issue.Path);
+        Assert.Equal("setupEarlierPeriod", issue.Code);
+        Assert.Null(invalid.Tax);
+        Assert.Null(invalid.Data["history"]![0]!["to"]);
+        earlier["ongoing"] = "no";
+        earlier["to"] = "2026-07-01";
+        Assert.Contains(Check().Errors, e => e.Code == "tradeOverlap");
+        earlier["to"] = "2026-06-30";
+        var valid = Check();
+        Assert.Empty(valid.Errors);
+        var periods = valid.Tax!.Periods;
+        Assert.Equal(2, periods.Length);
+        Assert.All(periods, p => Assert.Equal(TradeRegime.FlatRate, p.Regime));
+        Assert.Equal(TradeInsurance.OtherActivity, periods[0].Insurance);
+        Assert.Equal(new DateOnly(2026,6,30), periods[0].To);
+        Assert.Equal(TradeInsurance.MainActivity, periods[1].Insurance);
+        Assert.Equal(periods[0].To.AddDays(1), periods[1].From);
+        Assert.Equal(DateOnly.MaxValue, periods[1].To);
+        Assert.Equal(periods, SetupImport.Check(valid.Data.ToJsonString(),null).Tax!.Periods);
+    }
+
+    [Fact]
     public void GuidedSetupDefaultsListsAndOpenPeriodRoundTrip()
     {
         var doc = JsonNode.Parse(Example)!;

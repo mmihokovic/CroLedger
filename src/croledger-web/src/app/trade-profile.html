@@ -16,7 +16,7 @@
         @for (p of periods; track p; let i = $index) {
           @if(periods.length>1){
             <button type="button" mat-button [attr.aria-expanded]="i===selected" (click)="selected=i">
-              {{p.from}} – {{p.to==='9999-12-31'?locale.t('ongoing'):p.to}} · {{locale.t(regimes[p.regime])}}
+              {{ periodSummary(p) }}
             </button>
           }
           <section class="panel" [hidden]="i!==selected" [ngModelGroup]="'period' + i">
@@ -28,13 +28,15 @@
             </div>
             <div class="form-grid">
               <div><label>{{ locale.t('tradeFrom') }}<input required type="date" name="from" [(ngModel)]="p.from"></label><app-setup-help field="from" /></div>
-              @if (i===periods.length-1 && p.state!=='closed') {
-                <label class="check"><input type="checkbox" name="ongoing" [ngModel]="p.to==='9999-12-31'"
+              <div>
+                @let allowed=i===periods.length-1 && p.state!=='closed';
+                <label class="check"><input type="checkbox" name="ongoing" [disabled]="!allowed" [ngModel]="p.to==='9999-12-31'"
                   (ngModelChange)="p.to=$event?'9999-12-31':''">{{ locale.t('ongoing') }}</label>
-              }
-              @if (p.to!=='9999-12-31' || p.state==='closed') {
-                <div><label>{{ locale.t('tradeTo') }}<input required type="date" max="9999-12-30" name="to" [(ngModel)]="p.to"></label><app-setup-help field="to" /></div>
-              }
+                @if (allowed) { <small>{{locale.t('ongoingHelp')}}</small> }
+                @if (p.to!=='9999-12-31') {
+                  <label>{{ locale.t('tradeTo') }}<input required type="date" max="9999-12-30" name="to" [(ngModel)]="p.to"></label><app-setup-help field="to" />
+                }
+              </div>
               <label>{{ locale.t('tradeRegime') }}
                 <select required name="regime" [(ngModel)]="p.regime" (ngModelChange)="defaultVat(p)">
                   <option value="flatRate">{{ locale.t('tradeFlat') }}</option>
@@ -43,7 +45,7 @@
                 </select>
               </label>
               <label>{{ locale.t('tradeState') }}
-                <select required name="state" [(ngModel)]="p.state">
+                <select required name="state" [ngModel]="p.state" (ngModelChange)="changeState(p,$event)">
                   <option value="active">{{ locale.t('tradeActive') }}</option>
                   <option value="seasonal">{{ locale.t('tradeSeasonal') }}</option>
                   <option value="suspended">{{ locale.t('tradeSuspended') }}</option>
@@ -54,8 +56,8 @@
                 <small>{{ locale.language()==='hr'?'Određuje obračun doprinosa.':'Determines the contribution calculation.' }}</small>
                 <select required name="insurance" [(ngModel)]="p.insurance">
                   <option value="">{{ locale.t('unknown') }}</option>
-                  <option value="mainActivity">{{ locale.language()==='hr'?'Preko obrta':'Through this trade' }}</option>
-                  <option value="otherActivity">{{ locale.language()==='hr'?'Po drugoj osnovi (npr. zaposlenje)':'Other basis (e.g. employment)' }}</option>
+                  <option value="mainActivity">{{ locale.t('insuranceMain') }}</option>
+                  <option value="otherActivity">{{ locale.t('insuranceOther') }}</option>
                   <option value="none">{{ locale.t('tradeNone') }}</option>
                 </select>
               </label><app-setup-help field="insurance" /></div>
@@ -119,7 +121,7 @@
       }
       <h2>{{ locale.t('setupReview') }}</h2>
       @for (period of periods; track period) {
-        <p>{{ period.from }} – {{ period.to==='9999-12-31'?locale.t('ongoing'):period.to }} · {{ locale.t(regimes[period.regime]) }}
+        <p>{{ periodSummary(period) }}
           · {{ period.activities }} · {{ period.residence }}</p>
       }
       <label class="check"><input type="checkbox" name="reviewed" required [(ngModel)]="reviewed">{{ locale.t('tradeReview') }}</label>
@@ -143,7 +145,7 @@
         <details>
           <summary>#{{ r.version }} · {{ locale.date(r.savedAt.slice(0, 10)) }} · {{ r.actor }}</summary>
           @for (p of r.timeline.periods; track p) {
-            <p>{{ locale.date(p.from) }} – {{ p.to==='9999-12-31'?locale.t('ongoing'):locale.date(p.to) }} · {{ locale.t(regimes[p.regime]) }} · {{ p.activities }} · {{ p.units }} · {{ p.residence }} · {{ p.evidence }}</p>
+            <p>{{ periodSummary(p) }} · {{ p.activities }} · {{ p.units }} · {{ p.residence }} · {{ p.evidence }}</p>
           }
           @if (r.timeline.prior2026; as prior) { <p>{{ prior.evidence }} {{ prior.receiptsEur }}</p> }
         </details>

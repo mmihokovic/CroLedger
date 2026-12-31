@@ -1,5 +1,7 @@
 # CroLedger implementation roadmap
 
+[UAT-022](https://github.com/mmihokovic/CroLedger/issues/142) covers open-ended periods and changes of insurance basis. Include a two-period profile in the next setup acceptance session before importing prior activity.
+
 [UAT-030](https://github.com/mmihokovic/CroLedger/issues/150) covers customer import into the directory. Verify it alongside [prior activity](https://github.com/mmihokovic/CroLedger/issues/143) when repeating setup. Keep the financial transfer separate from contact creation.
 
 [UAT-008](https://github.com/mmihokovic/CroLedger/issues/112) separates configuration upgrades from the decision on shared Git history. Rehearse on an offline copy and require separate owner approval before any shared rewrite.

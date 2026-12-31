@@ -25,6 +25,8 @@ U demonstraciji koristite samo izmišljene podatke. Naredba `docker compose down
 
 ## Od računa do poreznog izvješća
 
+U **Poreznom profilu** za trenutačno razdoblje ostavite označeno **Vrijedi do promjene**. Pri promjeni osnove osiguranja upišite zadnji dan prethodnog razdoblja i dodajte novo od sljedećeg dana. Prije spremanja provjerite oba datuma.
+
 U izborniku **Kupci → Uvezi kupce** učitajte datoteku CLIF 1.0 ili zalijepite JSON. Dopunite adrese, provjerite podatke i potvrdite odabrane retke. Spremljene prijedloge kupaca možete otvoriti i iz povijesti uvoza. [Upute na engleskom](docs/requirements/clif.md#customer-directory)
 
 CroLedger podržava prekogranične usluge poslovnim kupcima prema općem pravilu o mjestu obavljanja usluge u EUR, GBP i USD. Računi u stranoj valuti prikazuju i evidentiranu protuvrijednost u eurima.
