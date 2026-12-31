@@ -1140,6 +1140,45 @@ namespace CroLedger.Infrastructure.Migrations
                     b.ToTable("import_documents", (string)null);
                 });
 
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportedCustomer", b =>
+                {
+                    b.Property<string>("Identity")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceFile")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SourceLocation")
+                        .HasColumnType("text");
+
+                    b.HasKey("Identity");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.ToTable("customer_imports", (string)null);
+                });
+
             modelBuilder.Entity("CroLedger.Infrastructure.Installation", b =>
                 {
                     b.Property<int>("Id")
@@ -2528,6 +2567,20 @@ namespace CroLedger.Infrastructure.Migrations
                     b.HasOne("CroLedger.Infrastructure.ImportBatch", null)
                         .WithMany()
                         .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CroLedger.Infrastructure.ImportedCustomer", b =>
+                {
+                    b.HasOne("CroLedger.Infrastructure.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("CroLedger.Infrastructure.CustomerRecord", null)
+                        .WithOne()
+                        .HasForeignKey("CroLedger.Infrastructure.ImportedCustomer", "CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

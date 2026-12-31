@@ -111,7 +111,7 @@ public sealed partial class BusinessDirectory(CroLedgerDb db, InstallationMode m
                     await db.FlatRateReports.AnyAsync(ct) || await db.StandaloneReceipts.AnyAsync(ct) ||
                     await db.RevolutTransactions.AnyAsync(ct) || await db.AdvanceAssessments.AnyAsync(ct) ||
                     await db.TaxPayments.AnyAsync(ct) || await db.ContributionPeriods.AnyAsync(ct) ||
-                    await db.PosdDeadlines.AnyAsync(ct)))
+                    await db.PosdDeadlines.AnyAsync(ct) || await db.ImportedCustomers.AnyAsync(ct)))
                 throw new RuleViolation("fixedTaxpayer", 409);
             if (hasBooks && previous.Iban != details.Iban)
                 throw new RuleViolation("fixedBookAccount", 409);
@@ -168,6 +168,8 @@ public sealed partial class BusinessDirectory(CroLedgerDb db, InstallationMode m
     public async Task<CustomerView> SaveCustomer(Guid? id, CustomerDetails input, CancellationToken ct)
     {
         var details = Validation.Customer(input);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockInstallation(ct);
         if (id is null)
         {
             var created = NewCustomer(Guid.CreateVersion7(), details);
@@ -183,10 +185,11 @@ public sealed partial class BusinessDirectory(CroLedgerDb db, InstallationMode m
             customer.DetailsJson = JsonSerializer.Serialize(details);
         }
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return new(id.Value, details);
     }
 
-    private static CustomerRecord NewCustomer(Guid id, CustomerDetails details) => new()
+    internal static CustomerRecord NewCustomer(Guid id, CustomerDetails details) => new()
     {
         Id = id, Name = details.Name, SearchText = CustomerSearch(details),
         DetailsJson = JsonSerializer.Serialize(details)

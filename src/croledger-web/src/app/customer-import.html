@@ -1,0 +1,153 @@
+<div class="page-head">
+  <h1>{{ locale.t('customerImport') }}</h1>
+  <a mat-stroked-button routerLink="/customers">{{ locale.t('customers') }}</a>
+</div>
+
+@if (saved()) {
+  <section class="panel">
+    <strong role="status">{{ hr() ? 'Dodano kupaca' : 'Customers added' }} · {{ saved() }}</strong>
+    <div class="actions">
+      <a mat-flat-button routerLink="/customers">{{ hr() ? 'Otvori kupce' : 'Open customers' }}</a>
+      <a mat-stroked-button routerLink="/invoices/new">{{ locale.t('newInvoice') }}</a>
+    </div>
+  </section>
+} @else {
+  @if (state.error(); as error) { <p class="error" role="alert">{{ locale.error(error) }}</p> }
+  @if (state.busy()) { <p role="status">{{ locale.t('loading') }}</p> }
+  @if (!batch && !result()?.rows?.length) {
+    <section class="panel">
+      <h2>{{ hr() ? 'Pripremi popis kupaca' : 'Prepare a customer list' }}</h2>
+      <p>{{ hr() ? 'Koristi dio customers u formatu CroLedger 1.0. Ostali zapisi u datoteci neće se prenijeti. Svaki kupac treba stalnu oznaku iz izvora.' : 'Use the customers section of CroLedger 1.0. Other records in the file will be ignored. Each customer needs a stable source ID.' }}</p>
+      <div class="actions">
+        <button type="button" mat-stroked-button (click)="download()">{{ locale.t('clifExample') }}</button>
+        <a mat-stroked-button href="/api/imports/schema">{{ locale.t('clifSchema') }}</a>
+        <a routerLink="/imports">{{ locale.t('clifHistory') }}</a>
+      </div>
+      <small>{{ hr() ? 'U primjeru zamijeni izmišljene podatke i OIB izdavatelja prije uvoza.' : 'Replace the sample details and issuer OIB before importing.' }}</small>
+      <details>
+        <summary>{{ hr() ? 'Pripremi uz ChatGPT' : 'Prepare with ChatGPT' }}</summary>
+        <div class="source">
+          <p>{{ locale.t('clifPrivacy') }}</p>
+          <textarea #instructions rows="6" readonly [value]="guide()" [attr.aria-label]="locale.t('clifGuide')"></textarea>
+          <div class="actions">
+            <button type="button" mat-stroked-button (click)="copy(instructions)">{{ locale.t('clifCopy') }}</button>
+            @if (copied(); as key) { <span role="status">{{ locale.t(key) }}</span> }
+          </div>
+        </div>
+      </details>
+      <div class="source">
+        <label>{{ locale.t('clifChoose') }}
+          <input type="file" accept=".json,application/json" #upload [disabled]="state.busy() || !!pasted.trim()"
+            (change)="file=upload.files?.item(0) ?? null;result.set(null)">
+        </label>
+        <label>{{ hr() ? 'Ili zalijepi JSON' : 'Or paste JSON' }}
+          <textarea rows="7" [(ngModel)]="pasted" (ngModelChange)="result.set(null)" [disabled]="state.busy() || !!file" spellcheck="false"></textarea>
+        </label>
+        <div class="actions">
+          <button type="button" mat-flat-button [disabled]="state.busy() || (!file && !pasted.trim())" (click)="preview()">{{ hr() ? 'Pregledaj kupce' : 'Preview customers' }}</button>
+          @if (file || pasted) {
+            <button type="button" mat-button [disabled]="state.busy()" (click)="upload.value='';pasted='';reset()">{{ locale.t('clifClear') }}</button>
+          }
+        </div>
+      </div>
+    </section>
+  }
+  @if (result(); as data) {
+    @if (data.errors.length) {
+      <div class="error" role="alert">
+        @for (issue of data.errors; track $index) { <div>{{ issue.path }} · {{ locale.error(issue.code) }}</div> }
+      </div>
+    } @else {
+      <section class="panel">
+        <h2>{{ locale.t('clifReview') }}</h2>
+        <p>{{ hr() ? 'Pregledaj i dopuni podatke. Provjeri vrstu kupca i porezne oznake. Spremaju se samo odabrani novi kupci. Postojeći kupci i računi ostaju nepromijenjeni.' : 'Review and complete the details. Check customer type and tax IDs. Only selected new customers will be added. Existing customers and invoices are preserved.' }}</p>
+        <div class="counts" aria-live="polite">
+          <span>{{ locale.t('clifRows') }} · {{ data.rows.length }}</span>
+          <span>{{ hr() ? 'Odabrano' : 'Selected' }} · {{ selected().length }}</span>
+        </div>
+        <div>
+          @for (row of visible(); track row.position) {
+            <article class="row">
+              <div class="summary">
+                <label class="check">
+                  <input type="checkbox" [disabled]="state.busy() || !editable(row)" [(ngModel)]="row.selected" (ngModelChange)="changed()">
+                  <strong>{{ row.details.name || row.sourceId }}</strong>
+                </label>
+                <div>
+                  <span>{{ row.details.billingCountry }} · {{ row.details.address || '—' }} · {{ row.details.currency }}</span>
+                  <small>{{ locale.t(row.details.kind) }} · {{ row.details.language.toUpperCase() }} · {{ row.details.paymentTermsDays }} {{ hr() ? 'dana' : 'days' }}</small>
+                  <small>{{ row.sourceId }} · {{ row.sourceFile }} {{ row.sourceLocation }}</small>
+                  @if (row.taxId) { <small>{{ hr() ? 'Oznaka iz izvora' : 'Source tax ID' }} · {{ row.taxId }}</small> }
+                </div>
+                <span [class.warning]="row.status !== 'new'">{{ locale.t(labels[row.status]) }}</span>
+                @if (editable(row)) {
+                  <button type="button" mat-stroked-button [attr.aria-expanded]="editing===row.position"
+                    (click)="editing=editing===row.position ? null : row.position">
+                    {{ editing===row.position ? (hr() ? 'Sažmi' : 'Collapse') : locale.t('edit') }}
+                  </button>
+                }
+              </div>
+              @if (row.status==='similar') {
+                <p class="warning">{{ hr() ? 'Naziv ili identifikator podudara se s drugim kupcem. Provjeri izvor ili preskoči redak.' : 'A name or identifier matches another customer. Check the source or skip this row.' }}</p>
+              } @else if (row.status==='conflict') {
+                <p class="warning">{{ hr() ? 'Ista oznaka kupca već ima druge podatke. Ispravi izvor.' : 'This source ID has conflicting details. Correct the source.' }}</p>
+              } @else if (row.error) {
+                <p class="warning">{{ hr() ? 'Dopuni ili ispravi polje' : 'Complete or correct the field' }} · {{ locale.error(row.error) }}</p>
+              }
+              @if (editing===row.position) {
+                @let customer = row.details;
+                <fieldset class="form-grid" [disabled]="state.busy()" (input)="changed()" (change)="changed()">
+                  <legend>{{ row.sourceId }}</legend>
+                  <label>{{ locale.t('name') }} *<input required maxlength="150" [(ngModel)]="customer.name"></label>
+                  <label>{{ locale.t('kind') }}
+                    <select [(ngModel)]="customer.kind">
+                      <option value="unknown">{{ locale.t('unknown') }}</option><option value="business">{{ locale.t('business') }}</option>
+                      <option value="consumer">{{ locale.t('consumer') }}</option>
+                    </select>
+                  </label>
+                  <label class="wide">{{ locale.t('address') }} *<textarea required maxlength="250" [(ngModel)]="customer.address"></textarea></label>
+                  <label>{{ locale.t('billingCountry') }} *<input required maxlength="2" [(ngModel)]="customer.billingCountry"></label>
+                  <label>{{ locale.t('taxCountry') }}<input maxlength="2" [(ngModel)]="customer.taxEstablishment"></label>
+                  <label>{{ locale.t('businessIdentifier') }}<input maxlength="80" [(ngModel)]="customer.businessIdentifier"></label>
+                  <label>{{ locale.t('vatIdentifier') }}<input maxlength="80" [(ngModel)]="customer.vatIdentifier"></label>
+                  <label>{{ locale.t('currency') }}
+                    <select [(ngModel)]="customer.currency">
+                      @for (value of currencies; track value) { <option [value]="value">{{ value }}</option> }
+                    </select>
+                  </label>
+                  <label>{{ locale.t('invoiceLanguage') }}
+                    <select [(ngModel)]="customer.language"><option value="hr">Hrvatski</option><option value="en">English</option></select>
+                  </label>
+                  <label>{{ locale.t('paymentTerms') }} *<input type="number" required min="0" max="365" [(ngModel)]="customer.paymentTermsDays"></label>
+                </fieldset>
+              }
+            </article>
+          }
+        </div>
+        @if (data.rows.length > size) {
+          <div class="actions">
+            <button mat-button [disabled]="!page()" (click)="page.set(page()-1)">{{ locale.t('previous') }}</button>
+            <span class="counter">{{ page()+1 }}</span>
+            <button mat-button [disabled]="(page()+1)*size>=data.rows.length" (click)="page.set(page()+1)">{{ locale.t('next') }}</button>
+          </div>
+        }
+        @if (data.review) {
+          <label class="check"><input type="checkbox" [(ngModel)]="reviewed">
+            {{ hr() ? 'Provjerio sam podatke odabranih kupaca.' : 'I verified the selected customer details.' }}
+          </label>
+        }
+        <div class="actions">
+          @if (data.review) {
+            <button mat-flat-button [disabled]="state.busy() || !reviewed" (click)="confirm()">{{ locale.t('customerImport') }} ({{ selected().length }})</button>
+          } @else {
+            <button mat-flat-button [disabled]="state.busy() || !selected().length" (click)="recheck()">
+              {{ hr() ? 'Provjeri odabrane' : 'Check selected customers' }}
+            </button>
+          }
+          @if (!batch) { <button mat-button [disabled]="state.busy()" (click)="reset()">{{ locale.t('clifClear') }}</button> }
+          @else { <a routerLink="/imports">{{ locale.t('clifHistory') }}</a> }
+        </div>
+      </section>
+    }
+  }
+}

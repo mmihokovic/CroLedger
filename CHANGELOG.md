@@ -6,6 +6,8 @@ This log starts with the current development cycle. See the [implementation stat
 
 ### Added
 
+- Import selected [CLIF customers](docs/requirements/clif.md#customer-directory) from a file, pasted JSON or saved proposals. Migration `ImportCustomers` adds source links to prevent duplicate customers. Back up the database before upgrading (#150).
+
 - Replaced the browser extension with optional [direct owner lookup](docs/requirements/registry-lookup.md#direct-owner-lookup) in first Local setup. Live access remains unverified and disabled by default. Local documents and manual entry remain available. No database migration (#109).
 
 - First setup includes a bilingual [Trade Register simulation](docs/requirements/registry-lookup.md) with six offline scenarios and an editable sample form. It uses fictional data and leaves the taxpayer profile unchanged (#109).

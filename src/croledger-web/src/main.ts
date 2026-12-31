@@ -11,6 +11,7 @@ const routes: Routes = [
   { path: 'invoices/new', loadComponent: () => import('./app/invoice-editor').then(m => m.InvoiceEditor) },
   { path: 'invoices/:id/edit', loadComponent: () => import('./app/invoice-editor').then(m => m.InvoiceEditor) },
   { path: 'invoices/:id', loadComponent: () => import('./app/invoice-detail').then(m => m.InvoiceDetail) },
+  { path: 'customers/import', loadComponent: () => import('./app/customer-import').then(m => m.CustomerImportPage) },
   { path: 'customers', loadComponent: () => import('./app/customers').then(m => m.CustomersPage) },
   { path: 'receipts/revolut', loadComponent: () => import('./app/revolut').then(m => m.RevolutPage) },
   { path: 'receipts', loadComponent: () => import('./app/receipts').then(m => m.ReceiptsPage) },

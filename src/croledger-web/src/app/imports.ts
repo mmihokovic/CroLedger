@@ -23,7 +23,7 @@ interface Preview {
   errors: { path: string; code: string }[];
 }
 interface Result { added: number; duplicates: number; }
-interface History extends Result { id: string; name: string; digest: string; savedAt: string; actor: string; }
+interface History extends Result { id: string; name: string; digest: string; savedAt: string; actor: string; hasCustomers: boolean; }
 
 @Component({
   imports: [RouterLink, JsonPipe, FormsModule, MatButtonModule],
